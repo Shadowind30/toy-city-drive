@@ -151,6 +151,8 @@ const COUNTRY = (() => {
     scatter(110, 2950, -850, 4850, 850, 70, plant);      // east
     scatter(120, 2950, 850, 4850, 2580, 70, plant);      // south east
     scatter(200, -300, -2850, 4850, -880, 70, plant);    // north
+    scatter(60, 1600, -4350, 4550, -3200, 70, plant);    // the northern cape
+    scatter(30, 1300, 2700, 3550, 4150, 70, plant);      // the southern cape
 
     for (const [x, y] of [[3050,-80],[3220,-100],[3380,-60],[3100,330],[4100,-260],[4230,230]]) if (clear(x, y, 50)) house(x, y, 0xf0ebe0, 0xa85a48, 7, 5.5, 4);
     scatter(16, 3050, 450, 3700, 900, 40, (x, y) => { // cows

@@ -37,9 +37,13 @@ pink route along the roads (✖ cancels it).
 **Elevated roads:** a highway crosses the south of the rug above the streets and the car parks, and the train's
 southern stretch runs on a viaduct with roads passing underneath.
 
-**Airports and planes:** one airport is beside the desert road, one up in the snow, each with a plane. Choose
-**Plane** on the first screen, or walk up to one as Ethan. Speed up with ▲, hold ⤒ (`Space`) to take off, steer with
-◀ ▶ and come down with ⤓ (`Shift`) over either airport. Elsewhere the plane stays high enough to clear everything.
+**Airports:** a big one on the southern cape below the city and one on the snowy northern cape, each with a plane and
+a helicopter. An airliner flies from one to the other from time to time.
+
+**Planes:** choose **Plane** on the first screen, or walk up to one as Ethan. Speed up with ▲, hold ⤒ (`Space`) to
+take off, steer with ◀ ▶ and come down with ⤓ (`Shift`) over either airport.
+
+**Helicopters:** ⤒ ⤓ go straight up and down, ▲ ▼ forwards and backwards, ◀ ▶ turn. Land on any open ground.
 
 **Cranes:** every dock has one, busy shifting a container. Stop on the yellow ring on the pier and tap **Crane ride**
 (`G`) to be lifted and swung over the sea.

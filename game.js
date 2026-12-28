@@ -28,9 +28,9 @@
   const edge = { x0: MAP.wx(B.x0), x1: MAP.wx(B.x1), z0: MAP.wz(B.y0), z1: MAP.wz(B.y1) };
   const midX = (edge.x0 + edge.x1) / 2, midZ = (edge.z0 + edge.z1) / 2, halfW = spanX / 20, halfH = spanY / 20;
   const ground = (x, z) => CITY.height(x * 10 + MAP.W / 2, z * 10 + MAP.H / 2);
-  // three painted sheets: the city in detail, the plainer countryside at half the resolution
+  // painted sheets: the city in detail, the plainer countryside at half the resolution
   const limit = Math.min(renderer.capabilities.maxTextureSize, 4096);
-  for (const [x0, y0, x1, y1, detail] of [[-900, -900, 2900, 2700, 1.1], [-900, -3450, 5200, -900, .5], [2900, -900, 5200, 2950, .5]]) {
+  for (const [x0, y0, x1, y1, detail] of [[-900, -900, 2900, 2700, 1.1], [-900, -4650, 5200, -900, .5], [2900, -900, 5200, 2700, .5], [-900, 2700, 5200, 4450, .5]]) {
     const w = x1 - x0, h = y1 - y0, scale = Math.min(detail, limit / w, limit / h);
     const canvas = document.createElement('canvas');
     canvas.width = Math.floor(w * scale); canvas.height = Math.floor(h * scale);
@@ -44,7 +44,7 @@
     for (let i = 0; i < points.count; i++) points.setZ(i, ground(cx + points.getX(i), cz - points.getY(i)));
     sheet.computeVertexNormals();
     const rug = new THREE.Mesh(sheet, new THREE.MeshLambertMaterial({ map: texture }));
-    rug.rotation.x = -Math.PI / 2; rug.position.set(cx, 0, cz); rug.receiveShadow = true; scene.add(rug);
+    rug.rotation.x = -Math.PI / 2; rug.position.set(cx, 0, cz); rug.receiveShadow = true; rug.userData.ground = true; scene.add(rug);
   }
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000), new THREE.MeshLambertMaterial({ color: 0xa9cbe0 })); // open sea beyond the painted sheets
   floor.rotation.x = -Math.PI / 2; floor.position.y = -.3; scene.add(floor);
@@ -68,6 +68,29 @@
 
   // ---------- elevated roads ----------
   solids.push(...VIADUCT.build(scene, CARS.list.map(c => c.spot)));
+  solids.push(...AIRPORTS.build(scene));
+  // the height of whatever stands in each 3 unit square
+  const CELL = 3, cols = Math.ceil((edge.x1 - edge.x0) / CELL), tops = new Float32Array(cols * Math.ceil((edge.z1 - edge.z0) / CELL));
+  {
+    scene.updateMatrixWorld(true);
+    const v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], col = x => Math.floor((x - edge.x0) / CELL), row = z => Math.floor((z - edge.z0) / CELL);
+    scene.traverse(m => {
+      if (!m.isMesh || m.userData.ground) return;
+      const at = m.geometry.attributes.position, index = m.geometry.index, n = index ? index.count : at.count;
+      for (let i = 0; i + 2 < n; i += 3) {
+        v.forEach((p, k) => p.fromBufferAttribute(at, index ? index.getX(i + k) : i + k).applyMatrix4(m.matrixWorld));
+        const [a, b, c] = v, high = Math.max(a.y, b.y, c.y);
+        if (high < 1) continue;
+        for (let z = row(Math.min(a.z, b.z, c.z)); z <= row(Math.max(a.z, b.z, c.z)); z++)
+          for (let x = col(Math.min(a.x, b.x, c.x)); x <= col(Math.max(a.x, b.x, c.x)); x++)
+            if (x >= 0 && z >= 0 && x < cols && z * cols + x < tops.length) tops[z * cols + x] = Math.max(tops[z * cols + x], high);
+      }
+    });
+  }
+  // the lowest a helicopter can come down around a spot
+  const topAt = (x, z) => [[0, 0], [2.6, 0], [-2.6, 0], [0, 2.6], [0, -2.6]].reduce((h, [dx, dz]) =>
+    Math.max(h, ground(x + dx, z + dz), tops[Math.floor((z + dz - edge.z0) / CELL) * cols + Math.floor((x + dx - edge.x0) / CELL)] || 0), 0);
+
   // what something at height `from` stands on: the highway if it is on it, the ground if not
   const onDeck = (x, z, from) => { const d = VIADUCT.deck(x, z); return d && Math.abs(d.h - from) < 2.5 && Math.abs(d.off) <= d.half + .3 ? d : null; };
   const surface = (x, z, from) => { const d = onDeck(x, z, from); return d ? d.h : ground(x, z); };
@@ -184,26 +207,58 @@
 
   const cranes = CRANES.make(scene, ferry.ports), rider = cranes.rider;
 
-  // ---------- planes ----------
-  solids.push(...AIRPORTS.build(scene));
-  const planes = AIRPORTS.homes().map((home, i) => {
-    const mesh = AIRPORTS.plane([0xd8483c, 0x3a7ac0][i]);
+  // ---------- planes and helicopters ----------
+  const planes = [...AIRPORTS.planeHomes(), ...AIRPORTS.heliHomes()].map((home, i) => {
+    const heli = i >= 2, mesh = (heli ? AIRPORTS.helicopter : AIRPORTS.plane)([0xd8483c, 0x3a7ac0, 0xf2b020, 0x3f9a70][i]);
     scene.add(mesh);
     mesh.position.set(home.x, 0, home.z); mesh.rotation.set(0, home.yaw, 0, 'YXZ');
-    return { plane: true, info: { speed: 75 }, mesh, home, x: home.x, y: 0, z: home.z, yaw: home.yaw, v: 0, steer: 0 };
+    return { plane: true, heli, landed: true, info: { speed: heli ? 30 : 75 }, mesh, home, x: home.x, y: 0, z: home.z, yaw: home.yaw, v: 0, steer: 0 };
   });
   // planes on the ground are in the way of everything else
   const planeCircles = [];
   function markPlanes() {
     planeCircles.length = 0;
-    for (const q of planes) if (q.y < 4) planeCircles.push({ x: q.x, y: 0, z: q.z, r: 2.8, of: q });
+    for (const q of planes) if (q.y - ground(q.x, q.z) < 4) planeCircles.push({ x: q.x, y: 0, z: q.z, r: 2.8, of: q });
+    if (liner.y < 4) for (const k of [-7, 0, 7]) planeCircles.push({ x: liner.x + Math.sin(liner.yaw) * k, y: 0, z: liner.z + Math.cos(liner.yaw) * k, r: 3, of: liner });
   }
-  const flying = () => player && player.plane && player.y > ground(player.x, player.z) + .3;
+  const flying = () => player && player.plane && (player.heli ? !player.landed : player.y > ground(player.x, player.z) + .3);
   function park(q) {
-    Object.assign(q, q.home, { y: 0, v: 0, steer: 0 });
+    Object.assign(q, q.home, { y: 0, v: 0, steer: 0, landed: true });
     q.mesh.position.set(q.x, 0, q.z); q.mesh.rotation.set(0, q.yaw, 0);
   }
   let told = false;
+  // the scheduled flight between the two airports
+  const liner = AIRPORTS.flights();
+  scene.add(liner.mesh);
+  function runFlights(dt) {
+    const near = (x, z) => [player, ...fleet, ...planes].some(o => o && o !== liner && (o.y || 0) < 4 && Math.hypot(o.x - x, o.z - z) < 11);
+    if (liner.update(dt, near) && player && Math.hypot(player.x - liner.x, player.z - liner.z) < 160) hint(I18N.t('departing'));
+  }
+  // a helicopter either goes up and down, or forwards and backwards, never both at once
+  function hover(q, dt) {
+    const lift = keys.climb ? 1 : keys.dive ? -1 : 0;
+    const sea = inSea(q.x, q.z), floor = sea ? 3 : topAt(q.x, q.z);
+    const landed = !sea && q.y <= floor + .3 && lift <= 0;
+    const go = lift || landed ? 0 : keys.up ? 28 : keys.down ? -16 : 0;
+    if (landed && (keys.up || keys.down) && !told) { told = true; hint(I18N.t('liftFirst')); }
+    q.v += Math.sign(go - q.v) * Math.min(Math.abs(go - q.v), 26 * dt);
+    if (lift || landed) q.v = 0;
+    q.y = Math.max(floor, Math.min(120, q.y + lift * 15 * dt));
+    const want = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
+    q.steer += (want - q.steer) * (1 - Math.exp(-dt * 8));
+    if (!landed) q.yaw += q.steer * 1.4 * dt;
+    if (q.v) {
+      const x = q.x + Math.sin(q.yaw) * q.v * dt, z = q.z + Math.cos(q.yaw) * q.v * dt, need = topAt(x, z);
+      // something taller ahead: it rises over it before going on
+      if (need > q.y + .5) q.y = Math.min(need, q.y + 30 * dt);
+      else { q.x = Math.max(edge.x0 + 3, Math.min(edge.x1 - 3, x)); q.z = Math.max(edge.z0 + 3, Math.min(edge.z1 - 3, z)); }
+    }
+    // it only counts as landed, so that Ethan can step out, on open ground
+    q.landed = !inSea(q.x, q.z) && q.y <= topAt(q.x, q.z) + .3 && q.y - ground(q.x, q.z) < 1.5;
+    q.mesh.position.set(q.x, q.y, q.z);
+    q.mesh.rotation.set(q.landed ? 0 : q.v * .007, q.yaw, q.landed ? 0 : -q.steer * .18, 'YXZ');
+    if (!q.landed || lift) { q.mesh.userData.prop.rotation.y += 22 * dt; q.mesh.userData.tail.rotation.x += 30 * dt; }
+  }
   function fly(q, dt) {
     const air = q.y > ground(q.x, q.z) + .3;
     if (keys.up) q.v += 17 * dt;
@@ -273,7 +328,7 @@
         const x = car.x - fx * 20 * f, z = car.z - fz * 20 * f, d = VIADUCT.deck(x, z);
         return (d && d.h - car.y > 4 && Math.abs(d.off) < d.half + 2) || VIADUCT.over(x, z) - car.y > 4;
       });
-      const back = winged ? 30 : walking ? 11 : under ? 15 : riding ? 24 : sailing ? 38 : lifted ? 34 : 20, ahead = walking ? 4 : 9;
+      const back = winged ? (who.heli ? 24 : 30) : walking ? 11 : under ? 15 : riding ? 24 : sailing ? 38 : lifted ? 34 : 20, ahead = walking ? 4 : 9;
       const ex = car.x - fx * back, ez = car.z - fz * back;
       const want = new THREE.Vector3(ex, Math.max(car.y + (winged ? 11 : under ? 6.5 : walking ? 9 : riding || sailing || lifted ? 22 : 15), ground(ex, ez) + 6), ez);
       const at = new THREE.Vector3(car.x + fx * ahead, car.y + (walking ? 2.5 : 1), car.z + fz * ahead);
@@ -440,7 +495,7 @@
     }
     for (const q of planes) {
       const d = Math.hypot(ethan.x - q.x, ethan.z - q.z) - 2;
-      if (q.y < 4 && d < gap) { gap = d; best = q; }
+      if (q.y - ground(q.x, q.z) < 4 && d < gap) { gap = d; best = q; }
     }
     return best;
   }
@@ -464,7 +519,7 @@
     updateSail(); updateLift();
     const ride = !player || ferry.sailing || cranes.riding ? null : player === ethan ? nearRide() : Math.abs(player.v) < 4 && !(player === train && train.y > 1) && !flying() ? player : null;
     const text = !ride ? '' : player !== ethan ? I18N.t('getOff')
-      : ride === train ? I18N.t('getOnTrain') : ride.plane ? I18N.t('getOnPlane') : I18N.t('getOn', { name: ride.info.name });
+      : ride === train ? I18N.t('getOnTrain') : ride.heli ? I18N.t('getOnHeli') : ride.plane ? I18N.t('getOnPlane') : I18N.t('getOn', { name: ride.info.name });
     offer = ride;
     if ($('door').textContent !== text) $('door').textContent = text;
     $('door').hidden = !ride;
@@ -476,7 +531,7 @@
     if (player === ethan) {
       player = offer; ethan.mesh.visible = false;
       if (fleet.includes(player)) store.set('car', fleet.indexOf(player));
-      if (player.plane) { told = false; hint(I18N.t('howToFly')); }
+      if (player.plane) { told = false; hint(I18N.t(player.heli ? 'howToHover' : 'howToFly')); }
     } else {
       player.v = 0;
       if (player !== train) {
@@ -643,7 +698,7 @@
   }
   function start(n) {
     if (n < fleet.length) player = fleet[n];
-    else { player = planes[0]; park(player); told = false; hint(I18N.t('howToFly')); }
+    else { player = planes[n === fleet.length ? 0 : 2]; park(player); told = false; hint(I18N.t(player.heli ? 'howToHover' : 'howToFly')); }
     $('flight').hidden = !player.plane; ethan.mesh.visible = false; store.set('car', n); $('reset').hidden = false; clearKeys(); snap = true;
     $('select').hidden = true; $('hud').hidden = false; labels();
   }
@@ -697,12 +752,12 @@
       img.src = r.domElement.toDataURL(); img.alt = ''; name.textContent = info.name;
       b.append(img, name); b.onclick = () => start(n); $('cars').append(b);
     });
-    {
-      const m = AIRPORTS.plane(0xd8483c); s.add(m); r.render(s, cam); s.remove(m);
+    [[AIRPORTS.plane(0xd8483c), 'plane'], [AIRPORTS.helicopter(0xf2b020), 'heli']].forEach(([m, key], k) => {
+      s.add(m); r.render(s, cam); s.remove(m);
       const b = document.createElement('button'), img = new Image(), name = document.createElement('span');
-      img.src = r.domElement.toDataURL(); img.alt = ''; name.textContent = I18N.t('plane');
-      b.append(img, name); b.onclick = () => start(CARS.list.length); $('cars').append(b);
-    }
+      img.src = r.domElement.toDataURL(); img.alt = ''; name.textContent = I18N.t(key);
+      b.append(img, name); b.onclick = () => start(CARS.list.length + k); $('cars').append(b);
+    });
     r.dispose(); r.forceContextLoss();
   }
   choose();
@@ -734,6 +789,7 @@
     for (const f of animations) f(dt);
     sounds(dt);
     cranes.update(dt);
+    runFlights(dt);
     markPlanes();
     if (player) {
       if (cranes.riding) {
@@ -742,7 +798,7 @@
       } else if (ferry.sailing) {
         const port = ferry.step(dt);
         if (port) land(port); else aboard();
-      } else if (player === ethan) walk(dt); else if (player.plane) fly(player, dt); else if (player !== train) drive(player, dt);
+      } else if (player === ethan) walk(dt); else if (player.heli) hover(player, dt); else if (player.plane) fly(player, dt); else if (player !== train) drive(player, dt);
       updateDoor();
       navigate(ferry.sailing ? boat : cranes.riding ? rider : player, dt);
       ring.visible = view === 'bird';
@@ -757,5 +813,5 @@
   // keeps the game installable and playable offline (not possible from a file:// page)
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
-  window.toycity = { scene, planes, surface, cranes, setTarget, get path() { return path; }, ferry, setTrain: f => { trainD = f * trackLength; }, train, get player() { return player; }, inSea, ground, wagons, setTime: h => { hour = h; }, fleet, ethan, solids, onRoad };
+  window.toycity = { liner, topAt, scene, planes, surface, cranes, setTarget, get path() { return path; }, ferry, setTrain: f => { trainD = f * trackLength; }, train, get player() { return player; }, inSea, ground, wagons, setTime: h => { hour = h; }, fleet, ethan, solids, onRoad };
 })();
