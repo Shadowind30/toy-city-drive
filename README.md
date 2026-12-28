@@ -47,8 +47,9 @@ take off, steer with ◀ ▶ and come down with ⤓ (`Shift`) over either airpor
 
 **Helicopters:** ⤒ ⤓ go straight up and down, ▲ ▼ forwards and backwards, ◀ ▶ turn. Land on any open ground.
 
-**Western districts and cable car:** an old town, a business district and gardens west of the rug. The cable car
-loops between four stations: stand or stop at one and tap **Cable car** (`T`). You ride as Ethan.
+**Neighbourhoods and cable car:** homes in North Heights, South Shore, East Village and the mixed western blocks.
+A two-way cable car runs South Shore, West End, North Heights, Central, East Village: stand or stop at a station and tap
+where to go (`T` onwards, `Y` back). You ride as Ethan.
 
 **The river:** winds from the snow airport down to the south coast, splits round an island and takes in a stream from the lake.
 Cross it by the bridges, wherever a road or the railway meets it.

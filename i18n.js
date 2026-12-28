@@ -34,8 +34,8 @@ const I18N = (() => {
   };
 
   const stationNames = {
-    en: ['Central', 'Old Town', 'Business District', 'Gardens'],
-    es: ['Central', 'Casco Antiguo', 'Centro de Negocios', 'Los Jardines'],
+    en: ['Central', 'East Village', 'North Heights', 'West End', 'South Shore'],
+    es: ['Central', 'Villa Este', 'Lomas del Norte', 'Barrio Oeste', 'Costa Sur'],
   };
   const portNames = {
     en: ['City harbour', 'Snow dock', 'Mountain dock', 'Desert dock', 'South beach'],

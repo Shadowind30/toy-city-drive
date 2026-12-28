@@ -82,6 +82,11 @@ const NAV = (() => {
     g.strokeStyle = '#5b5e70'; g.lineWidth = 110; g.stroke();
     g.beginPath(); MOUNTAIN.tunnel.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y));
     g.strokeStyle = '#4a4d5a'; g.lineWidth = 80; g.setLineDash([120, 80]); g.stroke();
+    // the railway where it runs raised, which the ground picture leaves out
+    g.beginPath();
+    MAP.railCurve().getPoints(500).forEach((v, i, all) => { if (i && VIADUCT.railHeight(v.x, v.z) >= .6) { g.moveTo(all[i - 1].x, all[i - 1].z); g.lineTo(v.x, v.z); } });
+    g.strokeStyle = '#6b6e7c'; g.lineWidth = 34; g.setLineDash([]); g.stroke();
+    g.strokeStyle = '#d5d6de'; g.lineWidth = 14; g.setLineDash([12, 18]); g.stroke(); g.setLineDash([]);
     g.beginPath(); WEST.line.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y));
     g.strokeStyle = '#c23b30'; g.lineWidth = 22; g.stroke(); g.setLineDash([]);
     return picture;

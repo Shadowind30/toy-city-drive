@@ -102,7 +102,7 @@ const COUNTRY = (() => {
         for (let j = 0; j <= n; j++) samples.push([ax + (bx - ax) * j / n, ay + (by - ay) * j / n, r.w / 2]);
       }
     }
-    const clear = (x, y, room) => !AIRPORTS.inside(x, y, 30) && !RIVER.near(x, y, room + 25) && samples.every(([sx, sy, half]) => Math.hypot(x - sx, y - sy) > half + room)
+    const clear = (x, y, room) => !AIRPORTS.inside(x, y, 30) && !WEST.inside(x, y, 30) && !RIVER.near(x, y, room + 25) && samples.every(([sx, sy, half]) => Math.hypot(x - sx, y - sy) > half + room)
       && lakes.every(l => Math.hypot((x - l.x) / (l.rx + room), (y - l.y) / (l.ry + room)) > 1);
     let seed = 41;
     const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;

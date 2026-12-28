@@ -313,7 +313,8 @@
   }
 
   // ---------- the cable car ----------
-  const cableClear = (x, z) => !onRoad(x, z) && !onRoad(x + 3.6, z) && !onRoad(x - 3.6, z) && !onRoad(x, z + 3.6) && !onRoad(x, z - 3.6);
+  const cableClear = (x, z) => !inSea(x, z) && !RIVER.near(x * 10 + 980, z * 10 + 946.5, 30) && !solids.some(o => Math.hypot(o.x - x, o.z - z) < 1.5 + (o.r || Math.max(o.hx, o.hz)))
+    && !CITY.rail.some(([px, py]) => Math.hypot(px - x * 10 - 980, py - z * 10 - 946.5) < 120) && !onRoad(x, z) && !onRoad(x + 3.6, z) && !onRoad(x - 3.6, z) && !onRoad(x, z + 3.6) && !onRoad(x, z - 3.6);
   const cable = WEST.cable(scene, cableClear);
   solids.push(...cable.solids);
 
@@ -431,7 +432,7 @@
     else if (e.code === 'KeyR') reset();
     else if (e.code === 'KeyE' && !e.repeat) useDoor();
     else if (e.code === 'KeyF' && !e.repeat) setSail();
-    else if (e.code === 'KeyT' && !e.repeat) rideCable();
+    else if ((e.code === 'KeyT' || e.code === 'KeyY') && !e.repeat) rideCable(e.code === 'KeyT' ? 1 : -1);
     else if (e.code === 'KeyG' && !e.repeat) takeLift();
     else if (e.code === 'KeyH' && !e.repeat) $('horn').click();
   });
@@ -646,23 +647,27 @@
   function updateCable() {
     stop = !player || player === train || player.plane || ferry.sailing || cranes.riding || cable.riding || (player !== ethan && Math.abs(player.v) > 6) ? -1
       : cable.spots.findIndex(q => Math.hypot(player.x - q.x, player.z - q.z) < 8);
-    $('cable').hidden = stop < 0;
-    if (stop < 0) return;
-    const text = I18N.t('cable', { name: I18N.stations[(stop + 1) % cable.spots.length] });
-    if ($('cable').textContent !== text) $('cable').textContent = text;
+    // the ends of the line lead one way, the stations between lead both
+    for (const [id, dir] of [['cable', 1], ['cableBack', -1]]) {
+      const b = $(id), to = stop + dir;
+      b.hidden = stop < 0 || to < 0 || to >= cable.spots.length;
+      if (b.hidden) continue;
+      const text = I18N.t('cable', { name: I18N.stations[to] });
+      if (b.textContent !== text) b.textContent = text;
+    }
   }
   // only Ethan rides: someone driving leaves the car at the station
-  function rideCable() {
+  function rideCable(dir) {
     updateCable();
-    if (stop < 0) return;
-    const from = stop;
+    const from = stop, to = stop + dir;
+    if (stop < 0 || to < 0 || to >= cable.spots.length) return;
     clearKeys();
     if (player !== ethan) {
       player.v = 0; player.steer = 0; lastCar = player;
       for (const p of player.mesh.userData.front) p.rotation.y = 0;
       stepOut(player); player = ethan;
     }
-    ethan.mesh.visible = false; cable.ride(from); SFX.door();
+    ethan.mesh.visible = false; cable.ride(from, dir); SFX.door();
     $('reset').hidden = true; snap = true; updateDoor();
   }
   function leaveCable(to) {
@@ -671,7 +676,8 @@
     ETHAN.pose(ethan.mesh, 0); placeEthan(); ethan.mesh.visible = true;
     $('reset').hidden = false; snap = true; SFX.chime();
   }
-  $('cable').onclick = rideCable;
+  $('cable').onclick = () => rideCable(1);
+  $('cableBack').onclick = () => rideCable(-1);
 
   // ---------- cranes ----------
   let lift = -1;

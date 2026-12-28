@@ -189,7 +189,7 @@ const MAP = (() => {
     }
     for (const v of railCurve().getSpacedPoints(1200)) taken.push([v.x, v.z, 42]);
     for (const [x, y] of VIADUCT.line) taken.push([x, y, 60]);
-    const open = (px, py, room) => !AIRPORTS.inside(px, py, room) && !RIVER.near(px, py, room + 25) && taken.every(([x, y, half]) => Math.abs(px - x) > half + room || Math.hypot(px - x, py - y) > half + room);
+    const open = (px, py, room) => !AIRPORTS.inside(px, py, room) && !WEST.inside(px, py, room) && !RIVER.near(px, py, room + 25) && taken.every(([x, y, half]) => Math.abs(px - x) > half + room || Math.hypot(px - x, py - y) > half + room);
     // where a plant of this size can grow: where it was meant to be, or the nearest clear ground
     function plot(px, py, room) {
       for (let d = 0; d <= 120; d += 10) {
