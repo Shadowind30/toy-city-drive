@@ -48,9 +48,14 @@ const CITY = (() => {
 
   const piers = [[-640,1150,300,70],[-700,1465,370,75],[-640,1780,300,70]];
 
-  // sea: the west and south coasts
-  const sea = [[-900,-900],[-420,-900],[-390,-300],[-440,200],[-370,700],[-420,1000],[-340,1080],[-340,1900],[-430,2100],
-    [-330,2450],[0,2540],[500,2500],[900,2580],[1500,2520],[2000,2600],[2500,2500],[2900,2560],[2900,2700],[-900,2700]];
+  // the sea is everything outside the coastline that ferry.js draws
+  function seaPath(ctx) {
+    const b = CITY.bounds;
+    ctx.beginPath();
+    ctx.rect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0);
+    CITY.coast.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+    ctx.closePath();
+  }
 
   function poly(ctx, p, color) {
     ctx.beginPath(); p.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
@@ -60,8 +65,8 @@ const CITY = (() => {
   function paintGround(ctx) {
     // beach first, so the sea covers its outer half
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-    poly(ctx, sea, '#a9cbe0');
-    ctx.beginPath(); sea.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+    seaPath(ctx); ctx.fillStyle = '#a9cbe0'; ctx.fill('evenodd');
+    ctx.beginPath(); CITY.coast.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
     ctx.closePath(); ctx.strokeStyle = '#e9d9a6'; ctx.lineWidth = 90; ctx.stroke();
     ctx.fillStyle = '#c3c2cc'; ctx.fillRect(130, -800, 2030, 570);   // downtown pavement
     ctx.fillStyle = '#d8c39a'; ctx.fillRect(1640, 2380, 330, 120);   // construction site
@@ -141,7 +146,7 @@ const CITY = (() => {
       add(box(3.5 * s, 2 * s, 2.6 * s), 0xf4f2ea, wx(px) - s, 2.8 * s, wz(py));
       add(cyl(.7 * s, .7 * s, 2 * s), 0xd8483c, wx(px) - s, 4.6 * s, wz(py));
     }
-    boat(-560, 1300, 0x2f4a80, true); boat(-600, 1650, 0xa8462f); boat(-650, 800, 0x2f4a80); boat(-700, 2300, 0xa8462f, true);
+    boat(-560, 1300, 0x2f4a80, true); boat(-600, 1650, 0xa8462f); boat(-650, 800, 0x2f4a80); boat(-560, 2250, 0xa8462f);
     boat(700, 2655, 0x2f4a80); boat(2200, 2650, 0xa8462f);
     const crate = [0xd8483c, 0x3a7ac0, 0xe0a030, 0x4a9a68];
     [[1010,0],[1045,1],[1010,2],[1330,3],[1365,0],[1660,1],[1695,2]].forEach(([py, c], i) => {
@@ -206,5 +211,5 @@ const CITY = (() => {
     for (const [x, y] of [[2500,-750],[2700,-750],[2450,2350],[2700,2380],[2150,2250],[2250,2400],[900,2420],[1350,2430],[60,-700],[-200,-550],[-220,2150],[1960,-100]]) tree(x, y, 3.8, 0x5a9a80);
   }
 
-  return { bounds, hills, height, roads, rail, piers, sea, paintGround, paintPiers, build };
+  return { bounds, hills, height, roads, rail, piers, seaPath, paintGround, paintPiers, build };
 })();

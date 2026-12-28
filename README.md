@@ -26,6 +26,9 @@ fairground, a building site and a train that runs a loop (it waits for anything 
 Beyond the city, roads lead to green farmland in the east, a desert in the south east and snowy mountains in the
 north. The land changes gradually on the way, through tundra and savanna.
 
+**Ferries:** the land is an island with five docks. Drive or walk to the end of a pier and tap **Sail to …**
+(`F`): the ship takes you, and your car, to the next dock on its own.
+
 **Riding the train:** get off your car, walk up to the train (it waits for you) and tap **Get on the train**. ▲ and ▼
 are the throttle and the brake or reverse; the track does the steering. Slow down to **Get off**.
 
@@ -43,7 +46,7 @@ Android / desktop Chrome: browser menu → Install app (or Add to Home screen). 
 
 ## Files
 
-`map.js` the original rug, `city.js` the districts around it, `country.js` the countryside, `cars.js` the ten cars, `ethan.js` the walking character, `daynight.js` the clock and lighting, `game.js` driving, cameras and menus.
+`map.js` the original rug, `city.js` the districts around it, `country.js` the countryside, `ferry.js` the coastline, docks and ferries, `cars.js` the ten cars, `ethan.js` the walking character, `daynight.js` the clock and lighting, `game.js` driving, cameras and menus.
 3D rendering by [three.js](https://threejs.org) r160 (MIT), vendored in `vendor/`.
 
 `sw.js` lists the files saved for offline play; add new files there.

@@ -3,7 +3,7 @@ const I18N = (() => {
   const texts = {
     en: {
       pick: 'Pick your car', cars: '🚗 Cars', map: '🗺 Map', follow: '🔍 Car', bird: '🎥 Bird view', three: '🎥 3D view',
-      getOff: '🚶 Get off', getOn: '🚗 Get on {name}', getOnTrain: '🚂 Get on the train', blocked: 'Something is on the track.',
+      getOff: '🚶 Get off', getOn: '🚗 Get on {name}', getOnTrain: '🚂 Get on the train', blocked: 'Something is on the track.', sail: '⛴ Sail to {name}',
       reset: 'Put the car back at its start', full: 'Fullscreen', time: 'Time in the city',
       left: 'Steer left', right: 'Steer right', down: 'Brake and reverse', up: 'Accelerate',
       view: 'Toy city seen from the game camera',
@@ -12,7 +12,7 @@ const I18N = (() => {
     },
     es: {
       pick: 'Elige tu carro', cars: '🚗 Carros', map: '🗺 Mapa', follow: '🔍 Carro', bird: '🎥 Vista aérea', three: '🎥 Vista 3D',
-      getOff: '🚶 Bajar', getOn: '🚗 Subir: {name}', getOnTrain: '🚂 Subir al tren', blocked: 'Hay algo en la vía.',
+      getOff: '🚶 Bajar', getOn: '🚗 Subir: {name}', getOnTrain: '🚂 Subir al tren', blocked: 'Hay algo en la vía.', sail: '⛴ Navegar a {name}',
       reset: 'Devolver el carro a su puesto', full: 'Pantalla completa', time: 'Hora en la ciudad',
       left: 'Girar a la izquierda', right: 'Girar a la derecha', down: 'Frenar y retroceder', up: 'Acelerar',
       view: 'Ciudad de juguete vista desde la cámara del juego',
@@ -25,6 +25,11 @@ const I18N = (() => {
       'Camión Mostaza', 'Rayo Verde', 'Centella Azul', 'Avispa Amarilla'],
   };
 
+  const portNames = {
+    en: ['City harbour', 'Snow dock', 'Farm dock', 'Desert dock', 'South beach'],
+    es: ['Puerto de la ciudad', 'Muelle nevado', 'Muelle del campo', 'Muelle del desierto', 'Playa sur'],
+  };
+
   const preferred = (navigator.languages && navigator.languages[0]) || navigator.language || 'en';
   const lang = /^es\b/i.test(preferred) ? 'es' : 'en';
   const t = (key, vars = {}) => texts[lang][key].replace(/\{(\w+)\}/g, (_, v) => vars[v]);
@@ -34,5 +39,5 @@ const I18N = (() => {
   for (const el of document.querySelectorAll('[data-i18n-label]')) el.setAttribute('aria-label', t(el.dataset.i18nLabel));
   if (carNames[lang]) CARS.list.forEach((car, n) => { car.name = carNames[lang][n]; });
 
-  return { lang, t };
+  return { lang, t, ports: portNames[lang] };
 })();

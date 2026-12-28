@@ -1,0 +1,101 @@
+// The sea round the island, its five docks and the ferries. Positions are "rug pixels" (10 px = 1 world unit).
+const PORTS = (() => {
+  CITY.bounds = { x0: -1100, y0: -3800, x1: 5600, y1: 3400 };
+
+  // the coastline, clockwise from the north west; everything outside it is sea
+  CITY.coast = [[-430,-3150],[400,-3280],[1300,-3250],[2200,-3300],[3000,-3180],[3800,-3250],[4600,-3150],[5000,-2900],[5040,-2000],[4960,-1200],
+    [5060,-300],[4980,600],[5060,1500],[4980,2500],[4800,2820],[4200,2760],[3500,2840],[3000,2650],[2500,2500],[2000,2600],[1500,2520],[900,2580],
+    [500,2500],[0,2540],[-330,2450],[-430,2100],[-340,1900],[-340,1080],[-420,1000],[-370,700],[-440,200],[-390,-300],[-400,-900],[-500,-1500],
+    [-430,-2200],[-520,-2900]];
+
+  // in the order the ferry visits them: berth = where the ship ties up, shore = where you step off
+  const list = [
+    { berth: [-770,1500], shore: [-610,1502], heading: [1,0] },   // city harbour
+    { berth: [1050,-3640], shore: [1050,-3480], heading: [0,1] }, // snow
+    { berth: [5410,150], shore: [5250,150], heading: [-1,0] },    // farmland
+    { berth: [3800,3180], shore: [3800,3020], heading: [0,-1] },  // desert
+    { berth: [900,2950], shore: [900,2790], heading: [0,-1] },    // south beach
+  ];
+  // open-water points between each dock and the next
+  const lanes = [
+    [[-800,800],[-800,-800],[-800,-2200],[-850,-3450],[200,-3620]],
+    [[2000,-3560],[3500,-3520],[4900,-3480],[5330,-2900],[5350,-1500]],
+    [[5350,900],[5350,2000],[5250,2900],[4600,3120]],
+    [[3000,3080],[2000,2930]],
+    [[0,2860],[-650,2650],[-800,2100]],
+  ];
+
+  CITY.piers.splice(1, 1, [-700,1465,370,75]);
+  CITY.piers.push([1012,-3560,75,330], [4980,112,360,75], [3762,2780,75,330], [862,2540,75,330]);
+  CITY.roads.push(
+    { w: 70, p: [[1050,-2520],[1050,-2900],[1050,-3260]] },
+    { w: 70, p: [[3900,100],[4400,150],[5000,150]] },
+    { w: 70, p: [[3800,2500],[3800,2660],[3800,2800]] },
+    { w: 70, p: [[900,2325],[900,2450],[900,2560]] },
+  );
+
+  function ship() {
+    const g = new THREE.Group();
+    const put = (geo, color, x, y, z) => {
+      const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color }));
+      m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; g.add(m); return m;
+    };
+    const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+    // flat deck to park on, a pointed bow and the bridge at the stern
+    put(box(10, 1.6, 20), 0x2f4a80, 0, .2, -1);
+    put(new THREE.CylinderGeometry(5, 5, 1.6, 3), 0x2f4a80, 0, .2, 11.4).scale.z = .9;
+    put(box(9.4, .2, 19.4), 0xc9a878, 0, 1.05, -1);
+    for (const x of [-4.8, 4.8]) put(box(.4, 1.2, 19), 0xf4f2ea, x, 1.7, -1);
+    put(box(8, 4, 4), 0xf4f2ea, 0, 3.2, -8.6);
+    put(box(8.2, 1, .2), 0x2b3a52, 0, 4.2, -6.55);
+    put(new THREE.CylinderGeometry(1, 1.2, 3.4, 12), 0xd8483c, 0, 6.8, -9);
+    return g;
+  }
+
+  const DECK = 1.15, SECONDS = 7;
+  function make(scene) {
+    const wx = x => MAP.wx(x), wz = y => MAP.wz(y), v = ([x, y]) => new THREE.Vector3(wx(x), 0, wz(y));
+    const ports = list.map((p, i) => {
+      const next = list[(i + 1) % list.length];
+      const route = new THREE.CatmullRomCurve3([p.berth, ...lanes[i], next.berth].map(v), false, 'centripetal');
+      route.arcLengthDivisions = 600;
+      const mesh = ship(), moored = v(p.berth);
+      // tied up broadside to the pier, bow pointing the way it will leave
+      const off = route.getTangentAt(.02), side = [p.heading[1], -p.heading[0]];
+      const sign = off.x * side[0] + off.z * side[1] < 0 ? -1 : 1;
+      const angle = Math.atan2(side[0] * sign, side[1] * sign);
+      scene.add(mesh);
+      const port = {
+        x: wx(p.shore[0]), z: wz(p.shore[1]), yaw: Math.atan2(p.heading[0], p.heading[1]), route, mesh,
+        moor() { mesh.position.copy(moored); mesh.rotation.y = angle; mesh.visible = true; },
+      };
+      port.moor();
+      return port;
+    });
+
+    const at = new THREE.Vector3(), dir = new THREE.Vector3();
+    const boat = { x: 0, y: DECK, z: 0, yaw: 0 };
+    let trip = null;
+    function sail(from) {
+      const to = (from + 1) % ports.length;
+      ports[to].mesh.visible = false; // the ship on its way takes that berth
+      trip = { from, to, t: 0 };
+      step(0);
+    }
+    // moves the ship; returns the port reached, or null while still at sea
+    function step(dt) {
+      trip.t = Math.min(1, trip.t + dt / SECONDS);
+      const port = ports[trip.from], u = trip.t * trip.t * (3 - 2 * trip.t);
+      port.route.getPointAt(u, at); port.route.getTangentAt(u, dir);
+      Object.assign(boat, { x: at.x, z: at.z, yaw: Math.atan2(dir.x, dir.z) });
+      port.mesh.position.copy(at); port.mesh.rotation.y = boat.yaw;
+      if (trip.t < 1) return null;
+      const reached = ports[trip.to];
+      port.moor(); reached.moor(); trip = null;
+      return reached;
+    }
+    return { ports, boat, sail, step, finish: () => trip && step(SECONDS), get sailing() { return !!trip; }, get destination() { return trip && trip.to; } };
+  }
+
+  return { make, DECK };
+})();

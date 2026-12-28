@@ -34,9 +34,6 @@ const COUNTRY = (() => {
     return through(c, TUNDRA, SNOW, b.snow);
   }
 
-  CITY.sea.splice(0, 2, [-900, -2900], [-520, -2900], [-430, -2200], [-500, -1500], [-400, -900], [-390, -300]);
-  CITY.sea.splice(CITY.sea.findIndex(p => p[0] === 2900 && p[1] === 2700), 1, [3150, 2700]);
-
   const lakes = [
     { x: 4450, y: 450, rx: 270, ry: 190 },   // green
     { x: 3950, y: 1960, rx: 0, ry: 0 },
@@ -150,7 +147,7 @@ const COUNTRY = (() => {
       else pine(x, y, 1 + rnd() * .6);
     }
     scatter(110, 2950, -850, 4850, 850, 70, plant);      // east
-    scatter(120, 2950, 850, 4850, 2650, 70, plant);      // south east
+    scatter(120, 2950, 850, 4850, 2580, 70, plant);      // south east
     scatter(200, -300, -2850, 4850, -880, 70, plant);    // north
 
     for (const [x, y] of [[3050,-80],[3220,-100],[3380,-60],[3100,330],[4100,-260],[4230,230]]) if (clear(x, y, 50)) house(x, y, 0xf0ebe0, 0xa85a48, 7, 5.5, 4);
