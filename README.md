@@ -13,7 +13,7 @@ Or open `index.html` in any modern browser. No build step.
 | Accelerate / brake and reverse | ▲ ▼ | arrows or `W` `S` |
 | Steer | ◀ ▶ | arrows or `A` `D` |
 | Switch camera: 3D third person / bird view | 🎥 | `C` |
-| Bird view: whole map / follow the car | 🗺 / 🔍 | |
+| Map | 🗺 or tap the minimap | `M`, `Esc` closes |
 | Put the car back at its start | ↻ | `R` |
 | Change car | 🚗 | |
 | Get off the car / get on a car (as Ethan) | Get off / Get on | `E` |
@@ -29,8 +29,9 @@ fairground, a building site and a train that runs a loop (it waits for anything 
 Beyond the city, roads lead to green farmland in the east, a desert in the south east and snowy mountains in the
 north. The land changes gradually on the way, through tundra and savanna.
 
-**Map and routes:** the minimap follows you; tap it to open the bird view. In the bird view, tap anywhere to get a
-pink route along the roads (✖ cancels it).
+**Views and map:** the 3D and bird views are two cameras that follow you. The **map** is a separate flat screen: drag
+it, pinch or use ＋ － to zoom, and tap anywhere for a pink route along the roads (✖ cancels it). Anchors are docks and
+planes are airports. Whatever you drive holds still while the map is open.
 
 **Ferries:** the land is an island with five docks. Drive or walk to the end of a pier and tap **Sail to …**
 (`F`): the ship takes you, and your car, to the next dock on its own.

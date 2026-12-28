@@ -304,7 +304,6 @@
   const bird = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 600);
   bird.up.set(0, 0, -1);
   let view = store.get('view') === 'bird' ? 'bird' : 'chase';
-  let whole = store.get('whole') === '1';
   // zoom steps: bird view scale, and how much ground the minimap shows (rug pixels)
   const zooms = [.45, .7, 1, 1.5, 2.3], spans = [500, 850, 1400, 2500, 4600];
   let zoomBird = 2, zoomMini = 2;
@@ -337,7 +336,7 @@
     if (view === 'chase') {
       swing -= dx * .007;
       tilt = Math.max(-.45, Math.min(1, tilt + dy * .004));
-    } else if (!whole) {
+    } else {
       const perPixel = (bird.right - bird.left) / innerWidth;
       panX -= dx * perPixel; panZ -= dy * perPixel;
     }
@@ -374,20 +373,15 @@
       return chase;
     }
     const a = innerWidth / innerHeight;
-    let w, h, x = car.x, z = car.z;
-    if (whole) {
-      // keep the rug clear of the buttons
-      h = Math.max(halfH * 2 * 1.3, halfW * 2 * 1.04 / a); w = h * a; x = midX; z = midZ;
-    } else {
-      const short = (walking ? 48 : winged ? 150 : 90) * zooms[zoomBird];
-      w = a < 1 ? short : short * a; h = w / a;
-      // stop at the edge of the rug
-      const clamp = (v, lim) => lim <= 0 ? 0 : Math.max(-lim, Math.min(lim, v));
-      const inX = v => midX + clamp(v - midX, halfW - w / 2 + 8), inZ = v => midZ + clamp(v - midZ, halfH - h / 2 + 18);
-      const baseX = inX(x), baseZ = inZ(z);
-      x = inX(baseX + panX); z = inZ(baseZ + panZ);
-      panX = x - baseX; panZ = z - baseZ;
-    }
+    let x = car.x, z = car.z;
+    const short = (walking ? 48 : winged ? 150 : 90) * zooms[zoomBird];
+    const w = a < 1 ? short : short * a, h = w / a;
+    // stop at the edge of the island
+    const clamp = (v, lim) => lim <= 0 ? 0 : Math.max(-lim, Math.min(lim, v));
+    const inX = v => midX + clamp(v - midX, halfW - w / 2 + 8), inZ = v => midZ + clamp(v - midZ, halfH - h / 2 + 18);
+    const baseX = inX(x), baseZ = inZ(z);
+    x = inX(baseX + panX); z = inZ(baseZ + panZ);
+    panX = x - baseX; panZ = z - baseZ;
     Object.assign(bird, { left: -w / 2, right: w / 2, top: h / 2, bottom: -h / 2 });
     bird.updateProjectionMatrix();
     bird.position.set(x, 300, z); bird.lookAt(x, 0, z);
@@ -406,7 +400,10 @@
   const KEYMAP = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'climb', ShiftLeft: 'dive', ShiftRight: 'dive' };
   addEventListener('keydown', e => {
     if (!player) return;
-    if (KEYMAP[e.code]) { keys[KEYMAP[e.code]] = true; e.preventDefault(); }
+    // with the map open the keys belong to it
+    if (chart.open) { if (e.code === 'Escape' || e.code === 'KeyM') closeChart(); return; }
+    if (e.code === 'KeyM' && !e.repeat) openChart();
+    else if (KEYMAP[e.code]) { keys[KEYMAP[e.code]] = true; e.preventDefault(); }
     else if (e.code === 'KeyC' && !e.repeat) toggleView();
     else if (e.code === 'KeyR') reset();
     else if (e.code === 'KeyE' && !e.repeat) useDoor();
@@ -646,7 +643,7 @@
   }
   $('lift').onclick = takeLift;
 
-  // ---------- map, zoom and route ----------
+  // ---------- minimap, map screen and route ----------
   let target = null, path = [], reroute = 0, drawMini = 0;
   const routeMesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: 0xe0218a, side: THREE.DoubleSide }));
   const pin = new THREE.Mesh(new THREE.ConeGeometry(2.4, 7, 12), new THREE.MeshBasicMaterial({ color: 0xe0218a }));
@@ -668,7 +665,7 @@
   function setTarget(point) {
     target = point; path = []; reroute = 0;
     routeMesh.visible = pin.visible = !!point;
-    $('clear').hidden = !point;
+    $('clear').hidden = $('chartClear').hidden = !point;
     if (point) pin.position.set(MAP.wx(point[0]), ground(MAP.wx(point[0]), MAP.wz(point[1])) + 7, MAP.wz(point[1]));
   }
   function navigate(who, dt) {
@@ -676,30 +673,95 @@
       if (Math.hypot(who.x - MAP.wx(target[0]), who.z - MAP.wz(target[1])) < 9) { setTarget(null); SFX.chime(); hint(I18N.t('arrived')); }
       else if ((reroute -= dt) <= 0) { reroute = 1; path = NAV.route(...rug(who.x, who.z), ...target); ribbon(); }
     }
-    if (view === 'chase' && (drawMini -= dt) <= 0) { drawMini = .1; NAV.draw($('mini'), who, path, target, spans[zoomMini]); }
+    if ((drawMini -= dt) > 0) return;
+    drawMini = .1;
+    const [cx, cy] = rug(who.x, who.z), mini = $('mini');
+    if (chart.open) drawChart(who);
+    else NAV.draw(mini, { cx, cy, k: mini.width / spans[zoomMini], who, path, target });
   }
+  // the + and - on the driving screen: the bird view while in it, otherwise the minimap
   function zoomBy(step) {
     const clampStep = v => Math.max(0, Math.min(4, v + step));
-    if (view === 'chase') zoomMini = clampStep(zoomMini);
-    else if (whole) { if (step < 0) { whole = false; store.set('whole', '0'); labels(); zoomBird = 4; } }
-    else zoomBird = clampStep(zoomBird);
+    if (view === 'chase') zoomMini = clampStep(zoomMini); else zoomBird = clampStep(zoomBird);
     drawMini = 0;
   }
   $('in').onclick = () => zoomBy(-1);
   $('out').onclick = () => zoomBy(1);
-  $('clear').onclick = () => setTarget(null);
+  $('clear').onclick = $('chartClear').onclick = () => setTarget(null);
   $('mute').onclick = () => { SFX.toggle(); $('mute').textContent = SFX.muted ? '🔇' : '🔊'; };
   $('mute').textContent = SFX.muted ? '🔇' : '🔊';
   $('horn').onclick = () => { if (player === train) SFX.whistle(); else if (player && player !== ethan) SFX.horn(); };
-  $('mini').onclick = () => { if (view === 'chase') toggleView(); };
-  // a tap (not a drag) on the bird view picks a destination
-  let downAt = null;
-  $('view').addEventListener('pointerdown', e => { downAt = [e.clientX, e.clientY]; });
-  $('view').addEventListener('pointerup', e => {
-    if (!player || view !== 'bird' || !downAt || dragged || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 10) return;
-    const at = new THREE.Vector3(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2, 0).unproject(bird);
-    setTarget(rug(at.x, at.z)); hint(I18N.t('routing'));
+
+  // ---------- the map screen: a flat map to look around and pick a destination on ----------
+  const chart = { open: false, cx: 0, cy: 0, k: .1 }, sheet = $('chart'), paper = $('chartPaper');
+  const places = [
+    ...AIRPORTS.list.map(a => [(a.area[0] + a.area[2]) / 2, (a.area[1] + a.area[3]) / 2, '✈']),
+    ...ferry.ports.map(q => [...rug(q.x, q.z), '⚓']),
+  ];
+  const dpr = () => Math.min(devicePixelRatio || 1, 2);
+  const fit = () => Math.min(innerWidth / (B.x1 - B.x0), innerHeight / (B.y1 - B.y0));
+  function settle() {
+    chart.k = Math.max(fit(), Math.min(1, chart.k));
+    chart.cx = Math.max(B.x0, Math.min(B.x1, chart.cx));
+    chart.cy = Math.max(B.y0, Math.min(B.y1, chart.cy));
+    drawMini = 0;
+  }
+  const followed = () => ferry.sailing ? boat : cranes.riding ? rider : player;
+  function drawChart(who) {
+    const w = Math.round(innerWidth * dpr()), h = Math.round(innerHeight * dpr());
+    if (paper.width !== w || paper.height !== h) { paper.width = w; paper.height = h; }
+    NAV.draw(paper, { cx: chart.cx, cy: chart.cy, k: chart.k * dpr(), who, path, target, places, dot: dpr() });
+  }
+  function centre() { [chart.cx, chart.cy] = rug(followed().x, followed().z); settle(); }
+  function openChart() {
+    if (!player) return;
+    clearKeys(); chart.open = true; sheet.hidden = false;
+    chart.k = innerWidth / 2400; centre(); drawChart(followed());
+  }
+  function closeChart() { chart.open = false; sheet.hidden = true; drawMini = 0; }
+  // zooms about a point on the screen, so that what is there stays there
+  function zoomChart(factor, x = innerWidth / 2, y = innerHeight / 2) {
+    const before = chart.k;
+    chart.k = Math.max(fit(), Math.min(1, chart.k * factor));
+    chart.cx += (x - innerWidth / 2) * (1 / before - 1 / chart.k);
+    chart.cy += (y - innerHeight / 2) * (1 / before - 1 / chart.k);
+    settle();
+  }
+  $('mapButton').onclick = $('mini').onclick = openChart;
+  $('chartClose').onclick = closeChart;
+  $('chartIn').onclick = () => zoomChart(1.5);
+  $('chartOut').onclick = () => zoomChart(1 / 1.5);
+  $('chartHome').onclick = centre;
+  paper.addEventListener('wheel', e => { e.preventDefault(); zoomChart(Math.exp(-e.deltaY * .0015), e.clientX, e.clientY); }, { passive: false });
+  // one finger drags, two pinch, and a tap picks a destination
+  const fingers = new Map();
+  let travelled = 0;
+  paper.addEventListener('pointerdown', e => {
+    if (!fingers.size) travelled = 0; else travelled = Infinity;
+    fingers.set(e.pointerId, [e.clientX, e.clientY]);
+    try { paper.setPointerCapture(e.pointerId); } catch {}
   });
+  paper.addEventListener('pointermove', e => {
+    const was = fingers.get(e.pointerId);
+    if (!was) return;
+    const now = [e.clientX, e.clientY], other = [...fingers].find(([id]) => id !== e.pointerId);
+    fingers.set(e.pointerId, now);
+    travelled += Math.hypot(now[0] - was[0], now[1] - was[1]);
+    if (other) {
+      const [ox, oy] = other[1];
+      const apart = Math.hypot(was[0] - ox, was[1] - oy), spread = Math.hypot(now[0] - ox, now[1] - oy);
+      if (apart > 10) zoomChart(spread / apart, (now[0] + ox) / 2, (now[1] + oy) / 2);
+    }
+    const share = other ? 2 : 1;
+    chart.cx -= (now[0] - was[0]) / share / chart.k; chart.cy -= (now[1] - was[1]) / share / chart.k;
+    settle(); drawChart(followed());
+  });
+  paper.addEventListener('pointerup', e => {
+    if (!fingers.delete(e.pointerId) || fingers.size || travelled > 10) return;
+    setTarget([chart.cx + (e.clientX - innerWidth / 2) / chart.k, chart.cy + (e.clientY - innerHeight / 2) / chart.k]);
+    hint(I18N.t('routing'));
+  });
+  paper.addEventListener('pointercancel', e => fingers.delete(e.pointerId));
 
   // ---------- sounds that depend on what is going on ----------
   let chuffIn = 0, whistleIn = 6, stepSide = 0;
@@ -723,10 +785,7 @@
   let player = null;
 
   function labels() {
-    $('mini').hidden = view !== 'chase';
     $('cam').textContent = I18N.t(view === 'chase' ? 'bird' : 'three');
-    $('zoom').hidden = view === 'chase';
-    $('zoom').textContent = I18N.t(whole ? 'follow' : 'map');
   }
   function toggleView() { view = view === 'chase' ? 'bird' : 'chase'; store.set('view', view); snap = true; labels(); }
   function reset() {
@@ -747,14 +806,13 @@
     if (player && ferry.sailing) land(ferry.finish());
     if (flying()) park(player);
     if (player) { player.v = 0; player = null; }
-    ethan.mesh.visible = false; updateDoor();
+    ethan.mesh.visible = false; updateDoor(); closeChart();
     clearKeys();
     const last = store.get('car');
     [...$('cars').children].forEach((b, n) => b.classList.toggle('last', String(n) === last));
     $('select').hidden = false; $('hud').hidden = true;
   }
   $('cam').onclick = toggleView;
-  $('zoom').onclick = () => { whole = !whole; store.set('whole', whole ? '1' : '0'); labels(); };
   $('reset').onclick = reset;
   $('back').onclick = choose;
 
@@ -819,7 +877,7 @@
     wasWaiting = stuck;
     // shadows are drawn around whoever is being followed, so they stay sharp in a big city
     const followed = ferry.sailing ? boat : cranes.riding ? rider : player;
-    const focus = followed && !(view === 'bird' && whole) ? followed : null;
+    const focus = followed || null;
     const reach = focus ? 100 : 520, cx = focus ? focus.x : midX, cz = focus ? focus.z : midZ;
     if (sun.shadow.camera.right !== reach) {
       Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach });
@@ -832,7 +890,9 @@
     runFlights(dt);
     markPlanes();
     if (player) {
-      if (cranes.riding) {
+      if (chart.open) {
+        // you are reading the map: whatever you drive holds still
+      } else if (cranes.riding) {
         const done = cranes.step(dt);
         if (done) putDown(); else hang();
       } else if (ferry.sailing) {
@@ -843,7 +903,7 @@
       recentre(dt);
       navigate(ferry.sailing ? boat : cranes.riding ? rider : player, dt);
       ring.visible = view === 'bird';
-      renderer.render(scene, aim(followed, dt));
+      if (!chart.open) renderer.render(scene, aim(followed, dt));
     } else {
       spin += dt * .08;
       chase.position.set(midX + Math.sin(spin) * 260, 170, midZ + Math.cos(spin) * 260); chase.lookAt(midX, 0, midZ);
@@ -854,5 +914,5 @@
   // keeps the game installable and playable offline (not possible from a file:// page)
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
-  window.toycity = { get camera() { return { swing, tilt, panX, panZ }; }, liner, topAt, scene, planes, surface, cranes, setTarget, get path() { return path; }, ferry, setTrain: f => { trainD = f * trackLength; }, train, get player() { return player; }, inSea, ground, wagons, setTime: h => { hour = h; }, fleet, ethan, solids, onRoad };
+  window.toycity = { chart, get camera() { return { swing, tilt, panX, panZ }; }, liner, topAt, scene, planes, surface, cranes, setTarget, get path() { return path; }, ferry, setTrain: f => { trainD = f * trackLength; }, train, get player() { return player; }, inSea, ground, wagons, setTime: h => { hour = h; }, fleet, ethan, solids, onRoad };
 })();

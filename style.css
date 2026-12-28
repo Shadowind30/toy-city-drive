@@ -43,3 +43,11 @@ button{font:inherit;font-weight:800;border:0;cursor:pointer;color:#23304a;backgr
 #flight button.on{background:#ffcf33}
 #view{touch-action:none;cursor:grab}
 #view:active{cursor:grabbing}
+#chart{position:fixed;inset:0;z-index:5}
+#chart[hidden]{display:none}
+#chartPaper{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+#chart button{width:48px;height:48px;font-size:20px}
+#chartClose{position:absolute;top:calc(8px + env(safe-area-inset-top));right:calc(8px + env(safe-area-inset-right))}
+#chartTools{position:absolute;right:calc(8px + env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px}
+#chart p{position:absolute;left:12px;bottom:calc(16px + env(safe-area-inset-bottom));margin:0;padding:8px 12px;border-radius:12px;background:#14233acc;color:#fff;font-size:14px;pointer-events:none}
+#hint{z-index:6}

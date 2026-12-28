@@ -1,4 +1,4 @@
-// The minimap, zoom, and a route along the roads to wherever the player taps on the bird view.
+// The minimap, the map screen, and a route along the roads to wherever the player taps on the map.
 const NAV = (() => {
   // ---------- the road network ----------
   const STEP = 30, CELL = 120;
@@ -68,36 +68,42 @@ const NAV = (() => {
     return path;
   }
 
-  // ---------- the minimap ----------
-  const SCALE = .16; // picture pixels per rug pixel
+  // ---------- drawing ----------
+  const SCALE = .3; // picture pixels per rug pixel
   let picture;
-  function draw(canvas, who, path, target, span) {
+  function island() {
+    if (picture) return picture;
     const b = CITY.bounds;
-    if (!picture) {
-      picture = document.createElement('canvas');
-      picture.width = (b.x1 - b.x0) * SCALE; picture.height = (b.y1 - b.y0) * SCALE;
-      const g = picture.getContext('2d');
-      g.scale(SCALE, SCALE); g.translate(-b.x0, -b.y0); MAP.paint(g);
-    }
-    const g = canvas.getContext('2d'), size = canvas.width, k = size / span;
-    const px = who.x * 10 + MAP.W / 2, py = who.z * 10 + MAP.H / 2;
-    g.fillStyle = '#a9cbe0'; g.fillRect(0, 0, size, size);
-    g.save();
-    g.translate(size / 2, size / 2); g.scale(k, k); g.translate(-px, -py);
-    g.drawImage(picture, b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0);
+    picture = document.createElement('canvas');
+    picture.width = (b.x1 - b.x0) * SCALE; picture.height = (b.y1 - b.y0) * SCALE;
+    const g = picture.getContext('2d');
+    g.scale(SCALE, SCALE); g.translate(-b.x0, -b.y0); MAP.paint(g);
     g.beginPath(); VIADUCT.line.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y));
     g.strokeStyle = '#5b5e70'; g.lineWidth = 110; g.stroke();
+    return picture;
+  }
+  // draws the island with rug pixel (cx, cy) in the middle, k screen pixels to a rug pixel
+  function draw(canvas, { cx, cy, k, who, path, target, places = [], dot = 1 }) {
+    const b = CITY.bounds, g = canvas.getContext('2d'), w = canvas.width, h = canvas.height;
+    const sx = x => w / 2 + (x - cx) * k, sy = y => h / 2 + (y - cy) * k;
+    g.fillStyle = '#a9cbe0'; g.fillRect(0, 0, w, h);
+    g.drawImage(island(), sx(b.x0), sy(b.y0), (b.x1 - b.x0) * k, (b.y1 - b.y0) * k);
     if (path.length) {
-      g.beginPath(); path.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y));
-      g.strokeStyle = '#e0218a'; g.lineWidth = 5 / k; g.lineJoin = 'round'; g.stroke();
+      g.beginPath(); path.forEach(([x, y], i) => i ? g.lineTo(sx(x), sy(y)) : g.moveTo(sx(x), sy(y)));
+      g.strokeStyle = '#e0218a'; g.lineWidth = 5 * dot; g.lineJoin = 'round'; g.lineCap = 'round'; g.stroke();
     }
-    if (target) { g.beginPath(); g.arc(target[0], target[1], 7 / k, 0, 7); g.fillStyle = '#e0218a'; g.fill(); }
-    g.restore();
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `${15 * dot}px system-ui, sans-serif`;
+    for (const [x, y, icon] of places) {
+      g.beginPath(); g.arc(sx(x), sy(y), 13 * dot, 0, 7); g.fillStyle = '#fff'; g.fill();
+      g.fillStyle = '#14233a'; g.fillText(icon, sx(x), sy(y) + dot);
+    }
+    if (target) { g.beginPath(); g.arc(sx(target[0]), sy(target[1]), 7 * dot, 0, 7); g.fillStyle = '#e0218a'; g.fill(); }
     // the player: an arrow pointing where they face
-    g.translate(size / 2, size / 2); g.rotate(Math.PI - who.yaw);
+    g.save();
+    g.translate(sx(who.x * 10 + MAP.W / 2), sy(who.z * 10 + MAP.H / 2)); g.rotate(Math.PI - who.yaw); g.scale(dot, dot);
     g.beginPath(); g.moveTo(0, -11); g.lineTo(8, 9); g.lineTo(0, 4); g.lineTo(-8, 9); g.closePath();
     g.fillStyle = '#ffcf33'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#14233a'; g.stroke();
-    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.restore();
   }
 
   return { route, draw };
