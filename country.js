@@ -102,7 +102,7 @@ const COUNTRY = (() => {
         for (let j = 0; j <= n; j++) samples.push([ax + (bx - ax) * j / n, ay + (by - ay) * j / n, r.w / 2]);
       }
     }
-    const clear = (x, y, room) => !AIRPORTS.inside(x, y, 30) && samples.every(([sx, sy, half]) => Math.hypot(x - sx, y - sy) > half + room)
+    const clear = (x, y, room) => !AIRPORTS.inside(x, y, 30) && !RIVER.near(x, y, room + 25) && samples.every(([sx, sy, half]) => Math.hypot(x - sx, y - sy) > half + room)
       && lakes.every(l => Math.hypot((x - l.x) / (l.rx + room), (y - l.y) / (l.ry + room)) > 1);
     let seed = 41;
     const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -180,7 +180,7 @@ const COUNTRY = (() => {
     }
 
     // ----- snow -----
-    for (const [x, y] of [[850,-1850],[2450,-1650],[400,-2150],[3250,-1650],[1900,-1900]]) { // snowmen
+    for (const [x, y] of [[850,-1850],[2450,-1650],[400,-2150],[3650,-1550],[1900,-1900]]) { // snowmen
       const g = on(x, y);
       add(ball(1.7), 0xfafcff, wx(x), g + 1.5, wz(y)); add(ball(1.2), 0xfafcff, wx(x), g + 3.8, wz(y)); add(ball(.85), 0xfafcff, wx(x), g + 5.4, wz(y));
       add(cone(.25, 1.1), 0xf08030, wx(x), g + 5.4, wz(y) + 1.2).rotation.x = Math.PI / 2;

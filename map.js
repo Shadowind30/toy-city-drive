@@ -55,6 +55,7 @@ const MAP = (() => {
     (ctx => { COUNTRY.paint(ctx); MOUNTAIN.paint(ctx); })(ctx);
     CITY.paintGround(ctx);
     WEST.paint(ctx);
+    RIVER.paint(ctx);
     // sea
     poly(ctx, [[0,0],[985,0],[975,230],[860,470],[620,620],[330,640],[150,520],[0,660]], '#a9cbe0');
     // fixed speckle, so the carpet has some weave
@@ -115,6 +116,7 @@ const MAP = (() => {
     CITY.seaPath(ctx); ctx.fillStyle = '#0f0'; ctx.fill('evenodd');
     poly(ctx, [[0,0],[985,0],[975,230],[860,470],[620,620],[330,640],[150,520],[0,660]], '#0f0');
     COUNTRY.paintWater(ctx);
+    RIVER.paintWater(ctx);
     disc(ctx, 375, 370, 140, '#000');                                   // lighthouse island
     for (const [x, y, w, h] of CITY.piers) { ctx.fillStyle = '#000'; ctx.fillRect(x, y, w, h); }
     poly(ctx, lot, '#f00');
@@ -187,7 +189,7 @@ const MAP = (() => {
     }
     for (const v of railCurve().getSpacedPoints(1200)) taken.push([v.x, v.z, 42]);
     for (const [x, y] of VIADUCT.line) taken.push([x, y, 60]);
-    const open = (px, py, room) => !AIRPORTS.inside(px, py, room) && taken.every(([x, y, half]) => Math.abs(px - x) > half + room || Math.hypot(px - x, py - y) > half + room);
+    const open = (px, py, room) => !AIRPORTS.inside(px, py, room) && !RIVER.near(px, py, room + 25) && taken.every(([x, y, half]) => Math.abs(px - x) > half + room || Math.hypot(px - x, py - y) > half + room);
     // where a plant of this size can grow: where it was meant to be, or the nearest clear ground
     function plot(px, py, room) {
       for (let d = 0; d <= 120; d += 10) {
@@ -339,6 +341,7 @@ const MAP = (() => {
     MOUNTAIN.build(kit);
     COUNTRY.build(kit);
     WEST.build(kit);
+    RIVER.build(kit);
     merge(scene, world);
 
     // materials that light up after dark: windows and the lighthouse lantern
