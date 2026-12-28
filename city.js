@@ -132,11 +132,11 @@ const CITY = (() => {
     station(1280, -285, 0xc23b30, (x, y, z) => { add(cone(1.3, 2.8, 8), 0xffb020, x, y, z + .2); });
 
     // fountain plaza
-    add(cyl(6.5, 7, 1.2, 28), 0xdadce4, wx(1780), .6, wz(-280));
-    add(cyl(5.6, 5.6, .3, 28), 0x6fb7e0, wx(1780), 1.3, wz(-280));
+    add(cyl(4.6, 5, 1.2, 28), 0xdadce4, wx(1780), .6, wz(-280));
+    add(cyl(4, 4, .3, 28), 0x6fb7e0, wx(1780), 1.3, wz(-280));
     add(cyl(.8, 1.2, 4), 0xdadce4, wx(1780), 2.6, wz(-280));
     add(ball(1.4), 0x9fd4f0, wx(1780), 5, wz(-280));
-    circle(1780, -280, 7);
+    circle(1780, -280, 5);
     for (const px of [1420, 1540, 2020, 2120]) tree(px, -285, 3);
 
     // ----- harbour -----

@@ -174,18 +174,49 @@ const MAP = (() => {
       const quarter = Math.abs(Math.sin(turn)) > .7;
       solids.push({ x: g.position.x, z: g.position.z, hx: (quarter ? d : w) / 2, hz: (quarter ? w : d) / 2 });
     }
+    // every road, the track and the highway as dots with the half-width nothing may grow in
+    const taken = [];
+    for (const road of roads) {
+      // the same smoothed curve the road is painted with
+      const p = road.p, path = new THREE.Path();
+      path.moveTo(...p[0]);
+      for (let i = 1; i < p.length - 1; i++) path.quadraticCurveTo(p[i][0], p[i][1], (p[i][0] + p[i + 1][0]) / 2, (p[i][1] + p[i + 1][1]) / 2);
+      path.lineTo(...p[p.length - 1]);
+      for (const v of path.getSpacedPoints(Math.ceil(path.getLength() / 12) || 1)) taken.push([v.x, v.y, road.w / 2]);
+    }
+    for (const v of railCurve().getSpacedPoints(1200)) taken.push([v.x, v.z, 42]);
+    for (const [x, y] of VIADUCT.line) taken.push([x, y, 60]);
+    const open = (px, py, room) => taken.every(([x, y, half]) => Math.abs(px - x) > half + room || Math.hypot(px - x, py - y) > half + room);
+    // where a plant of this size can grow: where it was meant to be, or the nearest clear ground
+    function plot(px, py, room) {
+      for (let d = 0; d <= 120; d += 10) {
+        for (let a = 0; a < (d ? 16 : 1); a++) {
+          const x = px + Math.cos(a * Math.PI / 8) * d, y = py + Math.sin(a * Math.PI / 8) * d;
+          const hit = d && solids.some(s => Math.abs(wx(x) - s.x) < (s.r ?? s.hx) + 1.5 && Math.abs(wz(y) - s.z) < (s.r ?? s.hz) + 1.5);
+          if (!hit && open(x, y, room)) return [x, y];
+        }
+      }
+      return null;
+    }
     function tree(px, py, r = 3.2, color = 0x3f7f6c) {
+      const at = plot(px, py, r * 8);
+      if (!at) return false;
+      [px, py] = at;
       const base = CITY.height(px, py);
       add(cyl(.5, .7, 3), 0x7a4a36, wx(px), base + 1.5, wz(py));
       add(ball(r), color, wx(px), base + 2.6 + r * .8, wz(py));
       circle(px, py, .9);
     }
     function pine(px, py, s = 1) {
+      const at = plot(px, py, s * 15);
+      if (!at) return null;
+      [px, py] = at;
       const base = CITY.height(px, py);
       add(cyl(.3 * s, .4 * s, 1.4 * s), 0x6a4a36, wx(px), base + .7 * s, wz(py));
       add(cone(1.8 * s, 4 * s), 0x2f6b5c, wx(px), base + 3 * s, wz(py));
       add(cone(1.3 * s, 3 * s), 0x377867, wx(px), base + 4.6 * s, wz(py));
       circle(px, py, .8 * s);
+      return at;
     }
     function flag(px, py) {
       add(cyl(.15, .15, 7, 6), 0xdddddd, wx(px), 3.5, wz(py));
@@ -225,7 +256,7 @@ const MAP = (() => {
 
     // village around the apple tree
     const walls = [0x6e93c0, 0xc4503f, 0xf0ebe0, 0xa85a48, 0xd9a066];
-    [[915,545],[1022,492],[1108,485],[1178,525],[1232,590],[1262,660],[885,665],[885,750],[900,825]]
+    [[915,545],[1022,492],[1108,485],[1178,525],[1232,590],[1262,660],[885,665],[885,750],[900,800]]
       .forEach(([x, y], i) => house(x, y, walls[i % 5], walls[(i + 4) % 5], 5.4, 4.6, 3.6, i > 5 ? Math.PI / 2 : 0));
     tree(1060, 690, 4.6, 0x2f6b5c); tree(890, 590, 3);
 
@@ -234,7 +265,7 @@ const MAP = (() => {
     house(1075, 1150, 0xf0ebe0, 0x6e93c0, 6, 5, 3.6);
     tree(1050, 970, 3, 0x5a9a80); tree(1262, 1250);
     house(1375, 890, 0xf0ebe0, 0xd9b977, 9, 5, 3.4);
-    flag(1488, 862);
+    flag(1488, 835);
 
     // school
     for (const [px, py, turn] of [[100,775,.45],[295,755,-.25]]) {

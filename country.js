@@ -116,7 +116,9 @@ const COUNTRY = (() => {
 
     // ----- plants and rocks, following the biomes -----
     const capped = (x, y, s, cap) => { // a pine carrying this much snow
-      pine(x, y, s);
+      const at = pine(x, y, s);
+      if (!at) return;
+      [x, y] = at;
       add(cone(1.05 * s * cap, 1.7 * s * cap), 0xf4f7fc, wx(x), H(x, y) + (6.2 - .8 * cap) * s, wz(y));
     };
     const rock = (x, y, r, color) => { add(ball(r), color, wx(x), H(x, y) + r * .3, wz(y)); circle(x, y, r); };
