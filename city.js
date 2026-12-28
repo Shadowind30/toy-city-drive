@@ -146,15 +146,13 @@ const CITY = (() => {
       add(box(3.5 * s, 2 * s, 2.6 * s), 0xf4f2ea, wx(px) - s, 2.8 * s, wz(py));
       add(cyl(.7 * s, .7 * s, 2 * s), 0xd8483c, wx(px) - s, 4.6 * s, wz(py));
     }
-    boat(-560, 1300, 0x2f4a80, true); boat(-600, 1650, 0xa8462f); boat(-650, 800, 0x2f4a80); boat(-560, 2250, 0xa8462f);
+    boat(-560, 950, 0x2f4a80, true); boat(-600, 1650, 0xa8462f); boat(-650, 800, 0x2f4a80); boat(-560, 2250, 0xa8462f);
     boat(700, 2655, 0x2f4a80); boat(2200, 2650, 0xa8462f);
     const crate = [0xd8483c, 0x3a7ac0, 0xe0a030, 0x4a9a68];
     [[1010,0],[1045,1],[1010,2],[1330,3],[1365,0],[1660,1],[1695,2]].forEach(([py, c], i) => {
       add(box(7, 3.2, 3), crate[c], wx(-290), 1.6 + (i === 2 ? 3.2 : 0), wz(i === 2 ? 1010 : py));
       if (i !== 2) solid(-290, py, 7, 3);
     });
-    add(box(1.2, 16, 1.2), 0xf2b020, wx(-320), 8, wz(1230)); add(box(14, 1, 1), 0xf2b020, wx(-320) - 4, 16, wz(1230));
-    circle(-320, 1230, 1);
 
     // ----- south side -----
     house(250, 2250, 0xb8483a, 0x6a4a3a, 11, 8, 6);

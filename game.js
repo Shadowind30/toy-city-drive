@@ -154,6 +154,8 @@
 
   const ferry = PORTS.make(scene), boat = ferry.boat;
 
+  const cranes = CRANES.make(scene, ferry.ports), rider = cranes.rider;
+
   // ---------- cameras ----------
   const chase = new THREE.PerspectiveCamera(62, 1, .5, 900);
   const bird = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 600);
@@ -175,12 +177,12 @@
 
   // the camera sits closer to Ethan than to a car
   function aim(who, dt) {
-    const car = who, walking = who === ethan, riding = who === train, sailing = who === boat;
+    const car = who, walking = who === ethan, riding = who === train, sailing = who === boat, lifted = who === rider;
     if (view === 'chase') {
       const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw);
-      const back = walking ? 11 : riding ? 24 : sailing ? 38 : 20, ahead = walking ? 4 : 9;
+      const back = walking ? 11 : riding ? 24 : sailing ? 38 : lifted ? 34 : 20, ahead = walking ? 4 : 9;
       const ex = car.x - fx * back, ez = car.z - fz * back;
-      const want = new THREE.Vector3(ex, Math.max(car.y + (walking ? 9 : riding || sailing ? 22 : 15), ground(ex, ez) + 6), ez);
+      const want = new THREE.Vector3(ex, Math.max(car.y + (walking ? 9 : riding || sailing || lifted ? 22 : 15), ground(ex, ez) + 6), ez);
       const at = new THREE.Vector3(car.x + fx * ahead, car.y + (walking ? 2.5 : 1), car.z + fz * ahead);
       const k = snap ? 1 : 1 - Math.exp(-dt * 6);
       eye.lerp(want, k); look.lerp(at, k); snap = false;
@@ -221,6 +223,7 @@
     else if (e.code === 'KeyR') reset();
     else if (e.code === 'KeyE' && !e.repeat) useDoor();
     else if (e.code === 'KeyF' && !e.repeat) setSail();
+    else if (e.code === 'KeyG' && !e.repeat) takeLift();
     else if (e.code === 'KeyH' && !e.repeat) $('horn').click();
   });
   addEventListener('keyup', e => { if (KEYMAP[e.code]) keys[KEYMAP[e.code]] = false; });
@@ -354,8 +357,8 @@
   // one button: get off while nearly stopped, get on when beside a car or the train
   let offer = null, wasWaiting = false;
   function updateDoor() {
-    updateSail();
-    const ride = !player || ferry.sailing ? null : player === ethan ? nearRide() : Math.abs(player.v) < 4 ? player : null;
+    updateSail(); updateLift();
+    const ride = !player || ferry.sailing || cranes.riding ? null : player === ethan ? nearRide() : Math.abs(player.v) < 4 ? player : null;
     const text = !ride ? '' : player !== ethan ? I18N.t('getOff')
       : ride === train ? I18N.t('getOnTrain') : I18N.t('getOn', { name: ride.info.name });
     offer = ride;
@@ -385,7 +388,7 @@
   // ---------- ferries ----------
   let dock = -1;
   function updateSail() {
-    dock = !player || player === train || ferry.sailing ? -1 : ferry.ports.findIndex(q => Math.hypot(player.x - q.x, player.z - q.z) < 11);
+    dock = !player || player === train || ferry.sailing || cranes.riding ? -1 : ferry.ports.findIndex(q => Math.hypot(player.x - q.x, player.z - q.z) < 11);
     $('sail').hidden = dock < 0;
     if (dock < 0) return;
     const text = I18N.t('sail', { name: I18N.ports[(dock + 1) % ferry.ports.length] });
@@ -411,6 +414,36 @@
     $('reset').hidden = true; snap = true; updateDoor();
   }
   $('sail').onclick = setSail;
+
+  // ---------- cranes ----------
+  let lift = -1;
+  function updateLift() {
+    lift = !player || player === train || ferry.sailing || cranes.riding || (player !== ethan && Math.abs(player.v) > 6) ? -1
+      : cranes.cranes.findIndex(c => Math.hypot(player.x - c.spot.x, player.z - c.spot.z) < 6);
+    $('lift').hidden = lift < 0;
+  }
+  // hangs whoever is playing from the hook
+  function hang() {
+    player.mesh.position.set(rider.x, rider.y, rider.z);
+    player.mesh.rotation.set(0, rider.yaw + rider.spin, 0);
+  }
+  function putDown() {
+    Object.assign(player, { x: rider.x, z: rider.z, yaw: rider.yaw });
+    if (player === ethan) placeEthan(); else place(player);
+    $('reset').hidden = false; SFX.bump(0);
+  }
+  function takeLift() {
+    updateLift();
+    if (lift < 0) return;
+    const spot = cranes.cranes[lift].spot;
+    clearKeys();
+    Object.assign(player, { x: spot.x, z: spot.z });
+    if (player === ethan) ETHAN.pose(ethan.mesh, 0);
+    else { player.v = 0; player.steer = 0; for (const p of player.mesh.userData.front) p.rotation.y = 0; }
+    cranes.start(lift, player.yaw); hang(); SFX.crane();
+    $('reset').hidden = true; updateDoor();
+  }
+  $('lift').onclick = takeLift;
 
   // ---------- map, zoom and route ----------
   let target = null, path = [], reroute = 0, drawMini = 0;
@@ -496,7 +529,7 @@
   }
   function toggleView() { view = view === 'chase' ? 'bird' : 'chase'; store.set('view', view); snap = true; labels(); }
   function reset() {
-    if (!player || player === train || ferry.sailing) return;
+    if (!player || player === train || ferry.sailing || cranes.riding) return;
     if (player === ethan) stepOut(lastCar);
     else { Object.assign(player, player.home, { v: 0, steer: 0 }); place(player); }
     snap = true;
@@ -506,6 +539,7 @@
     $('select').hidden = true; $('hud').hidden = false; labels();
   }
   function choose() {
+    if (player && cranes.riding) { cranes.finish(); putDown(); }
     if (player && ferry.sailing) land(ferry.finish());
     if (player) { player.v = 0; player = null; }
     ethan.mesh.visible = false; updateDoor();
@@ -567,13 +601,13 @@
     const label = DAYNIGHT.text(hour);
     if ($('clock').textContent !== label) $('clock').textContent = label;
         runTrain(dt);
-    sky.apply(hour, player && player !== ethan && !ferry.sailing ? player : null, dt);
+    sky.apply(hour, player && player !== ethan && !ferry.sailing && !cranes.riding ? player : null, dt);
     // tell the rider why the train will not move
     const stuck = player === train && train.waiting && (keys.up || keys.down);
     if (stuck && !wasWaiting) hint(I18N.t('blocked'));
     wasWaiting = stuck;
     // shadows are drawn around whoever is being followed, so they stay sharp in a big city
-    const followed = ferry.sailing ? boat : player;
+    const followed = ferry.sailing ? boat : cranes.riding ? rider : player;
     const focus = followed && !(view === 'bird' && whole) ? followed : null;
     const reach = focus ? 100 : 520, cx = focus ? focus.x : midX, cz = focus ? focus.z : midZ;
     if (sun.shadow.camera.right !== reach) {
@@ -583,13 +617,17 @@
     sun.position.x += cx; sun.position.z += cz; sun.target.position.set(cx, 0, cz);
     for (const f of animations) f(dt);
     sounds(dt);
+    cranes.update(dt);
     if (player) {
-      if (ferry.sailing) {
+      if (cranes.riding) {
+        const done = cranes.step(dt);
+        if (done) putDown(); else hang();
+      } else if (ferry.sailing) {
         const port = ferry.step(dt);
         if (port) land(port); else aboard();
       } else if (player === ethan) walk(dt); else if (player !== train) drive(player, dt);
       updateDoor();
-      navigate(ferry.sailing ? boat : player, dt);
+      navigate(ferry.sailing ? boat : cranes.riding ? rider : player, dt);
       ring.visible = view === 'bird';
       renderer.render(scene, aim(followed, dt));
     } else {
@@ -602,5 +640,5 @@
   // keeps the game installable and playable offline (not possible from a file:// page)
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
-  window.toycity = { setTarget, get path() { return path; }, ferry, setTrain: f => { trainD = f * trackLength; }, train, get player() { return player; }, inSea, ground, wagons, setTime: h => { hour = h; }, fleet, ethan, solids, onRoad };
+  window.toycity = { cranes, setTarget, get path() { return path; }, ferry, setTrain: f => { trainD = f * trackLength; }, train, get player() { return player; }, inSea, ground, wagons, setTime: h => { hour = h; }, fleet, ethan, solids, onRoad };
 })();
