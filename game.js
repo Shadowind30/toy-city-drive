@@ -13,7 +13,8 @@
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xbfd9ea);
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8a70, 1.9));
+  const hemi = new THREE.HemisphereLight(0xffffff, 0x8a8a70, 1.9);
+  scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xfff2d8, 1.7);
   sun.position.set(-70, 140, 60);
   sun.castShadow = true;
@@ -47,7 +48,11 @@
     return i >= 0 && j >= 0 && i < maskCanvas.width && j < maskCanvas.height && maskData[(j * maskCanvas.width + i) * 4] > 127;
   };
 
-  const solids = MAP.build(scene);
+  const { solids, glow } = MAP.build(scene);
+  const sky = DAYNIGHT.make(scene, sun, hemi, glow);
+  // the game starts at 8 in the morning and remembers the time
+  const saved = parseFloat(store.get('time'));
+  let hour = saved >= 0 && saved < 24 ? saved : 8, saveIn = 0;
 
   // all ten cars sit on their spots; the chosen one is driven, the rest are parked
   const fleet = CARS.list.map(info => {
@@ -333,7 +338,13 @@
   // behind the menu the camera circles the city
   let prev = performance.now(), spin = 0;
   renderer.setAnimationLoop(now => {
-    const dt = Math.max(0, Math.min(.05, (now - prev) / 1000)); prev = now;
+    const real = Math.max(0, Math.min(1, (now - prev) / 1000)), dt = Math.min(.05, real); prev = now;
+    // the clock follows real time even when frames are slow
+    hour = (hour + real / 60) % 24;
+    if ((saveIn -= real) < 0) { saveIn = 2; store.set('time', hour.toFixed(3)); }
+    const label = DAYNIGHT.text(hour);
+    if ($('clock').textContent !== label) $('clock').textContent = label;
+    sky.apply(hour, player && player !== ethan ? player : null, dt);
     if (player) {
       if (player === ethan) walk(dt); else drive(player, dt);
       updateDoor();
@@ -349,5 +360,5 @@
   // keeps the game installable and playable offline (not possible from a file:// page)
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
-  window.toycity = { fleet, ethan, solids, onRoad };
+  window.toycity = { setTime: h => { hour = h; }, fleet, ethan, solids, onRoad };
 })();

@@ -20,7 +20,8 @@ Or open `index.html` in any modern browser. No build step.
 | Fullscreen (on iPhone use Share → Add to Home Screen) | ⛶ | |
 
 Slow down and tap **Get off** to walk around as Ethan (▲ ▼ to walk, ◀ ▶ to turn). Walk up to any car and
-**Get on** appears. Driving off the road is slower. The nine cars you did not pick stay parked as obstacles.
+**Get on** appears. The city has a day and night cycle: one real second is one game minute, so a day lasts 24 minutes. After
+dark, windows light up, the lighthouse sweeps its beam and your car's headlights come on. Driving off the road is slower. The nine cars you did not pick stay parked as obstacles.
 
 ## Install
 
@@ -29,7 +30,7 @@ Android / desktop Chrome: browser menu → Install app (or Add to Home screen). 
 
 ## Files
 
-`map.js` the city, `cars.js` the ten cars, `ethan.js` the walking character, `game.js` driving, cameras and menus.
+`map.js` the city, `cars.js` the ten cars, `ethan.js` the walking character, `daynight.js` the clock and lighting, `game.js` driving, cameras and menus.
 3D rendering by [three.js](https://threejs.org) r160 (MIT), vendored in `vendor/`.
 
 `sw.js` lists the files saved for offline play; add new files there.

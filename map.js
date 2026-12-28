@@ -245,7 +245,8 @@ const MAP = (() => {
     scene.children.slice(-3).forEach(m => m.position.y += 9.5);
     solids.pop();
 
-    return solids;
+    // materials that light up after dark: house windows, school windows, the lighthouse lantern
+    return { solids, glow: [0xdff0ff, 0x4a6f9a, 0xfff3b0].map(mat) };
   }
 
   return { W, H, wx, wz, paint, mask, build };
