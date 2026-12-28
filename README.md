@@ -17,6 +17,8 @@ Or open `index.html` in any modern browser. No build step.
 | Put the car back at its start | ↻ | `R` |
 | Change car | 🚗 | |
 | Get off the car / get on a car (as Ethan) | Get off / Get on | `E` |
+| Zoom the minimap or the bird view | ＋ － | |
+| Horn / sound on or off | 📣 / 🔊 | `H` |
 | Fullscreen (on iPhone use Share → Add to Home Screen) | ⛶ | |
 
 Slow down and tap **Get off** to walk around as Ethan (▲ ▼ to walk, ◀ ▶ to turn). Walk up to any car and
@@ -25,6 +27,9 @@ fairground, a building site and a train that runs a loop (it waits for anything 
 
 Beyond the city, roads lead to green farmland in the east, a desert in the south east and snowy mountains in the
 north. The land changes gradually on the way, through tundra and savanna.
+
+**Map and routes:** the minimap follows you; tap it to open the bird view. In the bird view, tap anywhere to get a
+pink route along the roads (✖ cancels it).
 
 **Ferries:** the land is an island with five docks. Drive or walk to the end of a pier and tap **Sail to …**
 (`F`): the ship takes you, and your car, to the next dock on its own.
@@ -46,7 +51,7 @@ Android / desktop Chrome: browser menu → Install app (or Add to Home screen). 
 
 ## Files
 
-`map.js` the original rug, `city.js` the districts around it, `country.js` the countryside, `ferry.js` the coastline, docks and ferries, `cars.js` the ten cars, `ethan.js` the walking character, `daynight.js` the clock and lighting, `game.js` driving, cameras and menus.
+`map.js` the original rug, `city.js` the districts around it, `country.js` the countryside, `ferry.js` the coastline, docks and ferries, `nav.js` minimap and routes, `sfx.js` sounds, `cars.js` the ten cars, `ethan.js` the walking character, `daynight.js` the clock and lighting, `game.js` driving, cameras and menus.
 3D rendering by [three.js](https://threejs.org) r160 (MIT), vendored in `vendor/`.
 
 `sw.js` lists the files saved for offline play; add new files there.

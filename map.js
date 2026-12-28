@@ -309,5 +309,5 @@ const MAP = (() => {
     return { solids, animations, glow: [0xdff0ff, 0x4a6f9a, 0xfff3b0].map(mat).concat(extraGlow) };
   }
 
-  return { W, H, wx, wz, paint, mask, build, railCurve };
+  return { W, H, wx, wz, paint, mask, build, railCurve, roads };
 })();

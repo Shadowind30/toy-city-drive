@@ -4,6 +4,8 @@ const I18N = (() => {
     en: {
       pick: 'Pick your car', cars: '🚗 Cars', map: '🗺 Map', follow: '🔍 Car', bird: '🎥 Bird view', three: '🎥 3D view',
       getOff: '🚶 Get off', getOn: '🚗 Get on {name}', getOnTrain: '🚂 Get on the train', blocked: 'Something is on the track.', sail: '⛴ Sail to {name}',
+      openMap: 'Open the map', zoomIn: 'Zoom in', zoomOut: 'Zoom out', sound: 'Sound on or off', horn: 'Horn', clearRoute: 'Cancel the route',
+      routing: 'Route set. Follow the pink line.', arrived: 'You have arrived.',
       reset: 'Put the car back at its start', full: 'Fullscreen', time: 'Time in the city',
       left: 'Steer left', right: 'Steer right', down: 'Brake and reverse', up: 'Accelerate',
       view: 'Toy city seen from the game camera',
@@ -13,6 +15,8 @@ const I18N = (() => {
     es: {
       pick: 'Elige tu carro', cars: '🚗 Carros', map: '🗺 Mapa', follow: '🔍 Carro', bird: '🎥 Vista aérea', three: '🎥 Vista 3D',
       getOff: '🚶 Bajar', getOn: '🚗 Subir: {name}', getOnTrain: '🚂 Subir al tren', blocked: 'Hay algo en la vía.', sail: '⛴ Navegar a {name}',
+      openMap: 'Abrir el mapa', zoomIn: 'Acercar', zoomOut: 'Alejar', sound: 'Activar o quitar el sonido', horn: 'Bocina', clearRoute: 'Cancelar la ruta',
+      routing: 'Ruta lista. Sigue la línea rosada.', arrived: 'Llegaste.',
       reset: 'Devolver el carro a su puesto', full: 'Pantalla completa', time: 'Hora en la ciudad',
       left: 'Girar a la izquierda', right: 'Girar a la derecha', down: 'Frenar y retroceder', up: 'Acelerar',
       view: 'Ciudad de juguete vista desde la cámara del juego',

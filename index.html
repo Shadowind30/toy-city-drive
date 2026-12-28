@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=12">
+<link rel="stylesheet" href="style.css?v=13">
 </head>
 <body>
 <canvas id="view" data-i18n-label="view" aria-label="Toy city seen from the game camera"></canvas>
@@ -36,19 +36,31 @@
   <p id="hint" role="status" hidden></p>
   <button id="sail" hidden></button>
   <button id="door" hidden></button>
+  <div id="nav">
+    <canvas id="mini" width="240" height="240" role="button" data-i18n-label="openMap"></canvas>
+    <div id="tools">
+      <button id="in" data-i18n-label="zoomIn">＋</button>
+      <button id="out" data-i18n-label="zoomOut">－</button>
+      <button id="mute" data-i18n-label="sound">🔊</button>
+      <button id="horn" data-i18n-label="horn">📣</button>
+      <button id="clear" data-i18n-label="clearRoute" hidden>✖</button>
+    </div>
+  </div>
   <div id="steer"><button data-k="left" data-i18n-label="left" aria-label="Steer left">◀</button><button data-k="right" data-i18n-label="right" aria-label="Steer right">▶</button></div>
   <div id="pedals"><button data-k="down" data-i18n-label="down" aria-label="Brake and reverse">▼</button><button data-k="up" data-i18n-label="up" aria-label="Accelerate">▲</button></div>
 </div>
 
 <script src="vendor/three.min.js"></script>
-<script src="city.js?v=12"></script>
-<script src="country.js?v=12"></script>
-<script src="ferry.js?v=12"></script>
-<script src="map.js?v=12"></script>
-<script src="cars.js?v=12"></script>
-<script src="i18n.js?v=12"></script>
-<script src="ethan.js?v=12"></script>
-<script src="daynight.js?v=12"></script>
-<script src="game.js?v=12"></script>
+<script src="city.js?v=13"></script>
+<script src="country.js?v=13"></script>
+<script src="ferry.js?v=13"></script>
+<script src="map.js?v=13"></script>
+<script src="cars.js?v=13"></script>
+<script src="sfx.js?v=13"></script>
+<script src="nav.js?v=13"></script>
+<script src="i18n.js?v=13"></script>
+<script src="ethan.js?v=13"></script>
+<script src="daynight.js?v=13"></script>
+<script src="game.js?v=13"></script>
 </body>
 </html>

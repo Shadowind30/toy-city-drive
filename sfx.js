@@ -1,0 +1,61 @@
+// Sound effects, all made on the spot with Web Audio, so there are no sound files.
+const SFX = (() => {
+  let ctx, out, hiss, engine, muted = false;
+  try { muted = localStorage.getItem('toycity:mute') === '1'; } catch {}
+
+  // browsers only allow sound once the player has touched or pressed something
+  function unlock() {
+    if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    ctx = new AC();
+    out = ctx.createGain(); out.gain.value = muted ? 0 : .5; out.connect(ctx.destination);
+    hiss = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+    const d = hiss.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const osc = ctx.createOscillator(), low = ctx.createBiquadFilter(), gain = ctx.createGain();
+    osc.type = 'sawtooth'; low.type = 'lowpass'; low.frequency.value = 320; gain.gain.value = 0;
+    osc.connect(low).connect(gain).connect(out); osc.start();
+    engine = { osc, gain };
+  }
+  for (const t of ['pointerdown', 'keydown']) addEventListener(t, unlock, true);
+  document.addEventListener('visibilitychange', () => { if (ctx) ctx[document.hidden ? 'suspend' : 'resume'](); });
+
+  function tone(freq, secs, { type = 'square', vol = .15, to = freq, when = 0 } = {}) {
+    if (!ctx || muted) return;
+    const t = ctx.currentTime + when, o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t); o.frequency.exponentialRampToValueAtTime(to, t + secs);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .02); g.gain.setValueAtTime(vol, t + secs * .7); g.gain.linearRampToValueAtTime(0, t + secs);
+    o.connect(g).connect(out); o.start(t); o.stop(t + secs + .05);
+  }
+  function noise(secs, freq, vol, when = 0) {
+    if (!ctx || muted) return;
+    const t = ctx.currentTime + when, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    s.buffer = hiss; f.type = 'bandpass'; f.frequency.value = freq;
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + secs);
+    s.connect(f).connect(g).connect(out); s.start(t); s.stop(t + secs);
+  }
+
+  return {
+    get muted() { return muted; },
+    toggle() {
+      muted = !muted;
+      try { localStorage.setItem('toycity:mute', muted ? '1' : '0'); } catch {}
+      if (out) out.gain.value = muted ? 0 : .5;
+    },
+    // speed is 0..1; level 0 means no engine is running
+    engine(speed, level = 1) {
+      if (!engine) return;
+      engine.osc.frequency.setTargetAtTime(45 + speed * 130, ctx.currentTime, .08);
+      engine.gain.gain.setTargetAtTime(level * (.05 + speed * .09), ctx.currentTime, .12);
+    },
+    bump(force) { noise(.18, 220, .25 + force * .5); tone(90, .15, { type: 'sine', vol: .3, to: 45 }); },
+    door() { noise(.09, 900, .35); tone(180, .08, { type: 'sine', vol: .2 }); },
+    step() { noise(.05, 1400, .12); },
+    horn() { tone(392, .35, { vol: .12 }); tone(494, .35, { vol: .12 }); },
+    ship() { for (const when of [0, .9]) { tone(110, .7, { type: 'sawtooth', vol: .3, when }); tone(138, .7, { type: 'sawtooth', vol: .2, when }); } noise(3, 500, .12, .4); },
+    whistle(vol = 1) { for (const f of [587, 698, 880]) tone(f, .8, { type: 'triangle', vol: .09 * vol, to: f * 1.03 }); noise(.8, 3000, .06 * vol); },
+    chuff(vol) { noise(.12, 700, .18 * vol); },
+    chime() { [660, 880, 1320].forEach((f, i) => tone(f, .18, { type: 'sine', vol: .2, when: i * .12 })); },
+  };
+})();

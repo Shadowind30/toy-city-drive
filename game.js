@@ -160,6 +160,9 @@
   bird.up.set(0, 0, -1);
   let view = store.get('view') === 'bird' ? 'bird' : 'chase';
   let whole = store.get('whole') === '1';
+  // zoom steps: bird view scale, and how much ground the minimap shows (rug pixels)
+  const zooms = [.45, .7, 1, 1.5, 2.3], spans = [500, 850, 1400, 2500, 4600];
+  let zoomBird = 2, zoomMini = 2;
   const eye = new THREE.Vector3(), look = new THREE.Vector3();
   let snap = true;
 
@@ -190,7 +193,7 @@
       // keep the rug clear of the buttons
       h = Math.max(halfH * 2 * 1.3, halfW * 2 * 1.04 / a); w = h * a; x = midX; z = midZ;
     } else {
-      const short = walking ? 48 : 90;
+      const short = (walking ? 48 : 90) * zooms[zoomBird];
       w = a < 1 ? short : short * a; h = w / a;
       // stop at the edge of the rug
       const clamp = (v, lim) => lim <= 0 ? 0 : Math.max(-lim, Math.min(lim, v));
@@ -218,6 +221,7 @@
     else if (e.code === 'KeyR') reset();
     else if (e.code === 'KeyE' && !e.repeat) useDoor();
     else if (e.code === 'KeyF' && !e.repeat) setSail();
+    else if (e.code === 'KeyH' && !e.repeat) $('horn').click();
   });
   addEventListener('keyup', e => { if (KEYMAP[e.code]) keys[KEYMAP[e.code]] = false; });
   addEventListener('blur', () => clearKeys());
@@ -265,7 +269,10 @@
     const wasX = car.x, wasZ = car.z;
     car.x += Math.sin(car.yaw) * car.v * dt;
     car.z += Math.cos(car.yaw) * car.v * dt;
-    if (collide(car)) car.v *= Math.exp(-dt * 8);
+    const hit = collide(car);
+    if (hit && !car.touching && Math.abs(car.v) > 6) SFX.bump(Math.min(1, Math.abs(car.v) / 40));
+    car.touching = hit;
+    if (hit) car.v *= Math.exp(-dt * 8);
     // the nose may not go into the sea
     const nose = car.v < 0 ? -4 : 4;
     if (inSea(car.x + Math.sin(car.yaw) * nose, car.z + Math.cos(car.yaw) * nose)) { car.x = wasX; car.z = wasZ; car.v = 0; }
@@ -358,6 +365,7 @@
   function useDoor() {
     updateDoor();
     if (!offer) return;
+    SFX.door(); if (offer === train && player === ethan) SFX.whistle();
     if (player === ethan) {
       player = offer; ethan.mesh.visible = false;
       if (player !== train) store.set('car', fleet.indexOf(player));
@@ -399,15 +407,89 @@
     if (dock < 0) return;
     clearKeys();
     if (player !== ethan) { player.v = 0; player.steer = 0; for (const p of player.mesh.userData.front) p.rotation.y = 0; }
-    ferry.sail(dock); aboard();
+    ferry.sail(dock); aboard(); SFX.ship();
     $('reset').hidden = true; snap = true; updateDoor();
   }
   $('sail').onclick = setSail;
+
+  // ---------- map, zoom and route ----------
+  let target = null, path = [], reroute = 0, drawMini = 0;
+  const routeMesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: 0xe0218a, side: THREE.DoubleSide }));
+  const pin = new THREE.Mesh(new THREE.ConeGeometry(2.4, 7, 12), new THREE.MeshBasicMaterial({ color: 0xe0218a }));
+  pin.rotation.x = Math.PI; routeMesh.frustumCulled = false; routeMesh.visible = pin.visible = false; scene.add(routeMesh, pin);
+  const rug = (x, z) => [x * 10 + MAP.W / 2, z * 10 + MAP.H / 2];
+
+  function ribbon() {
+    const v = [];
+    for (let i = 0; i < path.length - 1; i++) {
+      const ax = MAP.wx(path[i][0]), az = MAP.wz(path[i][1]), bx = MAP.wx(path[i + 1][0]), bz = MAP.wz(path[i + 1][1]);
+      const len = Math.hypot(bx - ax, bz - az) || 1, ox = -(bz - az) / len * .6, oz = (bx - ax) / len * .6;
+      const ay = ground(ax, az) + .35, by = ground(bx, bz) + .35;
+      v.push(ax + ox, ay, az + oz, ax - ox, ay, az - oz, bx + ox, by, bz + oz, bx + ox, by, bz + oz, ax - ox, ay, az - oz, bx - ox, by, bz - oz);
+    }
+    routeMesh.geometry.dispose();
+    routeMesh.geometry = new THREE.BufferGeometry();
+    routeMesh.geometry.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+  }
+  function setTarget(point) {
+    target = point; path = []; reroute = 0;
+    routeMesh.visible = pin.visible = !!point;
+    $('clear').hidden = !point;
+    if (point) pin.position.set(MAP.wx(point[0]), ground(MAP.wx(point[0]), MAP.wz(point[1])) + 7, MAP.wz(point[1]));
+  }
+  function navigate(who, dt) {
+    if (target) {
+      if (Math.hypot(who.x - MAP.wx(target[0]), who.z - MAP.wz(target[1])) < 9) { setTarget(null); SFX.chime(); hint(I18N.t('arrived')); }
+      else if ((reroute -= dt) <= 0) { reroute = 1; path = NAV.route(...rug(who.x, who.z), ...target); ribbon(); }
+    }
+    if (view === 'chase' && (drawMini -= dt) <= 0) { drawMini = .1; NAV.draw($('mini'), who, path, target, spans[zoomMini]); }
+  }
+  function zoomBy(step) {
+    const clampStep = v => Math.max(0, Math.min(4, v + step));
+    if (view === 'chase') zoomMini = clampStep(zoomMini);
+    else if (whole) { if (step < 0) { whole = false; store.set('whole', '0'); labels(); zoomBird = 4; } }
+    else zoomBird = clampStep(zoomBird);
+    drawMini = 0;
+  }
+  $('in').onclick = () => zoomBy(-1);
+  $('out').onclick = () => zoomBy(1);
+  $('clear').onclick = () => setTarget(null);
+  $('mute').onclick = () => { SFX.toggle(); $('mute').textContent = SFX.muted ? '🔇' : '🔊'; };
+  $('mute').textContent = SFX.muted ? '🔇' : '🔊';
+  $('horn').onclick = () => { if (player === train) SFX.whistle(); else if (player && player !== ethan) SFX.horn(); };
+  $('mini').onclick = () => { if (view === 'chase') toggleView(); };
+  // a tap (not a drag) on the bird view picks a destination
+  let downAt = null;
+  $('view').addEventListener('pointerdown', e => { downAt = [e.clientX, e.clientY]; });
+  $('view').addEventListener('pointerup', e => {
+    if (!player || view !== 'bird' || !downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 10) return;
+    const at = new THREE.Vector3(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2, 0).unproject(bird);
+    setTarget(rug(at.x, at.z)); hint(I18N.t('routing'));
+  });
+
+  // ---------- sounds that depend on what is going on ----------
+  let chuffIn = 0, whistleIn = 6, stepSide = 0;
+  function sounds(dt) {
+    const driving = player && player !== ethan && player !== train && !ferry.sailing;
+    SFX.engine(driving ? Math.min(1, Math.abs(player.v) / player.info.speed) : 0, driving ? 1 : 0);
+    if (!player) return;
+    const me = ferry.sailing ? boat : player, near = Math.max(0, 1 - Math.hypot(me.x - train.x, me.z - train.z) / 70);
+    if (near > 0 && Math.abs(train.v) > 1) {
+      if ((chuffIn -= dt) <= 0) { chuffIn = 4 / Math.abs(train.v); SFX.chuff(player === train ? 1 : near); }
+      if (player !== train && (whistleIn -= dt) <= 0) { whistleIn = 9; SFX.whistle(near); }
+    }
+    if (player === ethan) {
+      const side = Math.sign(Math.sin(ethan.stride));
+      if ((keys.up || keys.down) && side !== stepSide) SFX.step();
+      stepSide = side;
+    }
+  }
 
   // ---------- screens ----------
   let player = null;
 
   function labels() {
+    $('mini').hidden = view !== 'chase';
     $('cam').textContent = I18N.t(view === 'chase' ? 'bird' : 'three');
     $('zoom').hidden = view === 'chase';
     $('zoom').textContent = I18N.t(whole ? 'follow' : 'map');
@@ -500,12 +582,14 @@
     }
     sun.position.x += cx; sun.position.z += cz; sun.target.position.set(cx, 0, cz);
     for (const f of animations) f(dt);
+    sounds(dt);
     if (player) {
       if (ferry.sailing) {
         const port = ferry.step(dt);
         if (port) land(port); else aboard();
       } else if (player === ethan) walk(dt); else if (player !== train) drive(player, dt);
       updateDoor();
+      navigate(ferry.sailing ? boat : player, dt);
       ring.visible = view === 'bird';
       renderer.render(scene, aim(followed, dt));
     } else {
@@ -518,5 +602,5 @@
   // keeps the game installable and playable offline (not possible from a file:// page)
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
-  window.toycity = { ferry, setTrain: f => { trainD = f * trackLength; }, train, get player() { return player; }, inSea, ground, wagons, setTime: h => { hour = h; }, fleet, ethan, solids, onRoad };
+  window.toycity = { setTarget, get path() { return path; }, ferry, setTrain: f => { trainD = f * trackLength; }, train, get player() { return player; }, inSea, ground, wagons, setTime: h => { hour = h; }, fleet, ethan, solids, onRoad };
 })();
