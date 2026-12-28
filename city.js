@@ -1,0 +1,209 @@
+// The districts around the original rug: coasts, downtown, hills, the south side and the train line.
+// Positions are in the same "rug pixels" as map.js (10 px = 1 world unit).
+const CITY = (() => {
+  const bounds = { x0: -900, y0: -900, x1: 2900, y1: 2700 };
+
+  // flat-topped hills: centre, foot radius, top radius, height (world units)
+  const hills = [
+    { x: 2580, y: 620, r: 340, top: 70, h: 11 },
+    { x: 2620, y: 1900, r: 260, top: 40, h: 7 },
+  ];
+  function height(px, py) {
+    let h = 0;
+    for (const q of hills) {
+      const t = Math.max(0, Math.min(1, (q.r - Math.hypot(px - q.x, py - q.y)) / (q.r - q.top)));
+      h = Math.max(h, q.h * t * t * (3 - 2 * t));
+    }
+    return h;
+  }
+
+  const roads = [
+    // downtown: two avenues and the streets between them
+    { w: 100, p: [[-60,-380],[600,-380],[1400,-380],[2100,-380],[2250,-360]] },
+    { w: 90, p: [[250,-640],[900,-640],[1600,-640],[2000,-640]] },
+    ...[250, 650, 1100, 1550, 2000].map(x => ({ w: 80, p: [[x,-640],[x,-510],[x,-380]] })),
+    { w: 100, p: [[900,-60],[900,-220],[900,-380]] },
+    // coast road and the harbour turning
+    { w: 100, p: [[-60,-380],[-70,0],[-60,400],[-60,850],[-60,1250],[-60,1650],[-40,1900],[80,1990]] },
+    { w: 90, p: [[-60,1500],[-200,1500],[-330,1500]] },
+    // east road
+    { w: 110, p: [[2250,-360],[2320,-100],[2300,250],[2260,575],[2270,900],[2310,1250],[2310,1600],[2270,1880],[2150,1990],[2000,1995]] },
+    { w: 100, p: [[2000,575],[2130,575],[2260,575]] },
+    { w: 100, p: [[2000,1575],[2150,1600],[2310,1600]] },
+    // up to the lookout
+    { w: 85, p: [[2270,900],[2500,940],[2720,840],[2780,620],[2700,450],[2560,440],[2480,540],[2540,620]] },
+    { w: 80, p: [[2310,1600],[2450,1700],[2540,1840],[2620,1900]] },
+    // south avenue and its turnings
+    { w: 105, p: [[80,1990],[500,1995],[1100,1990],[1600,2000],[2000,1995]] },
+    { w: 85, p: [[1180,1600],[1120,1800],[1100,1990]] },
+    { w: 80, p: [[500,1995],[490,2200],[500,2330]] },
+    { w: 80, p: [[1500,1995],[1510,2200],[1500,2330]] },
+    { w: 80, p: [[200,2330],[700,2320],[1200,2330],[1900,2325]] },
+  ];
+
+  // a closed loop, through the tunnel at the north east of the rug
+  const rail = [[1870,30],[1785,118],[1680,210],[1590,370],[1525,560],[1515,720],[1555,880],[1690,1000],[1860,1080],
+    [2060,1180],[2150,1380],[2170,1700],[2100,1900],[1850,2140],[1300,2150],[700,2150],[150,2130],[-150,1900],
+    [-205,1500],[-200,900],[-210,300],[-180,-100],[0,-200],[450,-190],[1300,-190],[1650,-120],[1765,-42]];
+
+  const piers = [[-640,1150,300,70],[-700,1465,370,75],[-640,1780,300,70]];
+
+  // sea: the west and south coasts
+  const sea = [[-900,-900],[-420,-900],[-390,-300],[-440,200],[-370,700],[-420,1000],[-340,1080],[-340,1900],[-430,2100],
+    [-330,2450],[0,2540],[500,2500],[900,2580],[1500,2520],[2000,2600],[2500,2500],[2900,2560],[2900,2700],[-900,2700]];
+
+  function poly(ctx, p, color) {
+    ctx.beginPath(); p.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+    ctx.closePath(); ctx.fillStyle = color; ctx.fill();
+  }
+
+  function paintGround(ctx) {
+    // beach first, so the sea covers its outer half
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    poly(ctx, sea, '#a9cbe0');
+    ctx.beginPath(); sea.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+    ctx.closePath(); ctx.strokeStyle = '#e9d9a6'; ctx.lineWidth = 90; ctx.stroke();
+    ctx.fillStyle = '#c3c2cc'; ctx.fillRect(130, -800, 2030, 570);   // downtown pavement
+    ctx.fillStyle = '#d8c39a'; ctx.fillRect(1640, 2380, 330, 120);   // construction site
+    ctx.fillStyle = '#c4dba8'; ctx.fillRect(130, 2370, 300, 130);    // sheep field
+    for (const q of hills) {
+      for (const [k, c] of [[1, '#9dbd8c'], [.7, '#b2cf9c'], [.4, '#c6dcae']]) {
+        ctx.beginPath(); ctx.arc(q.x, q.y, q.r * k, 0, 7); ctx.fillStyle = c; ctx.fill();
+      }
+    }
+  }
+  const paintPiers = ctx => { for (const [x, y, w, h] of piers) { ctx.fillStyle = '#a5805c'; ctx.fillRect(x, y, w, h); ctx.fillStyle = '#86654a'; for (let i = x + 12; i < x + w; i += 28) ctx.fillRect(i, y, 6, h); } };
+
+  // ---------- 3D ----------
+  function build(k) {
+    const { add, box, cyl, cone, ball, circle, wx, wz, house, tree, pine, scene, glowMat } = k;
+    const solid = (px, py, w, d) => k.solids.push({ x: wx(px), z: wz(py), hx: w / 2, hz: d / 2 });
+
+    // ----- downtown -----
+    const facade = color => {
+      const paintOn = (bg, win) => {
+        const c = document.createElement('canvas'); c.width = c.height = 64;
+        const g = c.getContext('2d'); g.fillStyle = bg; g.fillRect(0, 0, 64, 64); g.fillStyle = win;
+        for (let y = 6; y < 64; y += 16) for (let x = 6; x < 64; x += 15) g.fillRect(x, y, 9, 9);
+        const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+      };
+      return glowMat(new THREE.MeshLambertMaterial({ map: paintOn(color, '#d8ecfa'), emissiveMap: paintOn('#000', '#fff') }));
+    };
+    const faces = ['#7d8fb0', '#b98a70', '#8aa79a', '#c9b48a', '#9a86a8'].map(facade);
+    function tower(px, py, w, d, h, style) {
+      const geo = new THREE.BoxGeometry(w, h, d), uv = geo.attributes.uv;
+      // keep windows the same size on every building
+      for (let i = 0; i < uv.count; i++) {
+        const face = Math.floor(i / 4);
+        uv.setXY(i, uv.getX(i) * (face < 2 ? d : w) / 8, uv.getY(i) * h / 8);
+      }
+      faces[style].map.wrapS = faces[style].map.wrapT = faces[style].emissiveMap.wrapS = faces[style].emissiveMap.wrapT = THREE.RepeatWrapping;
+      add(geo, faces[style], wx(px), h / 2, wz(py));
+      add(box(w * .6, .8, d * .6), 0x66687a, wx(px), h + .4, wz(py));
+      solid(px, py, w, d);
+    }
+    let n = 0;
+    for (const [x0, x1] of [[300,600],[700,850],[950,1050],[1150,1500],[1600,1950]]) {
+      for (const py of [-510, -740]) {
+        for (let px = x0 + 55; px <= x1 - 40; px += 135) {
+          n++;
+          tower(px, py, 9 + n % 3, 9 + (n * 7) % 4, 12 + (n * 13) % 22 + (py < -600 ? 8 : 0), n % faces.length);
+        }
+      }
+    }
+    for (const px of [2100, 2190]) tower(px, -740, 8, 9, 18, px % 5);
+
+    // emergency services, marked by symbols so they read in any language
+    function station(px, py, wall, mark) {
+      add(box(14, 7, 9), wall, wx(px), 3.5, wz(py));
+      add(box(14.6, .7, 9.6), 0xf2f0ea, wx(px), 7.3, wz(py));
+      for (const dx of [-4, 4]) add(box(3.6, 3.8, .3), 0x3a3f55, wx(px) + dx, 1.9, wz(py) + 4.5);
+      mark(wx(px), 5.3, wz(py) + 4.6);
+      solid(px, py, 14, 9);
+    }
+    station(330, -285, 0xf4f4f4, (x, y, z) => { add(box(2.8, .9, .3), 0xd8362c, x, y, z); add(box(.9, 2.8, .3), 0xd8362c, x, y, z); });
+    station(560, -285, 0x3a62b0, (x, y, z) => { add(cyl(1.4, 1.4, .3), 0xf2c94c, x, y, z).rotation.x = Math.PI / 2; });
+    station(1280, -285, 0xc23b30, (x, y, z) => { add(cone(1.3, 2.8, 8), 0xffb020, x, y, z + .2); });
+
+    // fountain plaza
+    add(cyl(6.5, 7, 1.2, 28), 0xdadce4, wx(1780), .6, wz(-280));
+    add(cyl(5.6, 5.6, .3, 28), 0x6fb7e0, wx(1780), 1.3, wz(-280));
+    add(cyl(.8, 1.2, 4), 0xdadce4, wx(1780), 2.6, wz(-280));
+    add(ball(1.4), 0x9fd4f0, wx(1780), 5, wz(-280));
+    circle(1780, -280, 7);
+    for (const px of [1420, 1540, 2020, 2120]) tree(px, -285, 3);
+
+    // ----- harbour -----
+    function boat(px, py, hull, big) {
+      const s = big ? 1.8 : 1;
+      add(box(9 * s, 1.8 * s, 3.4 * s), hull, wx(px), .9 * s, wz(py));
+      add(box(3.5 * s, 2 * s, 2.6 * s), 0xf4f2ea, wx(px) - s, 2.8 * s, wz(py));
+      add(cyl(.7 * s, .7 * s, 2 * s), 0xd8483c, wx(px) - s, 4.6 * s, wz(py));
+    }
+    boat(-560, 1300, 0x2f4a80, true); boat(-600, 1650, 0xa8462f); boat(-650, 800, 0x2f4a80); boat(-700, 2300, 0xa8462f, true);
+    boat(700, 2655, 0x2f4a80); boat(2200, 2650, 0xa8462f);
+    const crate = [0xd8483c, 0x3a7ac0, 0xe0a030, 0x4a9a68];
+    [[1010,0],[1045,1],[1010,2],[1330,3],[1365,0],[1660,1],[1695,2]].forEach(([py, c], i) => {
+      add(box(7, 3.2, 3), crate[c], wx(-290), 1.6 + (i === 2 ? 3.2 : 0), wz(i === 2 ? 1010 : py));
+      if (i !== 2) solid(-290, py, 7, 3);
+    });
+    add(box(1.2, 16, 1.2), 0xf2b020, wx(-320), 8, wz(1230)); add(box(14, 1, 1), 0xf2b020, wx(-320) - 4, 16, wz(1230));
+    circle(-320, 1230, 1);
+
+    // ----- south side -----
+    house(250, 2250, 0xb8483a, 0x6a4a3a, 11, 8, 6);
+    add(cyl(2.6, 2.6, 11), 0xc9ced6, wx(380), 5.5, wz(2245)); add(cone(2.8, 3), 0xb8483a, wx(380), 12.5, wz(2245)); circle(380, 2245, 2.6);
+    for (const [x, y] of [[170,2410],[260,2460],[330,2400],[390,2450],[200,2480]]) {
+      add(ball(1.3), 0xf6f3ea, wx(x), 1.5, wz(y)); add(ball(.65), 0x2c2a2a, wx(x) + 1.3, 2, wz(y));
+      circle(x, y, 1.2);
+    }
+    // construction site
+    add(box(1.4, 24, 1.4), 0xf2b020, wx(1900), 12, wz(2420)); add(box(22, 1.1, 1.1), 0xf2b020, wx(1900) - 7, 24, wz(2420));
+    add(box(.15, 9, .15), 0x333333, wx(1760), 19.5, wz(2420)); add(box(2, 1.5, 2), 0x8a8f99, wx(1760), 14.5, wz(2420));
+    circle(1900, 2420, 1.2);
+    for (const [dx, dz] of [[-5,-4],[5,-4],[-5,4],[5,4]]) add(box(.6, 9, .6), 0xc08a50, wx(1700) + dx, 4.5, wz(2430) + dz);
+    for (const y of [4, 8.6]) add(box(11, .6, 9), 0xc08a50, wx(1700), y, wz(2430));
+    solid(1700, 2430, 11, 9);
+    add(box(5, 2.4, 3.4), 0xf2b020, wx(1820), 1.6, wz(2250)); add(box(2.4, 2.2, 2.6), 0x2b3a52, wx(1820) - 1, 3.8, wz(2250));
+    add(box(6, .8, .8), 0xf2b020, wx(1820) + 4, 3.4, wz(2250)).rotation.z = -.45; add(box(1.6, 1.4, 1.8), 0x55555f, wx(1820) + 6.8, 1.2, wz(2250));
+    solid(1830, 2250, 9, 3.6);
+    // carousel
+    add(cyl(7, 7, .8, 24), 0xe0a0b8, wx(720), .4, wz(2440)); add(cyl(.6, .6, 7), 0xf2f0ea, wx(720), 4, wz(2440));
+    add(cone(8, 4, 16), 0xd8483c, wx(720), 9, wz(2440));
+    for (let i = 0; i < 6; i++) {
+      const x = wx(720) + Math.cos(i * 1.05) * 5.2, z = wz(2440) + Math.sin(i * 1.05) * 5.2;
+      add(cyl(.15, .15, 6), 0xf2c94c, x, 4, z); add(box(1.8, 1.2, .9), [0xf2f4f6, 0x6e93c0, 0x4a9a68][i % 3], x, 2.6, z);
+    }
+    circle(720, 2440, 7);
+    // big wheel, which turns
+    const wheel = new THREE.Group(), hub = new THREE.Group();
+    wheel.position.set(wx(1100), 16, wz(2450)); scene.add(wheel);
+    const paintMat = c => new THREE.MeshLambertMaterial({ color: c });
+    wheel.add(new THREE.Mesh(new THREE.TorusGeometry(13, .45, 8, 40), paintMat(0xd8362c)));
+    const seats = [];
+    for (let i = 0; i < 8; i++) {
+      const a = i * Math.PI / 4, spoke = new THREE.Mesh(box(26, .3, .3), paintMat(0xf2f0ea));
+      spoke.rotation.z = a; if (i < 4) wheel.add(spoke);
+      const seat = new THREE.Mesh(box(2.6, 2, 2), paintMat([0xf2c94c, 0x3a7ac0, 0x4a9a68, 0x9a5ac0][i % 4]));
+      seat.position.set(Math.cos(a) * 13, Math.sin(a) * 13, 0); wheel.add(seat); seats.push(seat);
+    }
+    for (const side of [-1, 1]) add(box(.8, 18, .8), 0x8a8f99, wx(1100) + side * 4, 8, wz(2450) + 1.6).rotation.z = side * .25;
+    solid(1100, 2450, 12, 4);
+    k.animate(dt => { wheel.rotation.z += dt * .25; for (const s of seats) s.rotation.z = -wheel.rotation.z; });
+
+    // ----- houses, the lookout and trees -----
+    const walls = [0x6e93c0, 0xc4503f, 0xf0ebe0, 0xa85a48, 0xd9a066];
+    [[200,-80],[420,-60],[640,-70],[1120,-80],[1330,-70],[2130,150],[2150,800],[2140,1020],[700,2230],[900,2240],[1280,2240]]
+      .forEach(([x, y], i) => house(x, y, walls[i % 5], walls[(i + 2) % 5], 6.5, 5.5, 4));
+    // lookout tower on the big hill
+    const top = height(2600, 660);
+    add(cyl(2.2, 2.8, 12), 0xf0ebe0, wx(2610), top + 6, wz(690)); add(cone(3.6, 4), 0x9a4a40, wx(2610), top + 14, wz(690));
+    add(box(1.4, 2, .3), 0x3a3f55, wx(2610), top + 8, wz(690) - 2.4);
+    circle(2610, 690, 2.8);
+    for (const [x, y] of [[2450,720],[2650,780],[2420,330],[2700,300],[2850,500],[2400,1080],[2520,1180],[2750,1100],[2850,900],
+      [2500,1500],[2700,1550],[2450,2150],[2650,2200],[2800,1750],[2450,-150],[2600,-300],[2750,-100],[2550,-600],[2750,-500],[2600,80]]) pine(x, y, 1.3);
+    for (const [x, y] of [[2500,-750],[2700,-750],[2450,2350],[2700,2380],[2150,2250],[2250,2400],[900,2420],[1350,2430],[60,-700],[-200,-550],[-220,2150],[1960,-100]]) tree(x, y, 3.8, 0x5a9a80);
+  }
+
+  return { bounds, hills, height, roads, rail, piers, sea, paintGround, paintPiers, build };
+})();

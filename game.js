@@ -21,38 +21,87 @@
   Object.assign(sun.shadow.camera, { left: -140, right: 140, top: 140, bottom: -140, near: 20, far: 340 });
   sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.bias = -.001;
-  scene.add(sun);
+  scene.add(sun, sun.target);
 
-  // the rug
-  const scale = renderer.capabilities.maxTextureSize >= 4096 ? 2 : 1;
+  // the ground: one painted sheet over the whole city, raised where there are hills
+  const B = CITY.bounds, spanX = B.x1 - B.x0, spanY = B.y1 - B.y0;
+  const scale = Math.min(1.5, Math.min(renderer.capabilities.maxTextureSize, 4096) / spanX);
   const paintCanvas = document.createElement('canvas');
-  paintCanvas.width = MAP.W * scale; paintCanvas.height = MAP.H * scale;
+  paintCanvas.width = Math.floor(spanX * scale); paintCanvas.height = Math.floor(spanY * scale);
   const paint = paintCanvas.getContext('2d');
-  paint.scale(scale, scale); MAP.paint(paint);
+  paint.scale(scale, scale); paint.translate(-B.x0, -B.y0); MAP.paint(paint);
   const texture = new THREE.CanvasTexture(paintCanvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
-  const halfW = MAP.W / 20, halfH = MAP.H / 20;
-  const rug = new THREE.Mesh(new THREE.PlaneGeometry(halfW * 2, halfH * 2), new THREE.MeshLambertMaterial({ map: texture }));
-  rug.rotation.x = -Math.PI / 2; rug.receiveShadow = true; scene.add(rug);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400), new THREE.MeshLambertMaterial({ color: 0x9a7a5c }));
+  const edge = { x0: MAP.wx(B.x0), x1: MAP.wx(B.x1), z0: MAP.wz(B.y0), z1: MAP.wz(B.y1) };
+  const midX = (edge.x0 + edge.x1) / 2, midZ = (edge.z0 + edge.z1) / 2, halfW = spanX / 20, halfH = spanY / 20;
+  const ground = (x, z) => CITY.height(x * 10 + MAP.W / 2, z * 10 + MAP.H / 2);
+  const sheet = new THREE.PlaneGeometry(halfW * 2, halfH * 2, 190, 180);
+  const points = sheet.attributes.position;
+  for (let i = 0; i < points.count; i++) points.setZ(i, ground(midX + points.getX(i), midZ - points.getY(i)));
+  sheet.computeVertexNormals();
+  const rug = new THREE.Mesh(sheet, new THREE.MeshLambertMaterial({ map: texture }));
+  rug.rotation.x = -Math.PI / 2; rug.position.set(midX, 0, midZ); rug.receiveShadow = true; scene.add(rug);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400), new THREE.MeshLambertMaterial({ color: 0x9a7a5c }));
   floor.rotation.x = -Math.PI / 2; floor.position.y = -.3; scene.add(floor);
 
   const maskCanvas = document.createElement('canvas');
-  maskCanvas.width = MAP.W / 4; maskCanvas.height = Math.ceil(MAP.H / 4);
+  maskCanvas.width = spanX / 4; maskCanvas.height = spanY / 4;
   const mctx = maskCanvas.getContext('2d', { willReadFrequently: true });
-  mctx.scale(.25, .25); MAP.mask(mctx);
+  mctx.scale(.25, .25); mctx.translate(-B.x0, -B.y0); MAP.mask(mctx);
   const maskData = mctx.getImageData(0, 0, maskCanvas.width, maskCanvas.height).data;
-  const onRoad = (x, z) => {
-    const i = Math.floor((x * 10 + MAP.W / 2) / 4), j = Math.floor((z * 10 + MAP.H / 2) / 4);
-    return i >= 0 && j >= 0 && i < maskCanvas.width && j < maskCanvas.height && maskData[(j * maskCanvas.width + i) * 4] > 127;
+  const sample = (x, z, channel) => {
+    const i = Math.floor((x * 10 + MAP.W / 2 - B.x0) / 4), j = Math.floor((z * 10 + MAP.H / 2 - B.y0) / 4);
+    return i >= 0 && j >= 0 && i < maskCanvas.width && j < maskCanvas.height && maskData[(j * maskCanvas.width + i) * 4 + channel] > 127;
   };
+  const onRoad = (x, z) => sample(x, z, 0), inSea = (x, z) => sample(x, z, 1);
 
-  const { solids, glow } = MAP.build(scene);
+  const { solids, glow, animations } = MAP.build(scene);
   const sky = DAYNIGHT.make(scene, sun, hemi, glow);
   // the game starts at 8 in the morning and remembers the time
   const saved = parseFloat(store.get('time'));
   let hour = saved >= 0 && saved < 24 ? saved : 8, saveIn = 0;
+
+  // ---------- the train ----------
+  const track = MAP.railCurve(), trackLength = track.getLength();
+  const trainAt = (d, out) => {
+    const p = track.getPointAt(((d % trackLength) + trackLength) % trackLength / trackLength);
+    return out.set(MAP.wx(p.x), 0, MAP.wz(p.z));
+  };
+  const wagons = [0xc23b30, 0x3a7ac0, 0xf2b020, 0x4a9a68, 0x9a5ac0].map((color, i) => {
+    const g = new THREE.Group(), m = c => new THREE.MeshLambertMaterial({ color: c });
+    const part = (geo, c, x, y, z) => { const o = new THREE.Mesh(geo, m(c)); o.position.set(x, y, z); o.castShadow = true; g.add(o); return o; };
+    part(new THREE.BoxGeometry(4, 1, 7), 0x33333d, 0, 1.3, 0);
+    if (i === 0) {
+      part(new THREE.CylinderGeometry(1.6, 1.6, 4.4, 14), color, 0, 3.3, 1).rotation.x = Math.PI / 2;
+      part(new THREE.BoxGeometry(3.8, 3.8, 2.4), color, 0, 3.7, -2.2);
+      part(new THREE.CylinderGeometry(.6, .45, 1.8, 10), 0x22222a, 0, 5.5, 2.2);
+    } else part(new THREE.BoxGeometry(3.8, 2.8, 6.4), color, 0, 3.2, 0);
+    for (const x of [-1.8, 1.8]) for (const z of [-2.3, 2.3]) part(new THREE.CylinderGeometry(.8, .8, .5, 12), 0x17171b, x, .8, z).rotation.z = Math.PI / 2;
+    scene.add(g);
+    return g;
+  });
+  let trainD = 0;
+  const trainCircles = [];
+  const ahead = new THREE.Vector3(), back = new THREE.Vector3();
+  function runTrain(dt) {
+    // it waits while a car or Ethan is on the line just in front
+    const others = fleet.concat(player === ethan ? [ethan] : []);
+    let blocked = false;
+    for (let d = 6; d <= 16 && !blocked; d += 2.5) {
+      trainAt(trainD + d, ahead);
+      blocked = others.some(o => Math.hypot(o.x - ahead.x, o.z - ahead.z) < 5);
+    }
+    if (!blocked) trainD = (trainD + 13 * dt) % trackLength;
+    trainCircles.length = 0;
+    wagons.forEach((w, i) => {
+      const d = trainD - i * 8;
+      trainAt(d + 2.5, ahead); trainAt(d - 2.5, back);
+      w.position.addVectors(ahead, back).multiplyScalar(.5);
+      w.rotation.y = Math.atan2(ahead.x - back.x, ahead.z - back.z);
+      for (const end of [ahead, back]) trainCircles.push({ x: end.x, z: end.z, r: 2 });
+    });
+  }
 
   // all ten cars sit on their spots; the chosen one is driven, the rest are parked
   const fleet = CARS.list.map(info => {
@@ -60,9 +109,18 @@
     scene.add(mesh);
     const [px, py, deg] = info.spot;
     const home = { x: MAP.wx(px), z: MAP.wz(py), yaw: Math.PI - deg * Math.PI / 180 };
-    return { info, mesh, home, x: home.x, z: home.z, yaw: home.yaw, v: 0, steer: 0 };
+    return { info, mesh, home, x: home.x, y: 0, z: home.z, yaw: home.yaw, v: 0, steer: 0 };
   });
-  const place = c => { c.mesh.position.set(c.x, 0, c.z); c.mesh.rotation.y = c.yaw; };
+  // sit on the ground, leaning with the slope
+  const place = c => {
+    const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw);
+    const front = ground(c.x + fx * 3, c.z + fz * 3), rear = ground(c.x - fx * 3, c.z - fz * 3);
+    const left = ground(c.x + fz * 2, c.z - fx * 2), right = ground(c.x - fz * 2, c.z + fx * 2);
+    c.y = ground(c.x, c.z);
+    c.slope = (front - rear) / 6;
+    c.mesh.position.set(c.x, Math.max(c.y, (front + rear) / 2), c.z);
+    c.mesh.rotation.set(-Math.atan(c.slope), c.yaw, Math.atan((left - right) / 4), 'YXZ');
+  };
   fleet.forEach(place);
 
   // ---------- cameras ----------
@@ -87,8 +145,9 @@
     if (view === 'chase') {
       const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw);
       const back = walking ? 11 : 20, ahead = walking ? 4 : 9;
-      const want = new THREE.Vector3(car.x - fx * back, walking ? 9 : 15, car.z - fz * back);
-      const at = new THREE.Vector3(car.x + fx * ahead, walking ? 2.5 : 1, car.z + fz * ahead);
+      const ex = car.x - fx * back, ez = car.z - fz * back;
+      const want = new THREE.Vector3(ex, Math.max(car.y + (walking ? 9 : 15), ground(ex, ez) + 6), ez);
+      const at = new THREE.Vector3(car.x + fx * ahead, car.y + (walking ? 2.5 : 1), car.z + fz * ahead);
       const k = snap ? 1 : 1 - Math.exp(-dt * 6);
       eye.lerp(want, k); look.lerp(at, k); snap = false;
       chase.position.copy(eye); chase.lookAt(look);
@@ -98,13 +157,13 @@
     let w, h, x = car.x, z = car.z;
     if (whole) {
       // keep the rug clear of the buttons
-      h = Math.max(halfH * 2 * 1.3, halfW * 2 * 1.04 / a); w = h * a; x = 0; z = 0;
+      h = Math.max(halfH * 2 * 1.3, halfW * 2 * 1.04 / a); w = h * a; x = midX; z = midZ;
     } else {
       const short = walking ? 48 : 90;
       w = a < 1 ? short : short * a; h = w / a;
       // stop at the edge of the rug
       const clamp = (v, lim) => lim <= 0 ? 0 : Math.max(-lim, Math.min(lim, v));
-      x = clamp(x, halfW - w / 2 + 8); z = clamp(z, halfH - h / 2 + 18);
+      x = midX + clamp(x - midX, halfW - w / 2 + 8); z = midZ + clamp(z - midZ, halfH - h / 2 + 18);
     }
     Object.assign(bird, { left: -w / 2, right: w / 2, top: h / 2, bottom: -h / 2 });
     bird.updateProjectionMatrix();
@@ -148,15 +207,15 @@
         if (d >= min || d === 0) return;
         car.x += dx / d * (min - d); car.z += dz / d * (min - d); hit = true;
       };
-      for (const s of solids) {
+      for (const s of solids.concat(trainCircles)) {
         if (s.r !== undefined) push(s.x, s.z, s.r + RAD);
         else push(Math.max(s.x - s.hx, Math.min(cx, s.x + s.hx)), Math.max(s.z - s.hz, Math.min(cz, s.z + s.hz)), RAD);
       }
       for (const o of fleet) if (o !== car)
         for (const oe of ENDS) push(o.x + Math.sin(o.yaw) * oe, o.z + Math.cos(o.yaw) * oe, RAD + 2.1);
     }
-    car.x = Math.max(-halfW + 3, Math.min(halfW - 3, car.x));
-    car.z = Math.max(-halfH + 3, Math.min(halfH - 3, car.z));
+    car.x = Math.max(edge.x0 + 3, Math.min(edge.x1 - 3, car.x));
+    car.z = Math.max(edge.z0 + 3, Math.min(edge.z1 - 3, car.z));
     return hit;
   }
 
@@ -167,12 +226,17 @@
     else car.v -= Math.sign(car.v) * Math.min(Math.abs(car.v), 14 * dt);
     if (car.v > max) car.v = Math.max(max, car.v - 50 * dt);
     car.v = Math.max(car.v, -max * .4);
+    if (keys.up || keys.down || Math.abs(car.v) > .5) car.v -= (car.slope || 0) * 12 * dt;
     const want = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
     car.steer += (want - car.steer) * (1 - Math.exp(-dt * 12));
     car.yaw += car.steer * i.turn * Math.max(-1, Math.min(1, car.v / 16)) * (1 - .3 * Math.abs(car.v) / i.speed) * dt;
+    const wasX = car.x, wasZ = car.z;
     car.x += Math.sin(car.yaw) * car.v * dt;
     car.z += Math.cos(car.yaw) * car.v * dt;
     if (collide(car)) car.v *= Math.exp(-dt * 8);
+    // the nose may not go into the sea
+    const nose = car.v < 0 ? -4 : 4;
+    if (inSea(car.x + Math.sin(car.yaw) * nose, car.z + Math.cos(car.yaw) * nose)) { car.x = wasX; car.z = wasZ; car.v = 0; }
     place(car);
     const u = car.mesh.userData;
     for (const w of u.wheels) w.rotation.x += car.v * dt / 1.05;
@@ -180,7 +244,7 @@
   }
 
   // ---------- on foot ----------
-  const ethan = { mesh: ETHAN.make(), x: 0, z: 0, yaw: 0, stride: 0, swing: 0 };
+  const ethan = { mesh: ETHAN.make(), x: 0, y: 0, z: 0, yaw: 0, stride: 0, swing: 0 };
   const ring = new THREE.Mesh(new THREE.RingGeometry(1.5, 2.1, 28), new THREE.MeshBasicMaterial({ color: 0xffcf33, side: THREE.DoubleSide }));
   ring.rotation.x = -Math.PI / 2; ring.position.y = .15; ethan.mesh.add(ring);
   ethan.mesh.visible = false; scene.add(ethan.mesh);
@@ -195,24 +259,26 @@
       if (d >= min || d === 0) return;
       o.x += dx / d * (min - d); o.z += dz / d * (min - d); hit = true;
     };
-    for (const s of solids) {
+    for (const s of solids.concat(trainCircles)) {
       if (s.r !== undefined) push(s.x, s.z, s.r + BODY);
       else push(Math.max(s.x - s.hx, Math.min(o.x, s.x + s.hx)), Math.max(s.z - s.hz, Math.min(o.z, s.z + s.hz)), BODY);
     }
     for (const c of fleet) for (const e of ENDS) push(c.x + Math.sin(c.yaw) * e, c.z + Math.cos(c.yaw) * e, RAD + BODY);
-    const x = Math.max(-halfW + 1, Math.min(halfW - 1, o.x)), z = Math.max(-halfH + 1, Math.min(halfH - 1, o.z));
+    const x = Math.max(edge.x0 + 1, Math.min(edge.x1 - 1, o.x)), z = Math.max(edge.z0 + 1, Math.min(edge.z1 - 1, o.z));
     if (x !== o.x || z !== o.z) hit = true;
     o.x = x; o.z = z;
     return hit;
   }
-  const placeEthan = () => { ethan.mesh.position.set(ethan.x, 0, ethan.z); ethan.mesh.rotation.y = ethan.yaw; };
+  const placeEthan = () => { ethan.y = ground(ethan.x, ethan.z); ethan.mesh.position.set(ethan.x, ethan.y, ethan.z); ethan.mesh.rotation.y = ethan.yaw; };
 
   function walk(dt) {
     const go = keys.up ? 1 : keys.down ? -.6 : 0, turn = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
     ethan.yaw += turn * 2.8 * dt;
+    const wasX = ethan.x, wasZ = ethan.z;
     ethan.x += Math.sin(ethan.yaw) * go * 10 * dt;
     ethan.z += Math.cos(ethan.yaw) * go * 10 * dt;
     bump(ethan);
+    if (inSea(ethan.x, ethan.z)) { ethan.x = wasX; ethan.z = wasZ; }
     if (go) ethan.stride += dt * 10 * go;
     ethan.swing += ((go ? Math.sin(ethan.stride) : 0) - ethan.swing) * (1 - Math.exp(-dt * 14));
     ETHAN.pose(ethan.mesh, ethan.swing);
@@ -234,7 +300,7 @@
     const f = [Math.sin(car.yaw), Math.cos(car.yaw)], left = [f[1], -f[0]];
     const sides = [[left, 4], [left.map(v => -v), 4], [f.map(v => -v), 7.5], [f, 7.5], [left, 7], [left.map(v => -v), 7]];
     const spots = sides.map(([d, n]) => ({ x: car.x + d[0] * n, z: car.z + d[1] * n }));
-    const free = spots.find(s => !bump({ ...s }));
+    const free = spots.find(s => !inSea(s.x, s.z) && !bump({ ...s }));
     const spot = free || spots[0];
     if (!free) bump(spot);
     Object.assign(ethan, spot, { yaw: car.yaw, stride: 0, swing: 0 });
@@ -345,6 +411,16 @@
     const label = DAYNIGHT.text(hour);
     if ($('clock').textContent !== label) $('clock').textContent = label;
     sky.apply(hour, player && player !== ethan ? player : null, dt);
+    // shadows are drawn around whoever is being followed, so they stay sharp in a big city
+    const focus = player && !(view === 'bird' && whole) ? player : null;
+    const reach = focus ? 100 : 220, cx = focus ? focus.x : midX, cz = focus ? focus.z : midZ;
+    if (sun.shadow.camera.right !== reach) {
+      Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach });
+      sun.shadow.camera.updateProjectionMatrix();
+    }
+    sun.position.x += cx; sun.position.z += cz; sun.target.position.set(cx, 0, cz);
+    runTrain(dt);
+    for (const f of animations) f(dt);
     if (player) {
       if (player === ethan) walk(dt); else drive(player, dt);
       updateDoor();
@@ -352,7 +428,7 @@
       renderer.render(scene, aim(player, dt));
     } else {
       spin += dt * .08;
-      chase.position.set(Math.sin(spin) * 140, 95, Math.cos(spin) * 140); chase.lookAt(0, 0, 0);
+      chase.position.set(midX + Math.sin(spin) * 260, 170, midZ + Math.cos(spin) * 260); chase.lookAt(midX, 0, midZ);
       renderer.render(scene, chase);
     }
   });
@@ -360,5 +436,5 @@
   // keeps the game installable and playable offline (not possible from a file:// page)
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
-  window.toycity = { setTime: h => { hour = h; }, fleet, ethan, solids, onRoad };
+  window.toycity = { inSea, ground, wagons, setTime: h => { hour = h; }, fleet, ethan, solids, onRoad };
 })();

@@ -1,9 +1,10 @@
-// The city. All positions are in "rug pixels" (1960 x 1893); 10 px = 1 world unit.
+// The original rug in the middle of the city, plus the shared drawing and building tools. All positions are in "rug pixels" (1960 x 1893); 10 px = 1 world unit.
 const MAP = (() => {
   const W = 1960, H = 1893;
   const wx = px => (px - W / 2) / 10, wz = py => (py - H / 2) / 10;
 
   const roads = [
+    ...CITY.roads,
     // the lighthouse loop
     { w: 100, p: [[900,-60],[935,150],[905,350],[800,500],[640,590],[440,612],[260,560],[140,450],[105,310],[150,180],[270,98],[420,82],[550,145],[625,270],[655,400],[680,520]] },
     { w: 100, p: [[700,580],[735,700],[765,840],[800,980],[825,1130],[850,1180]] },
@@ -26,7 +27,6 @@ const MAP = (() => {
   ];
   const lot = [[1175,1555],[1610,1650],[1580,1840],[1350,1820],[1110,1680]];
 
-  const rail = [[1795,90],[1680,210],[1590,370],[1525,560],[1515,720],[1555,880],[1690,1000],[1860,1080],[2020,1150]];
   const path = [[1520,1140],[1620,1110],[1690,1090],[1750,1140],[1780,1230],[1700,1270],[1560,1250],[1505,1190],[1520,1140]];
   const path2 = [[1750,1230],[1870,1250],[1940,1330],[2000,1380]];
 
@@ -50,28 +50,36 @@ const MAP = (() => {
 
   function paint(ctx) {
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    ctx.fillStyle = '#a9c99a'; ctx.fillRect(0, 0, W, H);
+    const b = CITY.bounds;
+    ctx.fillStyle = '#a9c99a'; ctx.fillRect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0);
+    CITY.paintGround(ctx);
     // sea
     poly(ctx, [[0,0],[985,0],[975,230],[860,470],[620,620],[330,640],[150,520],[0,660]], '#a9cbe0');
     // fixed speckle, so the carpet has some weave
     let s = 7;
     const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
-    for (let i = 0; i < 9000; i++) { ctx.fillStyle = rnd() < .5 ? '#ffffff22' : '#00000012'; ctx.fillRect(rnd() * W, rnd() * H, 5, 3); }
+    for (let i = 0; i < 30000; i++) { ctx.fillStyle = rnd() < .5 ? '#ffffff22' : '#00000012'; ctx.fillRect(b.x0 + rnd() * (b.x1 - b.x0), b.y0 + rnd() * (b.y1 - b.y0), 5, 3); }
     // yards
     disc(ctx, 505, 1270, 190, '#c4dba8'); disc(ctx, 375, 370, 140, '#cfe0c2'); disc(ctx, 207, 880, 45, '#c4dba8');
 
     // park paths
     stroke(ctx, path, 22, '#a8624a'); stroke(ctx, path2, 22, '#a8624a');
 
+    CITY.paintPiers(ctx);
     for (const r of roads) stroke(ctx, r.p, r.w + 12, '#6f7283');
     poly(ctx, lot, '#9598a8');
     for (const r of roads) stroke(ctx, r.p, r.w, '#9598a8');
     for (const r of roads) if (r.w > 60) stroke(ctx, r.p, 6, '#e8e8ee', [30, 36]);
 
-    // railway, drawn over the roads as a level crossing
-    stroke(ctx, rail, 52, '#4d4a57');
-    stroke(ctx, rail, 40, '#b8c3a8');
-    ctx.lineCap = 'butt'; stroke(ctx, rail, 84, '#6b6772', [7, 27]); ctx.lineCap = 'round';
+    // railway, drawn over the roads as level crossings
+    const track = railCurve().getPoints(500).map(v => [v.x, v.z]);
+    track.push(track[0]);
+    const line = (w, color, dash = []) => {
+      ctx.beginPath(); track.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+      ctx.lineWidth = w; ctx.strokeStyle = color; ctx.setLineDash(dash); ctx.stroke(); ctx.setLineDash([]);
+    };
+    line(52, '#4d4a57'); line(40, '#b8c3a8');
+    ctx.lineCap = 'butt'; line(84, '#6b6772', [7, 27]); ctx.lineCap = 'round';
 
     // parking bays
     ctx.strokeStyle = '#eef'; ctx.lineWidth = 5;
@@ -92,21 +100,55 @@ const MAP = (() => {
     }
   }
 
-  // white = drivable at full speed
+  // the train follows the same curve that the track is painted from
+  const railCurve = () => new THREE.CatmullRomCurve3(CITY.rail.map(([x, y]) => new THREE.Vector3(x, 0, y)), true, 'centripetal');
+
+  // red channel = drivable at full speed, green channel = sea (which nobody can enter)
   function mask(ctx) {
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
-    poly(ctx, lot, '#fff');
-    for (const r of roads) stroke(ctx, r.p, r.w + 12, '#fff');
+    const b = CITY.bounds;
+    ctx.fillStyle = '#000'; ctx.fillRect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0);
+    poly(ctx, CITY.sea, '#0f0');
+    poly(ctx, [[0,0],[985,0],[975,230],[860,470],[620,620],[330,640],[150,520],[0,660]], '#0f0');
+    disc(ctx, 375, 370, 140, '#000');                                   // lighthouse island
+    for (const [x, y, w, h] of CITY.piers) { ctx.fillStyle = '#000'; ctx.fillRect(x, y, w, h); }
+    poly(ctx, lot, '#f00');
+    for (const r of roads) stroke(ctx, r.p, r.w + 12, '#f00');
   }
 
   // ---------- 3D scenery ----------
-  function build(scene) {
+  // one mesh per material instead of one per part keeps phones fast
+  function merge(group, scene) {
+    group.updateMatrixWorld(true);
+    const byMat = new Map();
+    group.traverse(o => {
+      if (!o.isMesh) return;
+      const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+      g.applyMatrix4(o.matrixWorld);
+      if (Array.isArray(o.material)) throw new Error('scenery takes one material per part');
+      (byMat.get(o.material) || byMat.set(o.material, []).get(o.material)).push(g);
+    });
+    for (const [material, parts] of byMat) {
+      const geo = new THREE.BufferGeometry();
+      for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2]]) {
+        const all = new Float32Array(parts.reduce((n, g) => n + g.attributes.position.count * size, 0));
+        let at = 0;
+        for (const g of parts) { if (g.attributes[name]) all.set(g.attributes[name].array, at); at += g.attributes.position.count * size; }
+        geo.setAttribute(name, new THREE.BufferAttribute(all, size));
+      }
+      const mesh = new THREE.Mesh(geo, material);
+      mesh.castShadow = true; mesh.receiveShadow = true; scene.add(mesh);
+    }
+  }
+
+  function build(world) {
+    const scene = new THREE.Group(); // collected here, then merged into the world
     const solids = []; // {x,z,r} circles or {x,z,hx,hz} boxes, in world units
+    const animations = [], extraGlow = [];
     const mats = new Map();
     const mat = c => mats.get(c) || mats.set(c, new THREE.MeshLambertMaterial({ color: c })).get(c);
     const add = (geo, color, x, y, z, parent = scene) => {
-      const m = new THREE.Mesh(geo, mat(color));
+      const m = new THREE.Mesh(geo, color.isMaterial ? color : mat(color));
       m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; parent.add(m); return m;
     };
     const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
@@ -127,14 +169,16 @@ const MAP = (() => {
       solids.push({ x: g.position.x, z: g.position.z, hx: (quarter ? d : w) / 2, hz: (quarter ? w : d) / 2 });
     }
     function tree(px, py, r = 3.2, color = 0x3f7f6c) {
-      add(cyl(.5, .7, 3), 0x7a4a36, wx(px), 1.5, wz(py));
-      add(ball(r), color, wx(px), 2.6 + r * .8, wz(py));
+      const base = CITY.height(px, py);
+      add(cyl(.5, .7, 3), 0x7a4a36, wx(px), base + 1.5, wz(py));
+      add(ball(r), color, wx(px), base + 2.6 + r * .8, wz(py));
       circle(px, py, .9);
     }
     function pine(px, py, s = 1) {
-      add(cyl(.3 * s, .4 * s, 1.4 * s), 0x6a4a36, wx(px), .7 * s, wz(py));
-      add(cone(1.8 * s, 4 * s), 0x2f6b5c, wx(px), 3 * s, wz(py));
-      add(cone(1.3 * s, 3 * s), 0x377867, wx(px), 4.6 * s, wz(py));
+      const base = CITY.height(px, py);
+      add(cyl(.3 * s, .4 * s, 1.4 * s), 0x6a4a36, wx(px), base + .7 * s, wz(py));
+      add(cone(1.8 * s, 4 * s), 0x2f6b5c, wx(px), base + 3 * s, wz(py));
+      add(cone(1.3 * s, 3 * s), 0x377867, wx(px), base + 4.6 * s, wz(py));
       circle(px, py, .8 * s);
     }
     function flag(px, py) {
@@ -245,9 +289,19 @@ const MAP = (() => {
     scene.children.slice(-3).forEach(m => m.position.y += 9.5);
     solids.pop();
 
-    // materials that light up after dark: house windows, school windows, the lighthouse lantern
-    return { solids, glow: [0xdff0ff, 0x4a6f9a, 0xfff3b0].map(mat) };
+    // the far side of the tunnel
+    add(new THREE.TorusGeometry(5.8, .9, 8, 20, Math.PI), 0x66636f, wx(1762), 0, wz(-42)).rotation.y = 1;
+
+    CITY.build({
+      add, box, cyl, cone, ball, circle, house, tree, pine, solids, wx, wz, scene: world,
+      glowMat: m => { extraGlow.push(m); return m; },
+      animate: f => animations.push(f),
+    });
+    merge(scene, world);
+
+    // materials that light up after dark: windows and the lighthouse lantern
+    return { solids, animations, glow: [0xdff0ff, 0x4a6f9a, 0xfff3b0].map(mat).concat(extraGlow) };
   }
 
-  return { W, H, wx, wz, paint, mask, build };
+  return { W, H, wx, wz, paint, mask, build, railCurve };
 })();
