@@ -69,7 +69,7 @@ const NAV = (() => {
   }
 
   // ---------- drawing ----------
-  const SCALE = .3; // picture pixels per rug pixel
+  const SCALE = .25; // picture pixels per rug pixel
   let picture;
   function island() {
     if (picture) return picture;
@@ -81,7 +81,9 @@ const NAV = (() => {
     g.beginPath(); VIADUCT.line.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y));
     g.strokeStyle = '#5b5e70'; g.lineWidth = 110; g.stroke();
     g.beginPath(); MOUNTAIN.tunnel.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y));
-    g.strokeStyle = '#4a4d5a'; g.lineWidth = 80; g.setLineDash([120, 80]); g.stroke(); g.setLineDash([]);
+    g.strokeStyle = '#4a4d5a'; g.lineWidth = 80; g.setLineDash([120, 80]); g.stroke();
+    g.beginPath(); WEST.line.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y));
+    g.strokeStyle = '#c23b30'; g.lineWidth = 22; g.stroke(); g.setLineDash([]);
     return picture;
   }
   // draws the island with rug pixel (cx, cy) in the middle, k screen pixels to a rug pixel

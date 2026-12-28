@@ -47,6 +47,9 @@ take off, steer with ◀ ▶ and come down with ⤓ (`Shift`) over either airpor
 
 **Helicopters:** ⤒ ⤓ go straight up and down, ▲ ▼ forwards and backwards, ◀ ▶ turn. Land on any open ground.
 
+**Western districts and cable car:** an old town, a business district and gardens west of the rug. The cable car
+loops between four stations: stand or stop at one and tap **Cable car** (`T`). You ride as Ethan.
+
 **The mountain:** east of the countryside. Three roads spiral to the summit, with a ring
 round the foot, a loop on top and a tunnel straight through underneath. The ferry calls at its eastern shore.
 
@@ -70,7 +73,7 @@ Android / desktop Chrome: browser menu → Install app (or Add to Home screen). 
 
 ## Files
 
-`map.js` the original rug, `city.js` the districts around it, `country.js` the countryside, `ferry.js` the coastline, docks and ferries, `nav.js` minimap and routes, `sfx.js` sounds, `airports.js` the airports and plane model, `mountain.js` the mountain and its roads, `cranes.js` the dock cranes, `viaduct.js` the elevated highway and rail, `cars.js` the ten cars, `ethan.js` the walking character, `daynight.js` the clock and lighting, `game.js` driving, cameras and menus.
+`map.js` the original rug, `city.js` the districts around it, `country.js` the countryside, `ferry.js` the coastline, docks and ferries, `nav.js` minimap and routes, `sfx.js` sounds, `airports.js` the airports and plane model, `mountain.js` the mountain and its roads, `westside.js` the western districts and cable car, `cranes.js` the dock cranes, `viaduct.js` the elevated highway and rail, `cars.js` the ten cars, `ethan.js` the walking character, `daynight.js` the clock and lighting, `game.js` driving, cameras and menus.
 3D rendering by [three.js](https://threejs.org) r160 (MIT), vendored in `vendor/`.
 
 `sw.js` lists the files saved for offline play; add new files there.

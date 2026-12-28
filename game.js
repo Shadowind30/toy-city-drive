@@ -30,7 +30,7 @@
   const ground = (x, z) => CITY.height(x * 10 + MAP.W / 2, z * 10 + MAP.H / 2);
   // painted sheets: the city in detail, the plainer countryside at half the resolution
   const limit = Math.min(renderer.capabilities.maxTextureSize, 4096);
-  for (const [x0, y0, x1, y1, detail] of [[-900, -900, 2900, 2700, 1.1], [-900, -4650, 5200, -900, .5], [2900, -900, 5200, 2700, .5], [-900, 2700, 5200, 4450, .5], [5200, -3200, 11500, 3200, .6]]) {
+  for (const [x0, y0, x1, y1, detail] of [[-900, -900, 2900, 2700, 1.1], [-900, -4650, 5200, -900, .5], [2900, -900, 5200, 2700, .5], [-900, 2700, 5200, 4450, .5], [5200, -3200, 11500, 3200, .6], [-3700, -1800, -900, 2900, .8]]) {
     const w = x1 - x0, h = y1 - y0, scale = Math.min(detail, limit / w, limit / h);
     const canvas = document.createElement('canvas');
     canvas.width = Math.floor(w * scale); canvas.height = Math.floor(h * scale);
@@ -312,6 +312,11 @@
     q.mesh.userData.prop.rotation.z += (8 + Math.abs(q.v)) * dt;
   }
 
+  // ---------- the cable car ----------
+  const cableClear = (x, z) => !onRoad(x, z) && !onRoad(x + 3.6, z) && !onRoad(x - 3.6, z) && !onRoad(x, z + 3.6) && !onRoad(x, z - 3.6);
+  const cable = WEST.cable(scene, cableClear);
+  solids.push(...cable.solids);
+
   // ---------- cameras ----------
   const chase = new THREE.PerspectiveCamera(62, 1, .5, 900);
   const bird = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 600);
@@ -364,15 +369,16 @@
 
   // the camera sits closer to Ethan than to a car
   function aim(who, dt) {
-    const car = who, walking = who === ethan, riding = who === train, sailing = who === boat, lifted = who === rider, winged = !!who.plane;
+    const car = who, walking = who === ethan, riding = who === train, sailing = who === boat || who === cable.rider, lifted = who === rider, winged = !!who.plane;
     if (snap) swing = tilt = panX = panZ = 0;
     if (view === 'chase') {
       const fx = Math.sin(car.yaw + swing), fz = Math.cos(car.yaw + swing);
       // under a bridge the camera ducks, so that the deck does not hide what it follows
-      const under = !sailing && !lifted && [0, .35, .7, 1].some(f => {
+      // ...and under a cable car station, so that its roof does not hide it either
+      const under = !sailing && !lifted && (cable.spots.some(q => Math.hypot(q.x - car.x, q.z - car.z) < 16) || [0, .35, .7, 1].some(f => {
         const x = car.x - fx * 20 * f, z = car.z - fz * 20 * f, d = VIADUCT.deck(x, z);
         return (d && d.h - car.y > 4 && Math.abs(d.off) < d.half + 2) || VIADUCT.over(x, z) - car.y > 4;
-      });
+      }));
       const inside = !winged && [-10, 0, 14, 26].some(d => covered(car.x + fx * d, car.z + fz * d, car.y));
       const back = winged ? (who.heli ? 24 : 30) : inside ? 17 : walking ? 11 : under ? 15 : riding ? 24 : sailing ? 38 : lifted ? 34 : 20, ahead = walking ? 4 : 9;
       // dragging up and down raises or lowers the camera on an arc round what it follows
@@ -425,6 +431,7 @@
     else if (e.code === 'KeyR') reset();
     else if (e.code === 'KeyE' && !e.repeat) useDoor();
     else if (e.code === 'KeyF' && !e.repeat) setSail();
+    else if (e.code === 'KeyT' && !e.repeat) rideCable();
     else if (e.code === 'KeyG' && !e.repeat) takeLift();
     else if (e.code === 'KeyH' && !e.repeat) $('horn').click();
   });
@@ -574,8 +581,8 @@
   // one button: get off while nearly stopped, get on when beside a car or the train
   let offer = null, wasWaiting = false;
   function updateDoor() {
-    updateSail(); updateLift();
-    const ride = !player || ferry.sailing || cranes.riding ? null : player === ethan ? nearRide() : Math.abs(player.v) < 4 && !(player === train && train.y > 1) && !flying() ? player : null;
+    updateSail(); updateLift(); updateCable();
+    const ride = !player || ferry.sailing || cranes.riding || cable.riding ? null : player === ethan ? nearRide() : Math.abs(player.v) < 4 && !(player === train && train.y > 1) && !flying() ? player : null;
     const text = !ride ? '' : player !== ethan ? I18N.t('getOff')
       : ride === train ? I18N.t('getOnTrain') : ride.heli ? I18N.t('getOnHeli') : ride.plane ? I18N.t('getOnPlane') : I18N.t('getOn', { name: ride.info.name });
     offer = ride;
@@ -607,7 +614,7 @@
   // ---------- ferries ----------
   let dock = -1;
   function updateSail() {
-    dock = !player || player === train || player.plane || ferry.sailing || cranes.riding ? -1 : ferry.ports.findIndex(q => Math.hypot(player.x - q.x, player.z - q.z) < 11);
+    dock = !player || player === train || player.plane || ferry.sailing || cranes.riding || cable.riding ? -1 : ferry.ports.findIndex(q => Math.hypot(player.x - q.x, player.z - q.z) < 11);
     $('sail').hidden = dock < 0;
     if (dock < 0) return;
     const text = I18N.t('sail', { name: I18N.ports[(dock + 1) % ferry.ports.length] });
@@ -634,10 +641,42 @@
   }
   $('sail').onclick = setSail;
 
+  // ---------- riding the cable car ----------
+  let stop = -1;
+  function updateCable() {
+    stop = !player || player === train || player.plane || ferry.sailing || cranes.riding || cable.riding || (player !== ethan && Math.abs(player.v) > 6) ? -1
+      : cable.spots.findIndex(q => Math.hypot(player.x - q.x, player.z - q.z) < 8);
+    $('cable').hidden = stop < 0;
+    if (stop < 0) return;
+    const text = I18N.t('cable', { name: I18N.stations[(stop + 1) % cable.spots.length] });
+    if ($('cable').textContent !== text) $('cable').textContent = text;
+  }
+  // only Ethan rides: someone driving leaves the car at the station
+  function rideCable() {
+    updateCable();
+    if (stop < 0) return;
+    const from = stop;
+    clearKeys();
+    if (player !== ethan) {
+      player.v = 0; player.steer = 0; lastCar = player;
+      for (const p of player.mesh.userData.front) p.rotation.y = 0;
+      stepOut(player); player = ethan;
+    }
+    ethan.mesh.visible = false; cable.ride(from); SFX.door();
+    $('reset').hidden = true; snap = true; updateDoor();
+  }
+  function leaveCable(to) {
+    Object.assign(ethan, cable.spots[to], { y: 0, stride: 0, swing: 0 });
+    ethan.x += 3.5; bump(ethan); // beside, not inside, anything parked there
+    ETHAN.pose(ethan.mesh, 0); placeEthan(); ethan.mesh.visible = true;
+    $('reset').hidden = false; snap = true; SFX.chime();
+  }
+  $('cable').onclick = rideCable;
+
   // ---------- cranes ----------
   let lift = -1;
   function updateLift() {
-    lift = !player || player === train || player.plane || ferry.sailing || cranes.riding || (player !== ethan && Math.abs(player.v) > 6) ? -1
+    lift = !player || player === train || player.plane || ferry.sailing || cranes.riding || cable.riding || (player !== ethan && Math.abs(player.v) > 6) ? -1
       : cranes.cranes.findIndex(c => Math.hypot(player.x - c.spot.x, player.z - c.spot.z) < 6);
     $('lift').hidden = lift < 0;
   }
@@ -723,6 +762,7 @@
     ...AIRPORTS.list.map(a => [(a.area[0] + a.area[2]) / 2, (a.area[1] + a.area[3]) / 2, '✈']),
     ...ferry.ports.map(q => [...rug(q.x, q.z), '⚓']),
     [MOUNTAIN.CX, MOUNTAIN.CY, '⛰'],
+    ...WEST.stations.map(([x, y]) => [x, y, '🚡']),
   ];
   const dpr = () => Math.min(devicePixelRatio || 1, 2);
   const fit = () => Math.min(innerWidth / (B.x1 - B.x0), innerHeight / (B.y1 - B.y0));
@@ -732,7 +772,7 @@
     chart.cy = Math.max(B.y0, Math.min(B.y1, chart.cy));
     drawMini = 0;
   }
-  const followed = () => ferry.sailing ? boat : cranes.riding ? rider : player;
+  const followed = () => cable.riding ? cable.rider : ferry.sailing ? boat : cranes.riding ? rider : player;
   function drawChart(who) {
     const w = Math.round(innerWidth * dpr()), h = Math.round(innerHeight * dpr());
     if (paper.width !== w || paper.height !== h) { paper.width = w; paper.height = h; }
@@ -815,7 +855,7 @@
   }
   function toggleView() { view = view === 'chase' ? 'bird' : 'chase'; store.set('view', view); snap = true; labels(); }
   function reset() {
-    if (!player || player === train || ferry.sailing || cranes.riding) return;
+    if (!player || player === train || ferry.sailing || cranes.riding || cable.riding) return;
     if (player === ethan) stepOut(lastCar);
     else if (player.plane) park(player);
     else { Object.assign(player, player.home, { v: 0, steer: 0, y: 0 }); place(player); }
@@ -829,6 +869,7 @@
   }
   function choose() {
     if (player && cranes.riding) { cranes.finish(); putDown(); }
+    if (player && cable.riding) leaveCable(cable.finish());
     if (player && ferry.sailing) land(ferry.finish());
     if (flying()) park(player);
     if (player) { player.v = 0; player = null; }
@@ -902,7 +943,7 @@
     if (stuck && !wasWaiting) hint(I18N.t('blocked'));
     wasWaiting = stuck;
     // shadows are drawn around whoever is being followed, so they stay sharp in a big city
-    const followed = ferry.sailing ? boat : cranes.riding ? rider : player;
+    const followed = cable.riding ? cable.rider : ferry.sailing ? boat : cranes.riding ? rider : player;
     const focus = followed || null;
     const reach = focus ? 100 : 520, cx = focus ? focus.x : midX, cz = focus ? focus.z : midZ;
     if (sun.shadow.camera.right !== reach) {
@@ -914,11 +955,15 @@
     for (const f of animations) f(dt);
     sounds(dt);
     cranes.update(dt);
+    cable.update(dt);
     runFlights(dt);
     markPlanes();
     if (player) {
       if (chart.open) {
         // you are reading the map: whatever you drive holds still
+      } else if (cable.riding) {
+        const to = cable.step(dt);
+        if (to !== null) leaveCable(to);
       } else if (cranes.riding) {
         const done = cranes.step(dt);
         if (done) putDown(); else hang();
@@ -928,7 +973,7 @@
       } else if (player === ethan) walk(dt); else if (player.heli) hover(player, dt); else if (player.plane) fly(player, dt); else if (player !== train) drive(player, dt);
       updateDoor();
       recentre(dt);
-      navigate(ferry.sailing ? boat : cranes.riding ? rider : player, dt);
+      navigate(followed, dt);
       ring.visible = view === 'bird';
       marker.visible = view === 'bird' && covered(followed.x, followed.z, followed.y || 0);
       if (marker.visible) marker.position.set(followed.x, 1, followed.z);
@@ -943,5 +988,5 @@
   // keeps the game installable and playable offline (not possible from a file:// page)
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
-  window.toycity = { chart, get camera() { return { swing, tilt, panX, panZ }; }, liner, topAt, scene, planes, surface, cranes, setTarget, get path() { return path; }, ferry, setTrain: f => { trainD = f * trackLength; }, train, get player() { return player; }, inSea, ground, wagons, setTime: h => { hour = h; }, fleet, ethan, solids, onRoad };
+  window.toycity = { cable, chart, get camera() { return { swing, tilt, panX, panZ }; }, liner, topAt, scene, planes, surface, cranes, setTarget, get path() { return path; }, ferry, setTrain: f => { trainD = f * trackLength; }, train, get player() { return player; }, inSea, ground, wagons, setTime: h => { hour = h; }, fleet, ethan, solids, onRoad };
 })();

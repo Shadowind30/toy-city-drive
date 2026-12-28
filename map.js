@@ -54,6 +54,7 @@ const MAP = (() => {
     ctx.fillStyle = '#a9c99a'; ctx.fillRect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0);
     (ctx => { COUNTRY.paint(ctx); MOUNTAIN.paint(ctx); })(ctx);
     CITY.paintGround(ctx);
+    WEST.paint(ctx);
     // sea
     poly(ctx, [[0,0],[985,0],[975,230],[860,470],[620,620],[330,640],[150,520],[0,660]], '#a9cbe0');
     // fixed speckle, so the carpet has some weave
@@ -337,6 +338,7 @@ const MAP = (() => {
     CITY.build(kit);
     MOUNTAIN.build(kit);
     COUNTRY.build(kit);
+    WEST.build(kit);
     merge(scene, world);
 
     // materials that light up after dark: windows and the lighthouse lantern

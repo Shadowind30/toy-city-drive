@@ -24,7 +24,7 @@ button{font:inherit;font-weight:800;border:0;cursor:pointer;color:#23304a;backgr
 #steer button.on,#pedals button.on{background:#ffcf33;transform:translateY(3px)}
 @media (max-width:370px){#steer,#pedals{gap:8px}#steer button,#pedals button{width:64px;height:64px}}
 #hint{position:fixed;left:16px;right:16px;top:calc(64px + env(safe-area-inset-top));max-width:420px;margin:0 auto;padding:12px 14px;border-radius:14px;background:#14233ae6;color:#fff;font-size:14px;text-align:center}
-#door,#sail,#lift{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(108px + env(safe-area-inset-bottom));min-height:52px;padding:0 20px;font-size:16px;white-space:nowrap;background:#ffcf33}
+#door,#sail,#lift,#cable{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(108px + env(safe-area-inset-bottom));min-height:52px;padding:0 20px;font-size:16px;white-space:nowrap;background:#ffcf33}
 #clock{position:fixed;right:calc(8px + env(safe-area-inset-right));top:calc(60px + env(safe-area-inset-top));padding:5px 10px;border-radius:10px;background:#14233ab3;color:#fff;font-weight:800;font-size:15px;font-variant-numeric:tabular-nums;pointer-events:none}
 #top button{white-space:nowrap}
 @media (max-width:400px){#top button{padding:0 6px;font-size:13px}}
@@ -51,3 +51,4 @@ button{font:inherit;font-weight:800;border:0;cursor:pointer;color:#23304a;backgr
 #chartTools{position:absolute;right:calc(8px + env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px}
 #chart p{position:absolute;left:12px;bottom:calc(16px + env(safe-area-inset-bottom));margin:0;padding:8px 12px;border-radius:12px;background:#14233acc;color:#fff;font-size:14px;pointer-events:none}
 #hint{z-index:6}
+#cable{bottom:calc(170px + env(safe-area-inset-bottom));background:#c9f0a8}
