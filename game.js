@@ -176,7 +176,7 @@
   function labels() {
     $('cam').textContent = view === 'chase' ? '🎥 Bird view' : '🎥 3D view';
     $('zoom').hidden = view === 'chase';
-    $('zoom').textContent = whole ? '🔍 Follow car' : '🗺 Whole map';
+    $('zoom').textContent = whole ? '🔍 Car' : '🗺 Map';
   }
   function toggleView() { view = view === 'chase' ? 'bird' : 'chase'; store.set('view', view); snap = true; labels(); }
   function reset() {
@@ -198,6 +198,26 @@
   $('zoom').onclick = () => { whole = !whole; store.set('whole', whole ? '1' : '0'); labels(); };
   $('reset').onclick = reset;
   $('back').onclick = choose;
+
+  // iPhone Safari has no fullscreen for web pages, so there the button explains the way around it
+  const root = document.documentElement;
+  const enter = root.requestFullscreen || root.webkitRequestFullscreen;
+  const current = () => document.fullscreenElement || document.webkitFullscreenElement;
+  let hintTimer;
+  function hint(text) {
+    $('hint').textContent = text; $('hint').hidden = false;
+    clearTimeout(hintTimer); hintTimer = setTimeout(() => { $('hint').hidden = true; }, 5000);
+  }
+  const noFull = () => hint('This browser has no fullscreen. On iPhone: Share → Add to Home Screen, then open the game from there.');
+  $('full').onclick = async () => {
+    try {
+      if (current()) await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      else if (enter) await enter.call(root);
+      else noFull();
+    } catch { noFull(); }
+  };
+  // opened from the home screen it already fills the screen
+  $('full').hidden = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
 
   // car cards, each with a picture rendered from its own model
   {

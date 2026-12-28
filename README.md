@@ -13,9 +13,10 @@ Or open `index.html` in any modern browser. No build step.
 | Accelerate / brake and reverse | ▲ ▼ | arrows or `W` `S` |
 | Steer | ◀ ▶ | arrows or `A` `D` |
 | Switch camera: 3D third person / bird view | 🎥 | `C` |
-| Bird view: follow the car / whole map | 🗺 / 🔍 | |
+| Bird view: whole map / follow the car | 🗺 / 🔍 | |
 | Put the car back at its start | ↻ | `R` |
 | Change car | 🚗 | |
+| Fullscreen (on iPhone use Share → Add to Home Screen) | ⛶ | |
 
 Driving off the road is slower. The nine cars you did not pick stay parked as obstacles.
 
