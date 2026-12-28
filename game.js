@@ -76,11 +76,14 @@
   }
   addEventListener('resize', resize); resize();
 
-  function aim(car, dt) {
+  // the camera sits closer to Ethan than to a car
+  function aim(who, dt) {
+    const car = who, walking = who === ethan;
     if (view === 'chase') {
       const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw);
-      const want = new THREE.Vector3(car.x - fx * 20, 15, car.z - fz * 20);
-      const at = new THREE.Vector3(car.x + fx * 9, 1, car.z + fz * 9);
+      const back = walking ? 11 : 20, ahead = walking ? 4 : 9;
+      const want = new THREE.Vector3(car.x - fx * back, walking ? 9 : 15, car.z - fz * back);
+      const at = new THREE.Vector3(car.x + fx * ahead, walking ? 2.5 : 1, car.z + fz * ahead);
       const k = snap ? 1 : 1 - Math.exp(-dt * 6);
       eye.lerp(want, k); look.lerp(at, k); snap = false;
       chase.position.copy(eye); chase.lookAt(look);
@@ -92,7 +95,7 @@
       // keep the rug clear of the buttons
       h = Math.max(halfH * 2 * 1.3, halfW * 2 * 1.04 / a); w = h * a; x = 0; z = 0;
     } else {
-      const short = 90;
+      const short = walking ? 48 : 90;
       w = a < 1 ? short : short * a; h = w / a;
       // stop at the edge of the rug
       const clamp = (v, lim) => lim <= 0 ? 0 : Math.max(-lim, Math.min(lim, v));
@@ -118,6 +121,7 @@
     if (KEYMAP[e.code]) { keys[KEYMAP[e.code]] = true; e.preventDefault(); }
     else if (e.code === 'KeyC' && !e.repeat) toggleView();
     else if (e.code === 'KeyR') reset();
+    else if (e.code === 'KeyE' && !e.repeat) useDoor();
   });
   addEventListener('keyup', e => { if (KEYMAP[e.code]) keys[KEYMAP[e.code]] = false; });
   addEventListener('blur', () => clearKeys());
@@ -170,6 +174,92 @@
     for (const p of u.front) p.rotation.y = car.steer * .45;
   }
 
+  // ---------- on foot ----------
+  const ethan = { mesh: ETHAN.make(), x: 0, z: 0, yaw: 0, stride: 0, swing: 0 };
+  const ring = new THREE.Mesh(new THREE.RingGeometry(1.5, 2.1, 28), new THREE.MeshBasicMaterial({ color: 0xffcf33, side: THREE.DoubleSide }));
+  ring.rotation.x = -Math.PI / 2; ring.position.y = .15; ethan.mesh.add(ring);
+  ethan.mesh.visible = false; scene.add(ethan.mesh);
+  let lastCar = null;
+
+  const BODY = .9;
+  // pushes a walker out of everything solid; says whether it touched anything
+  function bump(o) {
+    let hit = false;
+    const push = (px, pz, min) => {
+      const dx = o.x - px, dz = o.z - pz, d = Math.hypot(dx, dz);
+      if (d >= min || d === 0) return;
+      o.x += dx / d * (min - d); o.z += dz / d * (min - d); hit = true;
+    };
+    for (const s of solids) {
+      if (s.r !== undefined) push(s.x, s.z, s.r + BODY);
+      else push(Math.max(s.x - s.hx, Math.min(o.x, s.x + s.hx)), Math.max(s.z - s.hz, Math.min(o.z, s.z + s.hz)), BODY);
+    }
+    for (const c of fleet) for (const e of ENDS) push(c.x + Math.sin(c.yaw) * e, c.z + Math.cos(c.yaw) * e, RAD + BODY);
+    const x = Math.max(-halfW + 1, Math.min(halfW - 1, o.x)), z = Math.max(-halfH + 1, Math.min(halfH - 1, o.z));
+    if (x !== o.x || z !== o.z) hit = true;
+    o.x = x; o.z = z;
+    return hit;
+  }
+  const placeEthan = () => { ethan.mesh.position.set(ethan.x, 0, ethan.z); ethan.mesh.rotation.y = ethan.yaw; };
+
+  function walk(dt) {
+    const go = keys.up ? 1 : keys.down ? -.6 : 0, turn = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
+    ethan.yaw += turn * 2.8 * dt;
+    ethan.x += Math.sin(ethan.yaw) * go * 10 * dt;
+    ethan.z += Math.cos(ethan.yaw) * go * 10 * dt;
+    bump(ethan);
+    if (go) ethan.stride += dt * 10 * go;
+    ethan.swing += ((go ? Math.sin(ethan.stride) : 0) - ethan.swing) * (1 - Math.exp(-dt * 14));
+    ETHAN.pose(ethan.mesh, ethan.swing);
+    placeEthan();
+  }
+
+  // the car Ethan is standing next to, if any
+  function nearCar() {
+    let best = null, gap = RAD + BODY + 2.2;
+    for (const c of fleet) for (const e of ENDS) {
+      const d = Math.hypot(ethan.x - c.x - Math.sin(c.yaw) * e, ethan.z - c.z - Math.cos(c.yaw) * e);
+      if (d < gap) { gap = d; best = c; }
+    }
+    return best;
+  }
+
+  // Ethan gets out on the left if there is room, otherwise on another side
+  function stepOut(car) {
+    const f = [Math.sin(car.yaw), Math.cos(car.yaw)], left = [f[1], -f[0]];
+    const sides = [[left, 4], [left.map(v => -v), 4], [f.map(v => -v), 7.5], [f, 7.5], [left, 7], [left.map(v => -v), 7]];
+    const spots = sides.map(([d, n]) => ({ x: car.x + d[0] * n, z: car.z + d[1] * n }));
+    const free = spots.find(s => !bump({ ...s }));
+    const spot = free || spots[0];
+    if (!free) bump(spot);
+    Object.assign(ethan, spot, { yaw: car.yaw, stride: 0, swing: 0 });
+    ETHAN.pose(ethan.mesh, 0); placeEthan();
+    ethan.mesh.visible = true;
+  }
+
+  // one button: get off while nearly stopped, get on when beside a car
+  let offer = null;
+  function updateDoor() {
+    const car = !player ? null : player === ethan ? nearCar() : Math.abs(player.v) < 4 ? player : null;
+    const text = !car ? '' : player === ethan ? '🚗 Get on ' + car.info.name : '🚶 Get off';
+    offer = car;
+    if ($('door').textContent !== text) $('door').textContent = text;
+    $('door').hidden = !car;
+  }
+  function useDoor() {
+    updateDoor();
+    if (!offer) return;
+    if (player === ethan) {
+      player = offer; ethan.mesh.visible = false; store.set('car', fleet.indexOf(player));
+    } else {
+      lastCar = player; player.v = 0; player.steer = 0;
+      for (const p of player.mesh.userData.front) p.rotation.y = 0;
+      stepOut(player); player = ethan;
+    }
+    snap = true; updateDoor();
+  }
+  $('door').onclick = useDoor;
+
   // ---------- screens ----------
   let player = null;
 
@@ -181,14 +271,17 @@
   function toggleView() { view = view === 'chase' ? 'bird' : 'chase'; store.set('view', view); snap = true; labels(); }
   function reset() {
     if (!player) return;
-    Object.assign(player, player.home, { v: 0, steer: 0 }); place(player); snap = true;
+    if (player === ethan) stepOut(lastCar);
+    else { Object.assign(player, player.home, { v: 0, steer: 0 }); place(player); }
+    snap = true;
   }
   function start(n) {
-    player = fleet[n]; store.set('car', n); clearKeys(); snap = true;
+    player = fleet[n]; ethan.mesh.visible = false; store.set('car', n); clearKeys(); snap = true;
     $('select').hidden = true; $('hud').hidden = false; labels();
   }
   function choose() {
     if (player) { player.v = 0; player = null; }
+    ethan.mesh.visible = false; updateDoor();
     clearKeys();
     const last = store.get('car');
     [...$('cars').children].forEach((b, n) => b.classList.toggle('last', String(n) === last));
@@ -242,7 +335,9 @@
   renderer.setAnimationLoop(now => {
     const dt = Math.max(0, Math.min(.05, (now - prev) / 1000)); prev = now;
     if (player) {
-      drive(player, dt);
+      if (player === ethan) walk(dt); else drive(player, dt);
+      updateDoor();
+      ring.visible = view === 'bird';
       renderer.render(scene, aim(player, dt));
     } else {
       spin += dt * .08;
@@ -254,5 +349,5 @@
   // keeps the game installable and playable offline (not possible from a file:// page)
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
-  window.toycity = { fleet, solids, onRoad };
+  window.toycity = { fleet, ethan, solids, onRoad };
 })();

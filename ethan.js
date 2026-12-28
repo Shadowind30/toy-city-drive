@@ -1,0 +1,83 @@
+// Ethan, the walking character. About 4.6 units tall, faces +z.
+const ETHAN = (() => {
+  // horizontal stripes, listed from the top: 'P' plain purple, 'S' a thin-striped turquoise band
+  function striped(bands) {
+    const c = document.createElement('canvas'); c.width = 16; c.height = 256;
+    const g = c.getContext('2d');
+    g.fillStyle = '#33208a'; g.fillRect(0, 0, 16, 256);
+    let y = 0;
+    const total = bands.reduce((a, [, n]) => a + n, 0);
+    for (const [kind, n] of bands) {
+      const h = n / total * 256;
+      if (kind === 'S') for (let s = 0; s < h - 3; s += 9) { g.fillStyle = '#1fb0e0'; g.fillRect(0, y + s + 1, 16, 5); }
+      y += h;
+    }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    return new THREE.MeshLambertMaterial({ map: t });
+  }
+
+  function make() {
+    const g = new THREE.Group();
+    const mat = c => new THREE.MeshLambertMaterial({ color: c });
+    const skin = mat(0x8a5136), hair = mat(0x24140f), purple = mat(0x33208a), pants = mat(0x86bde6),
+      sock = mat(0xe8e8e4), strap = mat(0x27355c), sole = mat(0x8d96a8), white = mat(0xffffff), dark = mat(0x1a0f0c), lip = mat(0x6e3328);
+    const put = (geo, m, x, y, z, parent = g) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; parent.add(o); return o; };
+    const cyl = (rt, rb, h) => new THREE.CylinderGeometry(rt, rb, h, 14);
+    const ball = r => new THREE.SphereGeometry(r, 14, 10);
+    const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+    const pivot = (x, y) => { const p = new THREE.Group(); p.position.set(x, y, 0); g.add(p); return p; };
+
+    const legs = [-1, 1].map(side => {
+      const leg = pivot(side * .3, 1.85);
+      put(cyl(.29, .2, 1.5), pants, 0, -.72, 0, leg);
+      put(cyl(.17, .17, .25), sock, 0, -1.55, 0, leg);
+      put(box(.42, .2, .72), sock, 0, -1.66, .12, leg);
+      put(box(.48, .14, .84), sole, 0, -1.78, .12, leg);
+      for (const z of [.02, .34]) put(box(.47, .1, .13), strap, 0, -1.6, z, leg);
+      return leg;
+    });
+    put(cyl(.56, .52, .35), pants, 0, 1.87, 0).scale.z = .65;
+    for (const [x, y] of [[.3, 1.55], [.36, 1.52], [.42, 1.56]]) put(box(.06, .09, .02), white, x, y, .25); // the little crown
+
+    const jersey = striped([['S', 2], ['P', 2], ['S', 2], ['P', 2], ['S', 2], ['P', 2], ['S', 1]]);
+    put(cyl(.56, .58, 1.45), [jersey, purple, purple], 0, 2.72, 0).scale.z = .64;
+    const sleeve = striped([['P', 3], ['S', 2], ['P', 2], ['S', 2], ['P', 2]]);
+    const arms = [-1, 1].map(side => {
+      const arm = pivot(side * .66, 3.3);
+      put(cyl(.2, .14, 1.35), [sleeve, purple, purple], 0, -.62, 0, arm);
+      put(ball(.15), skin, 0, -1.4, 0, arm);
+      arm.rotation.z = side * .13;
+      return arm;
+    });
+
+    put(cyl(.2, .22, .3), skin, 0, 3.55, 0);
+    put(ball(.66), skin, 0, 4.12, 0).scale.set(.95, 1.05, .95);
+    for (const x of [-.63, .63]) put(ball(.15), skin, x, 4.08, 0);
+    for (const x of [-.23, .23]) {
+      put(ball(.085), white, x, 4.14, .57); put(ball(.055), dark, x, 4.14, .635);
+      put(box(.2, .045, .05), dark, x, 4.32, .59);
+    }
+    put(ball(.09), skin, 0, 3.97, .63);
+    put(box(.26, .065, .06), lip, 0, 3.8, .575);
+    // short curls: a cap tipped back off the forehead, then small bumps over it
+    const cap = put(new THREE.SphereGeometry(.69, 18, 10, 0, Math.PI * 2, 0, Math.PI * .5), hair, 0, 4.17, -.03);
+    cap.rotation.x = -.45;
+    for (let i = 0; i < 70; i++) {
+      const up = 1 - (i + .5) / 70, r = Math.sqrt(1 - up * up), a = i * 2.4;
+      const v = new THREE.Vector3(Math.cos(a) * r * .66, up * .7, Math.sin(a) * r * .66).applyEuler(cap.rotation);
+      put(ball(.13), hair, v.x, 4.19 + v.y, -.03 + v.z);
+    }
+
+    g.userData = { legs, arms };
+    return g;
+  }
+
+  // swing is -1..1 through a stride, 0 when standing
+  function pose(mesh, swing) {
+    const { legs, arms } = mesh.userData;
+    legs.forEach((l, i) => { l.rotation.x = (i ? -1 : 1) * swing * .6; });
+    arms.forEach((a, i) => { a.rotation.x = (i ? 1 : -1) * swing * .7; });
+  }
+
+  return { make, pose };
+})();

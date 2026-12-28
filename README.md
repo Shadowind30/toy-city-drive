@@ -16,9 +16,11 @@ Or open `index.html` in any modern browser. No build step.
 | Bird view: whole map / follow the car | 🗺 / 🔍 | |
 | Put the car back at its start | ↻ | `R` |
 | Change car | 🚗 | |
+| Get off the car / get on a car (as Ethan) | Get off / Get on | `E` |
 | Fullscreen (on iPhone use Share → Add to Home Screen) | ⛶ | |
 
-Driving off the road is slower. The nine cars you did not pick stay parked as obstacles.
+Slow down and tap **Get off** to walk around as Ethan (▲ ▼ to walk, ◀ ▶ to turn). Walk up to any car and
+**Get on** appears. Driving off the road is slower. The nine cars you did not pick stay parked as obstacles.
 
 ## Install
 
@@ -27,7 +29,7 @@ Android / desktop Chrome: browser menu → Install app (or Add to Home screen). 
 
 ## Files
 
-`map.js` the city, `cars.js` the ten cars, `game.js` driving, cameras and menus.
+`map.js` the city, `cars.js` the ten cars, `ethan.js` the walking character, `game.js` driving, cameras and menus.
 3D rendering by [three.js](https://threejs.org) r160 (MIT), vendored in `vendor/`.
 
 `sw.js` lists the files saved for offline play; add new files there.
