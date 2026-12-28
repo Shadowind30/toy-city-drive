@@ -1,0 +1,235 @@
+(() => {
+  const $ = id => document.getElementById(id);
+  const store = {
+    get: k => { try { return localStorage.getItem('toycity:' + k); } catch { return null; } },
+    set: (k, v) => { try { localStorage.setItem('toycity:' + k, v); } catch {} },
+  };
+
+  let renderer;
+  try { renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true }); }
+  catch { document.querySelector('#select p').textContent = 'This browser could not start 3D graphics (WebGL).'; return; }
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0xbfd9ea);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8a70, 1.9));
+  const sun = new THREE.DirectionalLight(0xfff2d8, 1.7);
+  sun.position.set(-70, 140, 60);
+  sun.castShadow = true;
+  Object.assign(sun.shadow.camera, { left: -140, right: 140, top: 140, bottom: -140, near: 20, far: 340 });
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.bias = -.001;
+  scene.add(sun);
+
+  // the rug
+  const scale = renderer.capabilities.maxTextureSize >= 4096 ? 2 : 1;
+  const paintCanvas = document.createElement('canvas');
+  paintCanvas.width = MAP.W * scale; paintCanvas.height = MAP.H * scale;
+  const paint = paintCanvas.getContext('2d');
+  paint.scale(scale, scale); MAP.paint(paint);
+  const texture = new THREE.CanvasTexture(paintCanvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  const halfW = MAP.W / 20, halfH = MAP.H / 20;
+  const rug = new THREE.Mesh(new THREE.PlaneGeometry(halfW * 2, halfH * 2), new THREE.MeshLambertMaterial({ map: texture }));
+  rug.rotation.x = -Math.PI / 2; rug.receiveShadow = true; scene.add(rug);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400), new THREE.MeshLambertMaterial({ color: 0x9a7a5c }));
+  floor.rotation.x = -Math.PI / 2; floor.position.y = -.3; scene.add(floor);
+
+  const maskCanvas = document.createElement('canvas');
+  maskCanvas.width = MAP.W / 4; maskCanvas.height = Math.ceil(MAP.H / 4);
+  const mctx = maskCanvas.getContext('2d', { willReadFrequently: true });
+  mctx.scale(.25, .25); MAP.mask(mctx);
+  const maskData = mctx.getImageData(0, 0, maskCanvas.width, maskCanvas.height).data;
+  const onRoad = (x, z) => {
+    const i = Math.floor((x * 10 + MAP.W / 2) / 4), j = Math.floor((z * 10 + MAP.H / 2) / 4);
+    return i >= 0 && j >= 0 && i < maskCanvas.width && j < maskCanvas.height && maskData[(j * maskCanvas.width + i) * 4] > 127;
+  };
+
+  const solids = MAP.build(scene);
+
+  // all ten cars sit on their spots; the chosen one is driven, the rest are parked
+  const fleet = CARS.list.map(info => {
+    const mesh = CARS.make(info);
+    scene.add(mesh);
+    const [px, py, deg] = info.spot;
+    const home = { x: MAP.wx(px), z: MAP.wz(py), yaw: Math.PI - deg * Math.PI / 180 };
+    return { info, mesh, home, x: home.x, z: home.z, yaw: home.yaw, v: 0, steer: 0 };
+  });
+  const place = c => { c.mesh.position.set(c.x, 0, c.z); c.mesh.rotation.y = c.yaw; };
+  fleet.forEach(place);
+
+  // ---------- cameras ----------
+  const chase = new THREE.PerspectiveCamera(62, 1, .5, 900);
+  const bird = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 600);
+  bird.up.set(0, 0, -1);
+  let view = store.get('view') === 'bird' ? 'bird' : 'chase';
+  let whole = store.get('whole') === '1';
+  const eye = new THREE.Vector3(), look = new THREE.Vector3();
+  let snap = true;
+
+  function resize() {
+    renderer.setSize(innerWidth, innerHeight, false);
+    chase.aspect = innerWidth / innerHeight;
+    chase.updateProjectionMatrix();
+  }
+  addEventListener('resize', resize); resize();
+
+  function aim(car, dt) {
+    if (view === 'chase') {
+      const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw);
+      const want = new THREE.Vector3(car.x - fx * 20, 15, car.z - fz * 20);
+      const at = new THREE.Vector3(car.x + fx * 9, 1, car.z + fz * 9);
+      const k = snap ? 1 : 1 - Math.exp(-dt * 6);
+      eye.lerp(want, k); look.lerp(at, k); snap = false;
+      chase.position.copy(eye); chase.lookAt(look);
+      return chase;
+    }
+    const a = innerWidth / innerHeight;
+    let w, h, x = car.x, z = car.z;
+    if (whole) {
+      // keep the rug clear of the buttons
+      h = Math.max(halfH * 2 * 1.3, halfW * 2 * 1.04 / a); w = h * a; x = 0; z = 0;
+    } else {
+      const short = 90;
+      w = a < 1 ? short : short * a; h = w / a;
+      // stop at the edge of the rug
+      const clamp = (v, lim) => lim <= 0 ? 0 : Math.max(-lim, Math.min(lim, v));
+      x = clamp(x, halfW - w / 2 + 8); z = clamp(z, halfH - h / 2 + 18);
+    }
+    Object.assign(bird, { left: -w / 2, right: w / 2, top: h / 2, bottom: -h / 2 });
+    bird.updateProjectionMatrix();
+    bird.position.set(x, 300, z); bird.lookAt(x, 0, z);
+    return bird;
+  }
+
+  // ---------- driving ----------
+  const keys = { up: false, down: false, left: false, right: false };
+  const clearKeys = () => {
+    for (const k in keys) keys[k] = false;
+    held.clear();
+    document.querySelectorAll('[data-k]').forEach(b => b.classList.remove('on'));
+  };
+  const held = new Set();
+  const KEYMAP = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' };
+  addEventListener('keydown', e => {
+    if (!player) return;
+    if (KEYMAP[e.code]) { keys[KEYMAP[e.code]] = true; e.preventDefault(); }
+    else if (e.code === 'KeyC' && !e.repeat) toggleView();
+    else if (e.code === 'KeyR') reset();
+  });
+  addEventListener('keyup', e => { if (KEYMAP[e.code]) keys[KEYMAP[e.code]] = false; });
+  addEventListener('blur', () => clearKeys());
+  addEventListener('contextmenu', e => e.preventDefault());
+  for (const b of document.querySelectorAll('[data-k]')) {
+    const set = on => { keys[b.dataset.k] = on; b.classList.toggle('on', on); };
+    b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture(e.pointerId); set(true); });
+    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(t, () => set(false));
+  }
+
+  // the car is treated as two circles, front and back
+  const RAD = 2.3, ENDS = [2.4, -2.4];
+  function collide(car) {
+    let hit = false;
+    for (const end of ENDS) {
+      const cx = car.x + Math.sin(car.yaw) * end, cz = car.z + Math.cos(car.yaw) * end;
+      const push = (px, pz, min) => {
+        const dx = cx - px, dz = cz - pz, d = Math.hypot(dx, dz);
+        if (d >= min || d === 0) return;
+        car.x += dx / d * (min - d); car.z += dz / d * (min - d); hit = true;
+      };
+      for (const s of solids) {
+        if (s.r !== undefined) push(s.x, s.z, s.r + RAD);
+        else push(Math.max(s.x - s.hx, Math.min(cx, s.x + s.hx)), Math.max(s.z - s.hz, Math.min(cz, s.z + s.hz)), RAD);
+      }
+      for (const o of fleet) if (o !== car)
+        for (const oe of ENDS) push(o.x + Math.sin(o.yaw) * oe, o.z + Math.cos(o.yaw) * oe, RAD + 2.1);
+    }
+    car.x = Math.max(-halfW + 3, Math.min(halfW - 3, car.x));
+    car.z = Math.max(-halfH + 3, Math.min(halfH - 3, car.z));
+    return hit;
+  }
+
+  function drive(car, dt) {
+    const i = car.info, max = i.speed * (onRoad(car.x, car.z) ? 1 : .5);
+    if (keys.up) car.v += i.accel * (car.v < 0 ? 2.5 : 1) * dt;
+    else if (keys.down) car.v -= i.accel * (car.v > 0 ? 2.5 : .7) * dt;
+    else car.v -= Math.sign(car.v) * Math.min(Math.abs(car.v), 14 * dt);
+    if (car.v > max) car.v = Math.max(max, car.v - 50 * dt);
+    car.v = Math.max(car.v, -max * .4);
+    const want = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
+    car.steer += (want - car.steer) * (1 - Math.exp(-dt * 12));
+    car.yaw += car.steer * i.turn * Math.max(-1, Math.min(1, car.v / 16)) * (1 - .3 * Math.abs(car.v) / i.speed) * dt;
+    car.x += Math.sin(car.yaw) * car.v * dt;
+    car.z += Math.cos(car.yaw) * car.v * dt;
+    if (collide(car)) car.v *= Math.exp(-dt * 8);
+    place(car);
+    const u = car.mesh.userData;
+    for (const w of u.wheels) w.rotation.x += car.v * dt / 1.05;
+    for (const p of u.front) p.rotation.y = car.steer * .45;
+  }
+
+  // ---------- screens ----------
+  let player = null;
+
+  function labels() {
+    $('cam').textContent = view === 'chase' ? '🎥 Bird view' : '🎥 3D view';
+    $('zoom').hidden = view === 'chase';
+    $('zoom').textContent = whole ? '🔍 Follow car' : '🗺 Whole map';
+  }
+  function toggleView() { view = view === 'chase' ? 'bird' : 'chase'; store.set('view', view); snap = true; labels(); }
+  function reset() {
+    if (!player) return;
+    Object.assign(player, player.home, { v: 0, steer: 0 }); place(player); snap = true;
+  }
+  function start(n) {
+    player = fleet[n]; store.set('car', n); clearKeys(); snap = true;
+    $('select').hidden = true; $('hud').hidden = false; labels();
+  }
+  function choose() {
+    if (player) { player.v = 0; player = null; }
+    clearKeys();
+    const last = store.get('car');
+    [...$('cars').children].forEach((b, n) => b.classList.toggle('last', String(n) === last));
+    $('select').hidden = false; $('hud').hidden = true;
+  }
+  $('cam').onclick = toggleView;
+  $('zoom').onclick = () => { whole = !whole; store.set('whole', whole ? '1' : '0'); labels(); };
+  $('reset').onclick = reset;
+  $('back').onclick = choose;
+
+  // car cards, each with a picture rendered from its own model
+  {
+    const r = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    r.setSize(320, 240, false);
+    const s = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 4 / 3, 1, 100);
+    s.add(new THREE.HemisphereLight(0xffffff, 0x777777, 2.2));
+    const l = new THREE.DirectionalLight(0xffffff, 1.6); l.position.set(3, 8, 6); s.add(l);
+    cam.position.set(16, 11, 17); cam.lookAt(0, 1.8, 0);
+    CARS.list.forEach((info, n) => {
+      const m = CARS.make(info); s.add(m); r.render(s, cam); s.remove(m);
+      const b = document.createElement('button'), img = new Image(), name = document.createElement('span');
+      img.src = r.domElement.toDataURL(); img.alt = ''; name.textContent = info.name;
+      b.append(img, name); b.onclick = () => start(n); $('cars').append(b);
+    });
+    r.dispose(); r.forceContextLoss();
+  }
+  choose();
+
+  // behind the menu the camera circles the city
+  let prev = performance.now(), spin = 0;
+  renderer.setAnimationLoop(now => {
+    const dt = Math.max(0, Math.min(.05, (now - prev) / 1000)); prev = now;
+    if (player) {
+      drive(player, dt);
+      renderer.render(scene, aim(player, dt));
+    } else {
+      spin += dt * .08;
+      chase.position.set(Math.sin(spin) * 140, 95, Math.cos(spin) * 140); chase.lookAt(0, 0, 0);
+      renderer.render(scene, chase);
+    }
+  });
+
+  window.toycity = { fleet, solids, onRoad };
+})();

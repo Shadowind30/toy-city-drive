@@ -1,0 +1,25 @@
+# Toy City Drive
+
+A 3D toy car game on a play-rug city: pick one of ten cars and drive around.
+
+## Play
+
+https://shadowind30.github.io/toy-city-drive/
+
+Or open `index.html` in any modern browser. No build step.
+
+| Action | Touch | Keyboard |
+| --- | --- | --- |
+| Accelerate / brake and reverse | ▲ ▼ | arrows or `W` `S` |
+| Steer | ◀ ▶ | arrows or `A` `D` |
+| Switch camera: 3D third person / bird view | 🎥 | `C` |
+| Bird view: follow the car / whole map | 🗺 / 🔍 | |
+| Put the car back at its start | ↻ | `R` |
+| Change car | 🚗 | |
+
+Driving off the road is slower. The nine cars you did not pick stay parked as obstacles.
+
+## Files
+
+`map.js` the city, `cars.js` the ten cars, `game.js` driving, cameras and menus.
+3D rendering by [three.js](https://threejs.org) r160 (MIT), vendored in `vendor/`.

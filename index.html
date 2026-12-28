@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Toy City Drive</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view" aria-label="Toy city seen from the game camera"></canvas>
+
+<div id="select">
+  <h1>TOY CITY DRIVE</h1>
+  <p>Pick your car</p>
+  <div id="cars"></div>
+</div>
+
+<div id="hud" hidden>
+  <div id="top">
+    <button id="back">🚗 Cars</button>
+    <span></span>
+    <button id="zoom" hidden>🗺 Whole map</button>
+    <button id="cam">🎥 Bird view</button>
+    <button id="reset" aria-label="Put the car back at its start">↻</button>
+  </div>
+  <div id="steer"><button data-k="left" aria-label="Steer left">◀</button><button data-k="right" aria-label="Steer right">▶</button></div>
+  <div id="pedals"><button data-k="down" aria-label="Brake and reverse">▼</button><button data-k="up" aria-label="Accelerate">▲</button></div>
+</div>
+
+<script src="vendor/three.min.js"></script>
+<script src="map.js"></script>
+<script src="cars.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
