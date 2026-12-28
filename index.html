@@ -12,38 +12,39 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
-<canvas id="view" aria-label="Toy city seen from the game camera"></canvas>
+<canvas id="view" data-i18n-label="view" aria-label="Toy city seen from the game camera"></canvas>
 
 <div id="select">
   <h1>TOY CITY DRIVE</h1>
-  <p>Pick your car</p>
+  <p data-i18n="pick">Pick your car</p>
   <div id="cars"></div>
 </div>
 
 <div id="hud" hidden>
   <div id="top">
-    <button id="back">🚗 Cars</button>
+    <button id="back" data-i18n="cars">🚗 Cars</button>
     <span></span>
-    <button id="zoom" hidden>🗺 Map</button>
-    <button id="cam">🎥 Bird view</button>
-    <button id="reset" aria-label="Put the car back at its start">↻</button>
-    <button id="full" aria-label="Fullscreen">⛶</button>
+    <button id="zoom" hidden data-i18n="map">🗺 Map</button>
+    <button id="cam" data-i18n="bird">🎥 Bird view</button>
+    <button id="reset" data-i18n-label="reset" aria-label="Put the car back at its start">↻</button>
+    <button id="full" data-i18n-label="full" aria-label="Fullscreen">⛶</button>
   </div>
-  <p id="clock" aria-label="Time in the city"></p>
+  <p id="clock" data-i18n-label="time" aria-label="Time in the city"></p>
   <p id="hint" role="status" hidden></p>
   <button id="door" hidden></button>
-  <div id="steer"><button data-k="left" aria-label="Steer left">◀</button><button data-k="right" aria-label="Steer right">▶</button></div>
-  <div id="pedals"><button data-k="down" aria-label="Brake and reverse">▼</button><button data-k="up" aria-label="Accelerate">▲</button></div>
+  <div id="steer"><button data-k="left" data-i18n-label="left" aria-label="Steer left">◀</button><button data-k="right" data-i18n-label="right" aria-label="Steer right">▶</button></div>
+  <div id="pedals"><button data-k="down" data-i18n-label="down" aria-label="Brake and reverse">▼</button><button data-k="up" data-i18n-label="up" aria-label="Accelerate">▲</button></div>
 </div>
 
 <script src="vendor/three.min.js"></script>
-<script src="map.js?v=6"></script>
-<script src="cars.js?v=6"></script>
-<script src="ethan.js?v=6"></script>
-<script src="daynight.js?v=6"></script>
-<script src="game.js?v=6"></script>
+<script src="map.js?v=7"></script>
+<script src="cars.js?v=7"></script>
+<script src="i18n.js?v=7"></script>
+<script src="ethan.js?v=7"></script>
+<script src="daynight.js?v=7"></script>
+<script src="game.js?v=7"></script>
 </body>
 </html>

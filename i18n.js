@@ -1,0 +1,38 @@
+// English or Spanish, following the browser's first preferred language.
+const I18N = (() => {
+  const texts = {
+    en: {
+      pick: 'Pick your car', cars: '🚗 Cars', map: '🗺 Map', follow: '🔍 Car', bird: '🎥 Bird view', three: '🎥 3D view',
+      getOff: '🚶 Get off', getOn: '🚗 Get on {name}',
+      reset: 'Put the car back at its start', full: 'Fullscreen', time: 'Time in the city',
+      left: 'Steer left', right: 'Steer right', down: 'Brake and reverse', up: 'Accelerate',
+      view: 'Toy city seen from the game camera',
+      noFull: 'This browser has no fullscreen. On iPhone: Share → Add to Home Screen, then open the game from there.',
+      noGl: 'This browser could not start 3D graphics (WebGL).',
+    },
+    es: {
+      pick: 'Elige tu carro', cars: '🚗 Carros', map: '🗺 Mapa', follow: '🔍 Carro', bird: '🎥 Vista aérea', three: '🎥 Vista 3D',
+      getOff: '🚶 Bajar', getOn: '🚗 Subir: {name}',
+      reset: 'Devolver el carro a su puesto', full: 'Pantalla completa', time: 'Hora en la ciudad',
+      left: 'Girar a la izquierda', right: 'Girar a la derecha', down: 'Frenar y retroceder', up: 'Acelerar',
+      view: 'Ciudad de juguete vista desde la cámara del juego',
+      noFull: 'Este navegador no tiene pantalla completa. En iPhone: Compartir → Agregar a inicio, y abre el juego desde ahí.',
+      noGl: 'Este navegador no pudo iniciar los gráficos 3D (WebGL).',
+    },
+  };
+  const carNames = {
+    es: ['Cometa Blanco', 'Bus Naranja', 'Camioneta Roja', 'Llama Azul', 'Fantasma Plateado', 'Patrulla Negra',
+      'Camión Mostaza', 'Rayo Verde', 'Centella Azul', 'Avispa Amarilla'],
+  };
+
+  const preferred = (navigator.languages && navigator.languages[0]) || navigator.language || 'en';
+  const lang = /^es\b/i.test(preferred) ? 'es' : 'en';
+  const t = (key, vars = {}) => texts[lang][key].replace(/\{(\w+)\}/g, (_, v) => vars[v]);
+
+  document.documentElement.lang = lang;
+  for (const el of document.querySelectorAll('[data-i18n]')) el.textContent = t(el.dataset.i18n);
+  for (const el of document.querySelectorAll('[data-i18n-label]')) el.setAttribute('aria-label', t(el.dataset.i18nLabel));
+  if (carNames[lang]) CARS.list.forEach((car, n) => { car.name = carNames[lang][n]; });
+
+  return { lang, t };
+})();

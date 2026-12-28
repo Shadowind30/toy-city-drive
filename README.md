@@ -23,6 +23,10 @@ Slow down and tap **Get off** to walk around as Ethan (▲ ▼ to walk, ◀ ▶ 
 **Get on** appears. The city has a day and night cycle: one real second is one game minute, so a day lasts 24 minutes. After
 dark, windows light up, the lighthouse sweeps its beam and your car's headlights come on. Driving off the road is slower. The nine cars you did not pick stay parked as obstacles.
 
+## Language
+
+Spanish if the browser's preferred language is Spanish, otherwise English. Texts are in `i18n.js`.
+
 ## Install
 
 It is an installable web app that also works offline after the first visit.

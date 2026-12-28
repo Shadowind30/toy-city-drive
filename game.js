@@ -7,7 +7,7 @@
 
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true }); }
-  catch { document.querySelector('#select p').textContent = 'This browser could not start 3D graphics (WebGL).'; return; }
+  catch { document.querySelector('#select p').textContent = I18N.t('noGl'); return; }
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
 
@@ -246,7 +246,7 @@
   let offer = null;
   function updateDoor() {
     const car = !player ? null : player === ethan ? nearCar() : Math.abs(player.v) < 4 ? player : null;
-    const text = !car ? '' : player === ethan ? '🚗 Get on ' + car.info.name : '🚶 Get off';
+    const text = !car ? '' : player === ethan ? I18N.t('getOn', { name: car.info.name }) : I18N.t('getOff');
     offer = car;
     if ($('door').textContent !== text) $('door').textContent = text;
     $('door').hidden = !car;
@@ -269,9 +269,9 @@
   let player = null;
 
   function labels() {
-    $('cam').textContent = view === 'chase' ? '🎥 Bird view' : '🎥 3D view';
+    $('cam').textContent = I18N.t(view === 'chase' ? 'bird' : 'three');
     $('zoom').hidden = view === 'chase';
-    $('zoom').textContent = whole ? '🔍 Car' : '🗺 Map';
+    $('zoom').textContent = I18N.t(whole ? 'follow' : 'map');
   }
   function toggleView() { view = view === 'chase' ? 'bird' : 'chase'; store.set('view', view); snap = true; labels(); }
   function reset() {
@@ -306,7 +306,7 @@
     $('hint').textContent = text; $('hint').hidden = false;
     clearTimeout(hintTimer); hintTimer = setTimeout(() => { $('hint').hidden = true; }, 5000);
   }
-  const noFull = () => hint('This browser has no fullscreen. On iPhone: Share → Add to Home Screen, then open the game from there.');
+  const noFull = () => hint(I18N.t('noFull'));
   $('full').onclick = async () => {
     try {
       if (current()) await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
