@@ -217,7 +217,7 @@
     } catch { noFull(); }
   };
   // opened from the home screen it already fills the screen
-  $('full').hidden = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+  $('full').hidden = navigator.standalone || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
 
   // car cards, each with a picture rendered from its own model
   {
@@ -250,6 +250,9 @@
       renderer.render(scene, chase);
     }
   });
+
+  // keeps the game installable and playable offline (not possible from a file:// page)
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
   window.toycity = { fleet, solids, onRoad };
 })();

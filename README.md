@@ -20,9 +20,16 @@ Or open `index.html` in any modern browser. No build step.
 
 Driving off the road is slower. The nine cars you did not pick stay parked as obstacles.
 
+## Install
+
+It is an installable web app that also works offline after the first visit.
+Android / desktop Chrome: browser menu → Install app (or Add to Home screen). iPhone: Share → Add to Home Screen.
+
 ## Files
 
 `map.js` the city, `cars.js` the ten cars, `game.js` driving, cameras and menus.
 3D rendering by [three.js](https://threejs.org) r160 (MIT), vendored in `vendor/`.
+
+`sw.js` lists the files saved for offline play; add new files there.
 
 When changing `style.css`, `map.js`, `cars.js` or `game.js`, raise the `?v=` number in `index.html`, so browsers do not mix old and new files.
