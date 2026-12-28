@@ -34,8 +34,8 @@ const I18N = (() => {
   };
 
   const portNames = {
-    en: ['City harbour', 'Snow dock', 'Farm dock', 'Desert dock', 'South beach'],
-    es: ['Puerto de la ciudad', 'Muelle nevado', 'Muelle del campo', 'Muelle del desierto', 'Playa sur'],
+    en: ['City harbour', 'Snow dock', 'Mountain dock', 'Desert dock', 'South beach'],
+    es: ['Puerto de la ciudad', 'Muelle nevado', 'Muelle de la montaña', 'Muelle del desierto', 'Playa sur'],
   };
 
   const preferred = (navigator.languages && navigator.languages[0]) || navigator.language || 'en';

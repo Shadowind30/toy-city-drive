@@ -30,7 +30,7 @@
   const ground = (x, z) => CITY.height(x * 10 + MAP.W / 2, z * 10 + MAP.H / 2);
   // painted sheets: the city in detail, the plainer countryside at half the resolution
   const limit = Math.min(renderer.capabilities.maxTextureSize, 4096);
-  for (const [x0, y0, x1, y1, detail] of [[-900, -900, 2900, 2700, 1.1], [-900, -4650, 5200, -900, .5], [2900, -900, 5200, 2700, .5], [-900, 2700, 5200, 4450, .5]]) {
+  for (const [x0, y0, x1, y1, detail] of [[-900, -900, 2900, 2700, 1.1], [-900, -4650, 5200, -900, .5], [2900, -900, 5200, 2700, .5], [-900, 2700, 5200, 4450, .5], [5200, -3200, 11500, 3200, .6]]) {
     const w = x1 - x0, h = y1 - y0, scale = Math.min(detail, limit / w, limit / h);
     const canvas = document.createElement('canvas');
     canvas.width = Math.floor(w * scale); canvas.height = Math.floor(h * scale);
@@ -43,6 +43,7 @@
     const cx = MAP.wx((x0 + x1) / 2), cz = MAP.wz((y0 + y1) / 2), points = sheet.attributes.position;
     for (let i = 0; i < points.count; i++) points.setZ(i, ground(cx + points.getX(i), cz - points.getY(i)));
     sheet.computeVertexNormals();
+    if (x1 > MOUNTAIN.CX) MOUNTAIN.carve(sheet, cx, cz, MAP.wx, MAP.wz);
     const rug = new THREE.Mesh(sheet, new THREE.MeshLambertMaterial({ map: texture }));
     rug.rotation.x = -Math.PI / 2; rug.position.set(cx, 0, cz); rug.receiveShadow = true; rug.userData.ground = true; scene.add(rug);
   }
@@ -58,6 +59,10 @@
     const i = Math.floor((x * 10 + MAP.W / 2 - B.x0) / 4), j = Math.floor((z * 10 + MAP.H / 2 - B.y0) / 4);
     return i >= 0 && j >= 0 && i < maskCanvas.width && j < maskCanvas.height && maskData[(j * maskCanvas.width + i) * 4 + channel] > 127;
   };
+  const steep = (x, z) => MOUNTAIN.cliff(x * 10 + MAP.W / 2, z * 10 + MAP.H / 2);
+  // in the tunnel, at ground level: under the mountain and not on top of it
+  const inTunnel = (x, z, y) => y < MOUNTAIN.ROOF && MOUNTAIN.inTunnel(x * 10 + MAP.W / 2, z * 10 + MAP.H / 2);
+  const covered = (x, z, y) => y < MOUNTAIN.ROOF && MOUNTAIN.covered(x * 10 + MAP.W / 2, z * 10 + MAP.H / 2);
   const onRoad = (x, z) => sample(x, z, 0), inSea = (x, z) => sample(x, z, 1);
 
   const { solids, glow, animations } = MAP.build(scene);
@@ -93,9 +98,15 @@
 
   // what something at height `from` stands on: the highway if it is on it, the ground if not
   const onDeck = (x, z, from) => { const d = VIADUCT.deck(x, z); return d && Math.abs(d.h - from) < 2.5 && Math.abs(d.off) <= d.half + .3 ? d : null; };
-  const surface = (x, z, from) => { const d = onDeck(x, z, from); return d ? d.h : ground(x, z); };
+  const surface = (x, z, from) => { const d = onDeck(x, z, from); return d ? d.h : inTunnel(x, z, from) ? 0 : ground(x, z); };
   // guard rails up there, and a solid wall beside the low part of a ramp
   function fence(o, width, reach) {
+    if (inTunnel(o.x, o.z, o.y)) {
+      const off = o.z - MAP.wz(MOUNTAIN.CY), room = MOUNTAIN.HALF / 10 - width;
+      if (Math.abs(off) <= room) return false;
+      o.z -= off - Math.sign(off) * room;
+      return true;
+    }
     const d = VIADUCT.deck(o.x, o.z);
     if (!d) return false;
     if (d.h > 1.2 && Math.abs(d.h - o.y) < 2.5 && Math.abs(d.off) < d.half + 1.5) {
@@ -243,7 +254,7 @@
     if (landed && (keys.up || keys.down) && !told) { told = true; hint(I18N.t('liftFirst')); }
     q.v += Math.sign(go - q.v) * Math.min(Math.abs(go - q.v), 26 * dt);
     if (lift || landed) q.v = 0;
-    q.y = Math.max(floor, Math.min(120, q.y + lift * 15 * dt));
+    q.y = Math.max(floor, Math.min(230, q.y + lift * 18 * dt));
     const want = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
     q.steer += (want - q.steer) * (1 - Math.exp(-dt * 8));
     if (!landed) q.yaw += q.steer * 1.4 * dt;
@@ -272,7 +283,9 @@
     q.x += Math.sin(q.yaw) * q.v * dt;
     q.z += Math.cos(q.yaw) * q.v * dt;
     const lift = keys.climb ? 1 : keys.dive ? -1 : 0, climb = lift > 0 && q.v < 30 ? 0 : lift * 16;
-    const base = ground(q.x, q.z), floor = AIRPORTS.floor(q.x, q.z);
+    const base = ground(q.x, q.z);
+    // clear of the towers, and of the mountain both underneath and just ahead
+    const floor = Math.max(AIRPORTS.floor(q.x, q.z), ...[0, 30, 60].map(d => { const h = ground(q.x + Math.sin(q.yaw) * d, q.z + Math.cos(q.yaw) * d); return h > 8 ? h + 22 : 0; }));
     let y = air ? q.y + climb * dt : base + Math.max(0, climb) * dt * 2;
     // away from an airport a plane in the air is eased up until it clears everything
     if (air || climb > 0) {
@@ -281,7 +294,7 @@
         if (lift < 0 && !told) { told = true; hint(I18N.t('findRunway')); }
       }
     }
-    q.y = Math.max(base, Math.min(120, y));
+    q.y = Math.max(base, Math.min(230, y));
     if (q.y > base + .3) {
       q.x = Math.max(edge.x0 + 3, Math.min(edge.x1 - 3, q.x));
       q.z = Math.max(edge.z0 + 3, Math.min(edge.z1 - 3, q.z));
@@ -360,12 +373,16 @@
         const x = car.x - fx * 20 * f, z = car.z - fz * 20 * f, d = VIADUCT.deck(x, z);
         return (d && d.h - car.y > 4 && Math.abs(d.off) < d.half + 2) || VIADUCT.over(x, z) - car.y > 4;
       });
-      const back = winged ? (who.heli ? 24 : 30) : walking ? 11 : under ? 15 : riding ? 24 : sailing ? 38 : lifted ? 34 : 20, ahead = walking ? 4 : 9;
+      const inside = !winged && [-10, 0, 14, 26].some(d => covered(car.x + fx * d, car.z + fz * d, car.y));
+      const back = winged ? (who.heli ? 24 : 30) : inside ? 17 : walking ? 11 : under ? 15 : riding ? 24 : sailing ? 38 : lifted ? 34 : 20, ahead = walking ? 4 : 9;
       // dragging up and down raises or lowers the camera on an arc round what it follows
-      const height = winged ? 11 : under ? 6.5 : walking ? 9 : riding || sailing || lifted ? 22 : 15;
+      const height = winged ? 11 : inside ? 6.8 : under ? 6.5 : walking ? 9 : riding || sailing || lifted ? 22 : 15;
       const far = Math.hypot(back, height), angle = Math.max(.08, Math.min(1.4, Math.atan2(height, back) + tilt));
-      const ex = car.x - fx * far * Math.cos(angle), ez = car.z - fz * far * Math.cos(angle);
-      const want = new THREE.Vector3(ex, Math.max(car.y + far * Math.sin(angle), ground(ex, ez) + (tilt < 0 ? 2.5 : 6)), ez);
+      const ex = car.x - fx * far * Math.cos(angle);
+      let ez = car.z - fz * far * Math.cos(angle);
+      const deep = inside && MOUNTAIN.inTunnel(ex * 10 + MAP.W / 2, car.z * 10 + MAP.H / 2);
+      if (deep) ez = Math.max(MAP.wz(MOUNTAIN.CY) - 3.5, Math.min(MAP.wz(MOUNTAIN.CY) + 3.5, ez));
+      const want = new THREE.Vector3(ex, deep ? Math.min(MOUNTAIN.ROOF - 1.2, car.y + far * Math.sin(angle)) : Math.max(car.y + far * Math.sin(angle), ground(ex, ez) + (tilt < 0 ? 2.5 : 6)), ez);
       const at = new THREE.Vector3(car.x + fx * ahead, car.y + (walking ? 2.5 : 1), car.z + fz * ahead);
       const k = snap ? 1 : 1 - Math.exp(-dt * (drag ? 16 : 6));
       eye.lerp(want, k); look.lerp(at, k); snap = false;
@@ -431,7 +448,7 @@
         if (d >= min || d === 0) return;
         car.x += dx / d * (min - d); car.z += dz / d * (min - d); hit = true;
       };
-      const aloft = car.y > 4 && onDeck(car.x, car.z, car.y);
+      const aloft = (car.y > 4 && onDeck(car.x, car.z, car.y)) || covered(car.x, car.z, car.y);
       for (const s of solids.concat(trainCircles, planeCircles)) {
         if (s.of === car) continue;
         if (s.y === undefined ? aloft : Math.abs(s.y - car.y) > 4) continue;
@@ -447,7 +464,7 @@
   }
 
   function drive(car, dt) {
-    const i = car.info, max = i.speed * (onRoad(car.x, car.z) || onDeck(car.x, car.z, car.y) ? 1 : .5);
+    const i = car.info, max = i.speed * (onRoad(car.x, car.z) || inTunnel(car.x, car.z, car.y) || onDeck(car.x, car.z, car.y) ? 1 : .5);
     if (keys.up) car.v += i.accel * (car.v < 0 ? 2.5 : 1) * dt;
     else if (keys.down) car.v -= i.accel * (car.v > 0 ? 2.5 : .7) * dt;
     else car.v -= Math.sign(car.v) * Math.min(Math.abs(car.v), 14 * dt);
@@ -464,6 +481,10 @@
     if (hit && !car.touching && Math.abs(car.v) > 6) SFX.bump(Math.min(1, Math.abs(car.v) / 40));
     car.touching = hit;
     if (hit) car.v *= Math.exp(-dt * 8);
+    // no driving up or down the mountain banks
+    const fwd = car.v < 0 ? -3 : 3;
+    const nx = car.x + Math.sin(car.yaw) * fwd, nz = car.z + Math.cos(car.yaw) * fwd;
+    if (!inTunnel(nx, nz, car.y) && steep(nx, nz)) { car.x = wasX; car.z = wasZ; car.v = 0; }
     // the nose may not go into the sea
     const nose = car.v < 0 ? -4 : 4;
     if (inSea(car.x + Math.sin(car.yaw) * nose, car.z + Math.cos(car.yaw) * nose)) { car.x = wasX; car.z = wasZ; car.v = 0; }
@@ -490,7 +511,7 @@
       o.x += dx / d * (min - d); o.z += dz / d * (min - d); hit = true;
     };
     if (fence(o, .8, .9)) hit = true;
-    const aloft = o.y > 4 && onDeck(o.x, o.z, o.y);
+    const aloft = (o.y > 4 && onDeck(o.x, o.z, o.y)) || covered(o.x, o.z, o.y);
     for (const s of solids.concat(trainCircles, planeCircles)) {
       if (s.y === undefined ? aloft : Math.abs(s.y - o.y) > 4) continue;
       if (s.r !== undefined) push(s.x, s.z, s.r + BODY);
@@ -643,6 +664,9 @@
   }
   $('lift').onclick = takeLift;
 
+  const marker = new THREE.Mesh(new THREE.RingGeometry(2.4, 3.6, 24), new THREE.MeshBasicMaterial({ color: 0xffcf33, side: THREE.DoubleSide, depthTest: false }));
+  marker.rotation.x = -Math.PI / 2; marker.renderOrder = 9; marker.visible = false; scene.add(marker);
+
   // ---------- minimap, map screen and route ----------
   let target = null, path = [], reroute = 0, drawMini = 0;
   const routeMesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: 0xe0218a, side: THREE.DoubleSide }));
@@ -655,7 +679,8 @@
     for (let i = 0; i < path.length - 1; i++) {
       const ax = MAP.wx(path[i][0]), az = MAP.wz(path[i][1]), bx = MAP.wx(path[i + 1][0]), bz = MAP.wz(path[i + 1][1]);
       const len = Math.hypot(bx - ax, bz - az) || 1, ox = -(bz - az) / len * .6, oz = (bx - ax) / len * .6;
-      const ay = ground(ax, az) + .35, by = ground(bx, bz) + .35;
+      const through = [path[i], path[i + 1]].every(([x, y]) => y === MOUNTAIN.CY && Math.abs(x - MOUNTAIN.CX) <= MOUNTAIN.FOOT + 40);
+      const ay = (through ? 0 : ground(ax, az)) + .35, by = (through ? 0 : ground(bx, bz)) + .35;
       v.push(ax + ox, ay, az + oz, ax - ox, ay, az - oz, bx + ox, by, bz + oz, bx + ox, by, bz + oz, ax - ox, ay, az - oz, bx - ox, by, bz - oz);
     }
     routeMesh.geometry.dispose();
@@ -697,6 +722,7 @@
   const places = [
     ...AIRPORTS.list.map(a => [(a.area[0] + a.area[2]) / 2, (a.area[1] + a.area[3]) / 2, '✈']),
     ...ferry.ports.map(q => [...rug(q.x, q.z), '⚓']),
+    [MOUNTAIN.CX, MOUNTAIN.CY, '⛰'],
   ];
   const dpr = () => Math.min(devicePixelRatio || 1, 2);
   const fit = () => Math.min(innerWidth / (B.x1 - B.x0), innerHeight / (B.y1 - B.y0));
@@ -883,7 +909,8 @@
       Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach });
       sun.shadow.camera.updateProjectionMatrix();
     }
-    sun.position.x += cx; sun.position.z += cz; sun.target.position.set(cx, 0, cz);
+    sun.position.x += cx; sun.position.z += cz; const cy = focus ? focus.y || 0 : 0;
+    sun.position.y += cy; sun.target.position.set(cx, cy, cz);
     for (const f of animations) f(dt);
     sounds(dt);
     cranes.update(dt);
@@ -903,6 +930,8 @@
       recentre(dt);
       navigate(ferry.sailing ? boat : cranes.riding ? rider : player, dt);
       ring.visible = view === 'bird';
+      marker.visible = view === 'bird' && covered(followed.x, followed.z, followed.y || 0);
+      if (marker.visible) marker.position.set(followed.x, 1, followed.z);
       if (!chart.open) renderer.render(scene, aim(followed, dt));
     } else {
       spin += dt * .08;

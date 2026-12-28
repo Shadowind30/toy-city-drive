@@ -150,7 +150,8 @@ const COUNTRY = (() => {
     }
     scatter(110, 2950, -850, 4850, 850, 70, plant);      // east
     scatter(120, 2950, 850, 4850, 2580, 70, plant);      // south east
-    scatter(200, -300, -2850, 4850, -880, 70, plant);    // north
+    scatter(200, -300, -2850, 4850, -880, 70, plant);    scatter(60, 4900, -2900, 5700, 2700, 70, plant);    // towards the mountain
+    // north
     scatter(60, 1600, -4350, 4550, -3200, 70, plant);    // the northern cape
     scatter(30, 1300, 2700, 3550, 4150, 70, plant);      // the southern cape
 
