@@ -24,3 +24,5 @@ Driving off the road is slower. The nine cars you did not pick stay parked as ob
 
 `map.js` the city, `cars.js` the ten cars, `game.js` driving, cameras and menus.
 3D rendering by [three.js](https://threejs.org) r160 (MIT), vendored in `vendor/`.
+
+When changing `style.css`, `map.js`, `cars.js` or `game.js`, raise the `?v=` number in `index.html`, so browsers do not mix old and new files.
