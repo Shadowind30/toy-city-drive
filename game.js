@@ -184,6 +184,66 @@
 
   const cranes = CRANES.make(scene, ferry.ports), rider = cranes.rider;
 
+  // ---------- planes ----------
+  solids.push(...AIRPORTS.build(scene));
+  const planes = AIRPORTS.homes().map((home, i) => {
+    const mesh = AIRPORTS.plane([0xd8483c, 0x3a7ac0][i]);
+    scene.add(mesh);
+    mesh.position.set(home.x, 0, home.z); mesh.rotation.set(0, home.yaw, 0, 'YXZ');
+    return { plane: true, info: { speed: 75 }, mesh, home, x: home.x, y: 0, z: home.z, yaw: home.yaw, v: 0, steer: 0 };
+  });
+  // planes on the ground are in the way of everything else
+  const planeCircles = [];
+  function markPlanes() {
+    planeCircles.length = 0;
+    for (const q of planes) if (q.y < 4) planeCircles.push({ x: q.x, y: 0, z: q.z, r: 2.8, of: q });
+  }
+  const flying = () => player && player.plane && player.y > ground(player.x, player.z) + .3;
+  function park(q) {
+    Object.assign(q, q.home, { y: 0, v: 0, steer: 0 });
+    q.mesh.position.set(q.x, 0, q.z); q.mesh.rotation.set(0, q.yaw, 0);
+  }
+  let told = false;
+  function fly(q, dt) {
+    const air = q.y > ground(q.x, q.z) + .3;
+    if (keys.up) q.v += 17 * dt;
+    else if (keys.down) q.v -= 22 * dt;
+    else if (!air) q.v -= Math.sign(q.v) * Math.min(Math.abs(q.v), 7 * dt);
+    q.v = Math.max(air ? 30 : -8, Math.min(q.info.speed, q.v));
+    const want = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
+    q.steer += (want - q.steer) * (1 - Math.exp(-dt * 6));
+    q.yaw += q.steer * (air ? .95 : 1.4 * Math.max(-1, Math.min(1, q.v / 12))) * dt;
+    const wasX = q.x, wasZ = q.z;
+    q.x += Math.sin(q.yaw) * q.v * dt;
+    q.z += Math.cos(q.yaw) * q.v * dt;
+    const lift = keys.climb ? 1 : keys.dive ? -1 : 0, climb = lift > 0 && q.v < 30 ? 0 : lift * 16;
+    const base = ground(q.x, q.z), floor = AIRPORTS.floor(q.x, q.z);
+    let y = air ? q.y + climb * dt : base + Math.max(0, climb) * dt * 2;
+    // away from an airport a plane in the air is eased up until it clears everything
+    if (air || climb > 0) {
+      if (y < floor) {
+        y = Math.min(floor, y + 40 * dt);
+        if (lift < 0 && !told) { told = true; hint(I18N.t('findRunway')); }
+      }
+    }
+    q.y = Math.max(base, Math.min(120, y));
+    if (q.y > base + .3) {
+      q.x = Math.max(edge.x0 + 3, Math.min(edge.x1 - 3, q.x));
+      q.z = Math.max(edge.z0 + 3, Math.min(edge.z1 - 3, q.z));
+    } else {
+      q.y = base;
+      const hit = collide(q);
+      if (hit && !q.touching && Math.abs(q.v) > 6) SFX.bump(Math.min(1, Math.abs(q.v) / 40));
+      q.touching = hit;
+      if (hit) q.v *= Math.exp(-dt * 8);
+      if (inSea(q.x + Math.sin(q.yaw) * 4, q.z + Math.cos(q.yaw) * 4)) { q.x = wasX; q.z = wasZ; q.v = 0; }
+    }
+    const up = q.y > base + .3;
+    q.mesh.position.set(q.x, q.y, q.z);
+    q.mesh.rotation.set(up ? -climb * .018 : 0, q.yaw, up ? -q.steer * .5 : 0, 'YXZ');
+    q.mesh.userData.prop.rotation.z += (8 + Math.abs(q.v)) * dt;
+  }
+
   // ---------- cameras ----------
   const chase = new THREE.PerspectiveCamera(62, 1, .5, 900);
   const bird = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 600);
@@ -205,7 +265,7 @@
 
   // the camera sits closer to Ethan than to a car
   function aim(who, dt) {
-    const car = who, walking = who === ethan, riding = who === train, sailing = who === boat, lifted = who === rider;
+    const car = who, walking = who === ethan, riding = who === train, sailing = who === boat, lifted = who === rider, winged = !!who.plane;
     if (view === 'chase') {
       const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw);
       // under a bridge the camera ducks, so that the deck does not hide what it follows
@@ -213,9 +273,9 @@
         const x = car.x - fx * 20 * f, z = car.z - fz * 20 * f, d = VIADUCT.deck(x, z);
         return (d && d.h - car.y > 4 && Math.abs(d.off) < d.half + 2) || VIADUCT.over(x, z) - car.y > 4;
       });
-      const back = walking ? 11 : under ? 15 : riding ? 24 : sailing ? 38 : lifted ? 34 : 20, ahead = walking ? 4 : 9;
+      const back = winged ? 30 : walking ? 11 : under ? 15 : riding ? 24 : sailing ? 38 : lifted ? 34 : 20, ahead = walking ? 4 : 9;
       const ex = car.x - fx * back, ez = car.z - fz * back;
-      const want = new THREE.Vector3(ex, Math.max(car.y + (under ? 6.5 : walking ? 9 : riding || sailing || lifted ? 22 : 15), ground(ex, ez) + 6), ez);
+      const want = new THREE.Vector3(ex, Math.max(car.y + (winged ? 11 : under ? 6.5 : walking ? 9 : riding || sailing || lifted ? 22 : 15), ground(ex, ez) + 6), ez);
       const at = new THREE.Vector3(car.x + fx * ahead, car.y + (walking ? 2.5 : 1), car.z + fz * ahead);
       const k = snap ? 1 : 1 - Math.exp(-dt * 6);
       eye.lerp(want, k); look.lerp(at, k); snap = false;
@@ -228,7 +288,7 @@
       // keep the rug clear of the buttons
       h = Math.max(halfH * 2 * 1.3, halfW * 2 * 1.04 / a); w = h * a; x = midX; z = midZ;
     } else {
-      const short = (walking ? 48 : 90) * zooms[zoomBird];
+      const short = (walking ? 48 : winged ? 150 : 90) * zooms[zoomBird];
       w = a < 1 ? short : short * a; h = w / a;
       // stop at the edge of the rug
       const clamp = (v, lim) => lim <= 0 ? 0 : Math.max(-lim, Math.min(lim, v));
@@ -241,14 +301,14 @@
   }
 
   // ---------- driving ----------
-  const keys = { up: false, down: false, left: false, right: false };
+  const keys = { up: false, down: false, left: false, right: false, climb: false, dive: false };
   const clearKeys = () => {
     for (const k in keys) keys[k] = false;
     held.clear();
     document.querySelectorAll('[data-k]').forEach(b => b.classList.remove('on'));
   };
   const held = new Set();
-  const KEYMAP = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right' };
+  const KEYMAP = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'climb', ShiftLeft: 'dive', ShiftRight: 'dive' };
   addEventListener('keydown', e => {
     if (!player) return;
     if (KEYMAP[e.code]) { keys[KEYMAP[e.code]] = true; e.preventDefault(); }
@@ -280,7 +340,8 @@
         car.x += dx / d * (min - d); car.z += dz / d * (min - d); hit = true;
       };
       const aloft = car.y > 4 && onDeck(car.x, car.z, car.y);
-      for (const s of solids.concat(trainCircles)) {
+      for (const s of solids.concat(trainCircles, planeCircles)) {
+        if (s.of === car) continue;
         if (s.y === undefined ? aloft : Math.abs(s.y - car.y) > 4) continue;
         if (s.r !== undefined) push(s.x, s.z, s.r + RAD);
         else push(Math.max(s.x - s.hx, Math.min(cx, s.x + s.hx)), Math.max(s.z - s.hz, Math.min(cz, s.z + s.hz)), RAD);
@@ -338,7 +399,7 @@
     };
     if (fence(o, .8, .9)) hit = true;
     const aloft = o.y > 4 && onDeck(o.x, o.z, o.y);
-    for (const s of solids.concat(trainCircles)) {
+    for (const s of solids.concat(trainCircles, planeCircles)) {
       if (s.y === undefined ? aloft : Math.abs(s.y - o.y) > 4) continue;
       if (s.r !== undefined) push(s.x, s.z, s.r + BODY);
       else push(Math.max(s.x - s.hx, Math.min(o.x, s.x + s.hx)), Math.max(s.z - s.hz, Math.min(o.z, s.z + s.hz)), BODY);
@@ -377,6 +438,10 @@
       const d = Math.hypot(ethan.x - c.x, ethan.z - c.z);
       if (d < gap) { gap = d; best = train; }
     }
+    for (const q of planes) {
+      const d = Math.hypot(ethan.x - q.x, ethan.z - q.z) - 2;
+      if (q.y < 4 && d < gap) { gap = d; best = q; }
+    }
     return best;
   }
 
@@ -397,9 +462,9 @@
   let offer = null, wasWaiting = false;
   function updateDoor() {
     updateSail(); updateLift();
-    const ride = !player || ferry.sailing || cranes.riding ? null : player === ethan ? nearRide() : Math.abs(player.v) < 4 && !(player === train && train.y > 1) ? player : null;
+    const ride = !player || ferry.sailing || cranes.riding ? null : player === ethan ? nearRide() : Math.abs(player.v) < 4 && !(player === train && train.y > 1) && !flying() ? player : null;
     const text = !ride ? '' : player !== ethan ? I18N.t('getOff')
-      : ride === train ? I18N.t('getOnTrain') : I18N.t('getOn', { name: ride.info.name });
+      : ride === train ? I18N.t('getOnTrain') : ride.plane ? I18N.t('getOnPlane') : I18N.t('getOn', { name: ride.info.name });
     offer = ride;
     if ($('door').textContent !== text) $('door').textContent = text;
     $('door').hidden = !ride;
@@ -410,7 +475,8 @@
     SFX.door(); if (offer === train && player === ethan) SFX.whistle();
     if (player === ethan) {
       player = offer; ethan.mesh.visible = false;
-      if (player !== train) store.set('car', fleet.indexOf(player));
+      if (fleet.includes(player)) store.set('car', fleet.indexOf(player));
+      if (player.plane) { told = false; hint(I18N.t('howToFly')); }
     } else {
       player.v = 0;
       if (player !== train) {
@@ -420,6 +486,7 @@
       stepOut(player); player = ethan;
     }
     $('reset').hidden = player === train;
+    $('flight').hidden = !player.plane;
     snap = true; updateDoor();
   }
   $('door').onclick = useDoor;
@@ -427,7 +494,7 @@
   // ---------- ferries ----------
   let dock = -1;
   function updateSail() {
-    dock = !player || player === train || ferry.sailing || cranes.riding ? -1 : ferry.ports.findIndex(q => Math.hypot(player.x - q.x, player.z - q.z) < 11);
+    dock = !player || player === train || player.plane || ferry.sailing || cranes.riding ? -1 : ferry.ports.findIndex(q => Math.hypot(player.x - q.x, player.z - q.z) < 11);
     $('sail').hidden = dock < 0;
     if (dock < 0) return;
     const text = I18N.t('sail', { name: I18N.ports[(dock + 1) % ferry.ports.length] });
@@ -457,7 +524,7 @@
   // ---------- cranes ----------
   let lift = -1;
   function updateLift() {
-    lift = !player || player === train || ferry.sailing || cranes.riding || (player !== ethan && Math.abs(player.v) > 6) ? -1
+    lift = !player || player === train || player.plane || ferry.sailing || cranes.riding || (player !== ethan && Math.abs(player.v) > 6) ? -1
       : cranes.cranes.findIndex(c => Math.hypot(player.x - c.spot.x, player.z - c.spot.z) < 6);
     $('lift').hidden = lift < 0;
   }
@@ -570,16 +637,20 @@
   function reset() {
     if (!player || player === train || ferry.sailing || cranes.riding) return;
     if (player === ethan) stepOut(lastCar);
+    else if (player.plane) park(player);
     else { Object.assign(player, player.home, { v: 0, steer: 0, y: 0 }); place(player); }
     snap = true;
   }
   function start(n) {
-    player = fleet[n]; ethan.mesh.visible = false; store.set('car', n); $('reset').hidden = false; clearKeys(); snap = true;
+    if (n < fleet.length) player = fleet[n];
+    else { player = planes[0]; park(player); told = false; hint(I18N.t('howToFly')); }
+    $('flight').hidden = !player.plane; ethan.mesh.visible = false; store.set('car', n); $('reset').hidden = false; clearKeys(); snap = true;
     $('select').hidden = true; $('hud').hidden = false; labels();
   }
   function choose() {
     if (player && cranes.riding) { cranes.finish(); putDown(); }
     if (player && ferry.sailing) land(ferry.finish());
+    if (flying()) park(player);
     if (player) { player.v = 0; player = null; }
     ethan.mesh.visible = false; updateDoor();
     clearKeys();
@@ -626,6 +697,12 @@
       img.src = r.domElement.toDataURL(); img.alt = ''; name.textContent = info.name;
       b.append(img, name); b.onclick = () => start(n); $('cars').append(b);
     });
+    {
+      const m = AIRPORTS.plane(0xd8483c); s.add(m); r.render(s, cam); s.remove(m);
+      const b = document.createElement('button'), img = new Image(), name = document.createElement('span');
+      img.src = r.domElement.toDataURL(); img.alt = ''; name.textContent = I18N.t('plane');
+      b.append(img, name); b.onclick = () => start(CARS.list.length); $('cars').append(b);
+    }
     r.dispose(); r.forceContextLoss();
   }
   choose();
@@ -640,7 +717,7 @@
     const label = DAYNIGHT.text(hour);
     if ($('clock').textContent !== label) $('clock').textContent = label;
         runTrain(dt);
-    sky.apply(hour, player && player !== ethan && !ferry.sailing && !cranes.riding ? player : null, dt);
+    sky.apply(hour, player && player !== ethan && !player.plane && !ferry.sailing && !cranes.riding ? player : null, dt);
     // tell the rider why the train will not move
     const stuck = player === train && train.waiting && (keys.up || keys.down);
     if (stuck && !wasWaiting) hint(I18N.t('blocked'));
@@ -657,6 +734,7 @@
     for (const f of animations) f(dt);
     sounds(dt);
     cranes.update(dt);
+    markPlanes();
     if (player) {
       if (cranes.riding) {
         const done = cranes.step(dt);
@@ -664,7 +742,7 @@
       } else if (ferry.sailing) {
         const port = ferry.step(dt);
         if (port) land(port); else aboard();
-      } else if (player === ethan) walk(dt); else if (player !== train) drive(player, dt);
+      } else if (player === ethan) walk(dt); else if (player.plane) fly(player, dt); else if (player !== train) drive(player, dt);
       updateDoor();
       navigate(ferry.sailing ? boat : cranes.riding ? rider : player, dt);
       ring.visible = view === 'bird';
@@ -679,5 +757,5 @@
   // keeps the game installable and playable offline (not possible from a file:// page)
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
-  window.toycity = { surface, cranes, setTarget, get path() { return path; }, ferry, setTrain: f => { trainD = f * trackLength; }, train, get player() { return player; }, inSea, ground, wagons, setTime: h => { hour = h; }, fleet, ethan, solids, onRoad };
+  window.toycity = { scene, planes, surface, cranes, setTarget, get path() { return path; }, ferry, setTrain: f => { trainD = f * trackLength; }, train, get player() { return player; }, inSea, ground, wagons, setTime: h => { hour = h; }, fleet, ethan, solids, onRoad };
 })();

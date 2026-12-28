@@ -102,7 +102,7 @@ const COUNTRY = (() => {
         for (let j = 0; j <= n; j++) samples.push([ax + (bx - ax) * j / n, ay + (by - ay) * j / n, r.w / 2]);
       }
     }
-    const clear = (x, y, room) => samples.every(([sx, sy, half]) => Math.hypot(x - sx, y - sy) > half + room)
+    const clear = (x, y, room) => !AIRPORTS.inside(x, y, 30) && samples.every(([sx, sy, half]) => Math.hypot(x - sx, y - sy) > half + room)
       && lakes.every(l => Math.hypot((x - l.x) / (l.rx + room), (y - l.y) / (l.ry + room)) > 1);
     let seed = 41;
     const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -190,7 +190,7 @@ const COUNTRY = (() => {
       circle(x, y, 5.5);
     }
     for (const [x, y] of [[3050,-1600],[3250,-2150],[900,-2300],[1450,-1480]]) if (clear(x, y, 50)) house(x, y, 0x8a5b43, 0xf4f7fc, 8, 6, 4.2);
-    for (const [x, y, r, h] of [[600,-2850,30,34],[1500,-2890,30,40],[3600,-2650,42,52],[4400,-2400,30,38],[4600,-2850,36,44]]) { // peaks
+    for (const [x, y, r, h] of [[600,-2850,30,34],[1450,-2800,18,26],[3600,-2650,42,52],[4400,-2400,30,38],[4600,-2850,36,44]]) { // peaks
       add(cone(r, h, 9), 0x8a94a8, wx(x), h / 2, wz(y)); add(cone(r * .42, h * .42, 9), 0xf6f9fd, wx(x), h * .8, wz(y));
       circle(x, y, r * .85);
     }

@@ -37,6 +37,10 @@ pink route along the roads (✖ cancels it).
 **Elevated roads:** a highway crosses the south of the rug above the streets and the car parks, and the train's
 southern stretch runs on a viaduct with roads passing underneath.
 
+**Airports and planes:** one airport is beside the desert road, one up in the snow, each with a plane. Choose
+**Plane** on the first screen, or walk up to one as Ethan. Speed up with ▲, hold ⤒ (`Space`) to take off, steer with
+◀ ▶ and come down with ⤓ (`Shift`) over either airport. Elsewhere the plane stays high enough to clear everything.
+
 **Cranes:** every dock has one, busy shifting a container. Stop on the yellow ring on the pier and tap **Crane ride**
 (`G`) to be lifted and swung over the sea.
 
@@ -57,7 +61,7 @@ Android / desktop Chrome: browser menu → Install app (or Add to Home screen). 
 
 ## Files
 
-`map.js` the original rug, `city.js` the districts around it, `country.js` the countryside, `ferry.js` the coastline, docks and ferries, `nav.js` minimap and routes, `sfx.js` sounds, `cranes.js` the dock cranes, `viaduct.js` the elevated highway and rail, `cars.js` the ten cars, `ethan.js` the walking character, `daynight.js` the clock and lighting, `game.js` driving, cameras and menus.
+`map.js` the original rug, `city.js` the districts around it, `country.js` the countryside, `ferry.js` the coastline, docks and ferries, `nav.js` minimap and routes, `sfx.js` sounds, `airports.js` the airports and plane model, `cranes.js` the dock cranes, `viaduct.js` the elevated highway and rail, `cars.js` the ten cars, `ethan.js` the walking character, `daynight.js` the clock and lighting, `game.js` driving, cameras and menus.
 3D rendering by [three.js](https://threejs.org) r160 (MIT), vendored in `vendor/`.
 
 `sw.js` lists the files saved for offline play; add new files there.

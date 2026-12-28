@@ -36,3 +36,8 @@ button{font:inherit;font-weight:800;border:0;cursor:pointer;color:#23304a;backgr
 @media (max-height:560px){#mini{width:92px;height:92px}#tools{flex-direction:row;flex-wrap:wrap;max-width:150px}}
 #hint{top:calc(230px + env(safe-area-inset-top))}
 #lift{bottom:calc(232px + env(safe-area-inset-bottom));background:#ffa45c}
+#flight{position:fixed;right:calc(10px + env(safe-area-inset-right));bottom:calc(104px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px}
+#flight:not([hidden]){display:flex}
+#flight[hidden]{display:none}
+#flight button{width:74px;height:66px;font-size:28px;font-weight:700}
+#flight button.on{background:#ffcf33}
