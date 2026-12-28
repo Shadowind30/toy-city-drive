@@ -5,15 +5,17 @@ const NAV = (() => {
   const nodes = [];
   function network() {
     const grid = new Map();
-    MAP.roads.forEach((road, id) => {
+    MAP.roads.concat({ w: 110, p: VIADUCT.line, raised: true }).forEach((road, id) => {
       // the same smoothed curve the road is painted with
       const p = road.p, path = new THREE.Path();
       path.moveTo(...p[0]);
       for (let i = 1; i < p.length - 1; i++) path.quadraticCurveTo(p[i][0], p[i][1], (p[i][0] + p[i + 1][0]) / 2, (p[i][1] + p[i + 1][1]) / 2);
       path.lineTo(...p[p.length - 1]);
       let last = null;
-      for (const v of path.getSpacedPoints(Math.max(1, Math.ceil(path.getLength() / STEP)))) {
-        const n = { x: v.x, y: v.y, id, w: road.w, near: [] };
+      const points = path.getSpacedPoints(Math.max(1, Math.ceil(path.getLength() / STEP)));
+      for (const [i, v] of points.entries()) {
+        // a raised road only meets the others at its two ends
+        const n = { x: v.x, y: v.y, id, w: road.w, near: [], shut: road.raised && i > 0 && i < points.length - 1 };
         if (last) { n.near.push(last); last.near.push(n); }
         nodes.push(n); last = n;
       }
@@ -24,7 +26,7 @@ const NAV = (() => {
       const gx = Math.floor(n.x / CELL), gy = Math.floor(n.y / CELL);
       for (let x = gx - 1; x <= gx + 1; x++) for (let y = gy - 1; y <= gy + 1; y++) {
         for (const o of grid.get(key(x, y)) || []) {
-          if (o.id !== n.id && Math.hypot(o.x - n.x, o.y - n.y) < (o.w + n.w) * .4) { n.near.push(o); o.near.push(n); }
+          if (!o.shut && !n.shut && o.id !== n.id && Math.hypot(o.x - n.x, o.y - n.y) < (o.w + n.w) * .4) { n.near.push(o); o.near.push(n); }
         }
       }
       (grid.get(key(gx, gy)) || grid.set(key(gx, gy), []).get(key(gx, gy))).push(n);
@@ -83,6 +85,8 @@ const NAV = (() => {
     g.save();
     g.translate(size / 2, size / 2); g.scale(k, k); g.translate(-px, -py);
     g.drawImage(picture, b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0);
+    g.beginPath(); VIADUCT.line.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y));
+    g.strokeStyle = '#5b5e70'; g.lineWidth = 110; g.stroke();
     if (path.length) {
       g.beginPath(); path.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y));
       g.strokeStyle = '#e0218a'; g.lineWidth = 5 / k; g.lineJoin = 'round'; g.stroke();

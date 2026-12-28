@@ -76,7 +76,9 @@ const MAP = (() => {
     const track = railCurve().getPoints(500).map(v => [v.x, v.z]);
     track.push(track[0]);
     const line = (w, color, dash = []) => {
-      ctx.beginPath(); track.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+      // nothing is painted on the ground where the train runs on the viaduct
+      ctx.beginPath();
+      track.forEach(([x, y], i) => i && VIADUCT.railHeight(x, y) < .6 ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
       ctx.lineWidth = w; ctx.strokeStyle = color; ctx.setLineDash(dash); ctx.stroke(); ctx.setLineDash([]);
     };
     line(52, '#4d4a57'); line(40, '#b8c3a8');
@@ -309,5 +311,5 @@ const MAP = (() => {
     return { solids, animations, glow: [0xdff0ff, 0x4a6f9a, 0xfff3b0].map(mat).concat(extraGlow) };
   }
 
-  return { W, H, wx, wz, paint, mask, build, railCurve, roads };
+  return { W, H, wx, wz, paint, mask, build, railCurve, roads, merge };
 })();
