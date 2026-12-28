@@ -19,6 +19,7 @@ Or open `index.html` in any modern browser. No build step.
 | Get off the car / get on a car (as Ethan) | Get off / Get on | `E` |
 | Zoom the minimap or the bird view | ＋ － | |
 | Horn / sound on or off | 📣 / 🔊 | `H` |
+| Look around | drag the picture | drag with the mouse |
 | Fullscreen (on iPhone use Share → Add to Home Screen) | ⛶ | |
 
 Slow down and tap **Get off** to walk around as Ethan (▲ ▼ to walk, ◀ ▶ to turn). Walk up to any car and

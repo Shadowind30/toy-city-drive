@@ -318,21 +318,57 @@
   }
   addEventListener('resize', resize); resize();
 
+  // dragging the picture looks around: it swings the 3D camera, or slides the bird view
+  let swing = 0, tilt = 0, panX = 0, panZ = 0, drag = null, dragged = false;
+  const view3d = $('view');
+  view3d.addEventListener('pointerdown', e => {
+    if (drag || !player) return;
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, fromX: e.clientX, fromY: e.clientY };
+    dragged = false;
+    try { view3d.setPointerCapture(e.pointerId); } catch {}
+  });
+  view3d.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    // a small wobble is still a tap
+    if (!dragged && Math.hypot(e.clientX - drag.fromX, e.clientY - drag.fromY) <= 10) return;
+    dragged = true;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    drag.x = e.clientX; drag.y = e.clientY;
+    if (view === 'chase') {
+      swing -= dx * .007;
+      tilt = Math.max(-.45, Math.min(1, tilt + dy * .004));
+    } else if (!whole) {
+      const perPixel = (bird.right - bird.left) / innerWidth;
+      panX -= dx * perPixel; panZ -= dy * perPixel;
+    }
+  });
+  for (const type of ['pointerup', 'pointercancel']) view3d.addEventListener(type, e => { if (drag && e.pointerId === drag.id) drag = null; });
+  // once you move on, the camera drifts back to its usual place
+  function recentre(dt) {
+    if (drag || !(keys.up || keys.down || keys.climb || keys.dive)) return;
+    const k = Math.exp(-dt * 2.5);
+    swing = Math.atan2(Math.sin(swing), Math.cos(swing)) * k; tilt *= k; panX *= k; panZ *= k;
+  }
+
   // the camera sits closer to Ethan than to a car
   function aim(who, dt) {
     const car = who, walking = who === ethan, riding = who === train, sailing = who === boat, lifted = who === rider, winged = !!who.plane;
+    if (snap) swing = tilt = panX = panZ = 0;
     if (view === 'chase') {
-      const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw);
+      const fx = Math.sin(car.yaw + swing), fz = Math.cos(car.yaw + swing);
       // under a bridge the camera ducks, so that the deck does not hide what it follows
       const under = !sailing && !lifted && [0, .35, .7, 1].some(f => {
         const x = car.x - fx * 20 * f, z = car.z - fz * 20 * f, d = VIADUCT.deck(x, z);
         return (d && d.h - car.y > 4 && Math.abs(d.off) < d.half + 2) || VIADUCT.over(x, z) - car.y > 4;
       });
       const back = winged ? (who.heli ? 24 : 30) : walking ? 11 : under ? 15 : riding ? 24 : sailing ? 38 : lifted ? 34 : 20, ahead = walking ? 4 : 9;
-      const ex = car.x - fx * back, ez = car.z - fz * back;
-      const want = new THREE.Vector3(ex, Math.max(car.y + (winged ? 11 : under ? 6.5 : walking ? 9 : riding || sailing || lifted ? 22 : 15), ground(ex, ez) + 6), ez);
+      // dragging up and down raises or lowers the camera on an arc round what it follows
+      const height = winged ? 11 : under ? 6.5 : walking ? 9 : riding || sailing || lifted ? 22 : 15;
+      const far = Math.hypot(back, height), angle = Math.max(.08, Math.min(1.4, Math.atan2(height, back) + tilt));
+      const ex = car.x - fx * far * Math.cos(angle), ez = car.z - fz * far * Math.cos(angle);
+      const want = new THREE.Vector3(ex, Math.max(car.y + far * Math.sin(angle), ground(ex, ez) + (tilt < 0 ? 2.5 : 6)), ez);
       const at = new THREE.Vector3(car.x + fx * ahead, car.y + (walking ? 2.5 : 1), car.z + fz * ahead);
-      const k = snap ? 1 : 1 - Math.exp(-dt * 6);
+      const k = snap ? 1 : 1 - Math.exp(-dt * (drag ? 16 : 6));
       eye.lerp(want, k); look.lerp(at, k); snap = false;
       chase.position.copy(eye); chase.lookAt(look);
       return chase;
@@ -347,11 +383,15 @@
       w = a < 1 ? short : short * a; h = w / a;
       // stop at the edge of the rug
       const clamp = (v, lim) => lim <= 0 ? 0 : Math.max(-lim, Math.min(lim, v));
-      x = midX + clamp(x - midX, halfW - w / 2 + 8); z = midZ + clamp(z - midZ, halfH - h / 2 + 18);
+      const inX = v => midX + clamp(v - midX, halfW - w / 2 + 8), inZ = v => midZ + clamp(v - midZ, halfH - h / 2 + 18);
+      const baseX = inX(x), baseZ = inZ(z);
+      x = inX(baseX + panX); z = inZ(baseZ + panZ);
+      panX = x - baseX; panZ = z - baseZ;
     }
     Object.assign(bird, { left: -w / 2, right: w / 2, top: h / 2, bottom: -h / 2 });
     bird.updateProjectionMatrix();
     bird.position.set(x, 300, z); bird.lookAt(x, 0, z);
+    snap = false;
     return bird;
   }
 
@@ -656,7 +696,7 @@
   let downAt = null;
   $('view').addEventListener('pointerdown', e => { downAt = [e.clientX, e.clientY]; });
   $('view').addEventListener('pointerup', e => {
-    if (!player || view !== 'bird' || !downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 10) return;
+    if (!player || view !== 'bird' || !downAt || dragged || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 10) return;
     const at = new THREE.Vector3(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2, 0).unproject(bird);
     setTarget(rug(at.x, at.z)); hint(I18N.t('routing'));
   });
@@ -800,6 +840,7 @@
         if (port) land(port); else aboard();
       } else if (player === ethan) walk(dt); else if (player.heli) hover(player, dt); else if (player.plane) fly(player, dt); else if (player !== train) drive(player, dt);
       updateDoor();
+      recentre(dt);
       navigate(ferry.sailing ? boat : cranes.riding ? rider : player, dt);
       ring.visible = view === 'bird';
       renderer.render(scene, aim(followed, dt));
@@ -813,5 +854,5 @@
   // keeps the game installable and playable offline (not possible from a file:// page)
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
-  window.toycity = { liner, topAt, scene, planes, surface, cranes, setTarget, get path() { return path; }, ferry, setTrain: f => { trainD = f * trackLength; }, train, get player() { return player; }, inSea, ground, wagons, setTime: h => { hour = h; }, fleet, ethan, solids, onRoad };
+  window.toycity = { get camera() { return { swing, tilt, panX, panZ }; }, liner, topAt, scene, planes, surface, cranes, setTarget, get path() { return path; }, ferry, setTrain: f => { trainD = f * trackLength; }, train, get player() { return player; }, inSea, ground, wagons, setTime: h => { hour = h; }, fleet, ethan, solids, onRoad };
 })();
