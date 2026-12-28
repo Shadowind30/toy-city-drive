@@ -3,6 +3,37 @@
 const COUNTRY = (() => {
   CITY.bounds = { x0: -900, y0: -2900, x1: 4900, y1: 2700 };
 
+  // ---------- biomes ----------
+  const clamp = v => Math.max(0, Math.min(1, v)), ease = v => { const t = clamp(v); return t * t * (3 - 2 * t); };
+  // smooth noise from a fixed hash, so the patches are the same every time
+  const hash = (i, j) => { const n = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return n - Math.floor(n); };
+  function noise(x, y) {
+    const i = Math.floor(x), j = Math.floor(y), u = ease(x - i), v = ease(y - j);
+    const a = hash(i, j) + (hash(i + 1, j) - hash(i, j)) * u, b = hash(i, j + 1) + (hash(i + 1, j + 1) - hash(i, j + 1)) * u;
+    return a + (b - a) * v;
+  }
+  // 0..1 of how snowy and how dry a spot is; in between the two ends the ground breaks into patches
+  function biome(x, y) {
+    const n = noise(x / 230, y / 230) * .65 + noise(x / 80, y / 80) * .35 - .5;
+    const patchy = w => clamp(w + n * 2.2 * w * (1 - w));
+    return {
+      snow: patchy(ease((-850 - y) / 950)),
+      desert: patchy(ease((x - 2550) / 850) * ease((y - 450) / 1150)),
+    };
+  }
+  const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+  const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+  // two steps with a colour of its own in the middle: tundra before snow, savanna before desert
+  const through = (from, middle, to, t) => t < .5 ? mix(from, middle, t * 2) : mix(middle, to, t * 2 - 1);
+  const CITY_GREEN = rgb('#a9c99a'), GREEN = rgb('#9cc686'), SAVANNA = rgb('#cbc47c'), DESERT = rgb('#e6c98a'),
+    TUNDRA = rgb('#bcc8ad'), SNOW = rgb('#eef3fa');
+  function colour(x, y) {
+    const b = biome(x, y);
+    let c = mix(CITY_GREEN, GREEN, Math.max(ease((x - 2300) / 700), ease((-600 - y) / 600)));
+    c = through(c, SAVANNA, DESERT, b.desert);
+    return through(c, TUNDRA, SNOW, b.snow);
+  }
+
   CITY.sea.splice(0, 2, [-900, -2900], [-520, -2900], [-430, -2200], [-500, -1500], [-400, -900], [-390, -300]);
   CITY.sea.splice(CITY.sea.findIndex(p => p[0] === 2900 && p[1] === 2700), 1, [3150, 2700]);
 
@@ -28,26 +59,33 @@ const COUNTRY = (() => {
 
   const hills = [
     { x: 150, y: -2180, r: 0, top: 0, h: 0 },
-    { x: 1150, y: -1250, r: 380, top: 60, h: 10, tint: '#e2ebf5' },
-    { x: 2750, y: -2350, r: 420, top: 50, h: 16, tint: '#dfe8f3' },
-    { x: 4500, y: -1300, r: 380, top: 30, h: 14, tint: '#dfe8f3' },
-    { x: 3250, y: -350, r: 360, top: 90, h: 7, tint: '#8fba78' },
-    { x: 4450, y: -480, r: 340, top: 120, h: 8, tint: '#8fba78' },
+    { x: 1150, y: -1250, r: 380, top: 60, h: 10 },
+    { x: 2750, y: -2350, r: 420, top: 50, h: 16 },
+    { x: 4500, y: -1300, r: 380, top: 30, h: 14 },
+    { x: 3250, y: -350, r: 360, top: 90, h: 7 },
+    { x: 4450, y: -480, r: 340, top: 120, h: 8 },
     { x: 3920, y: 1960, r: 270, top: 150, h: 13, tint: '#c98a58' },  // mesa
     { x: 3000, y: 2150, r: 180, top: 80, h: 9, tint: '#c98a58' },
   ].filter(q => q.r);
+  for (const q of hills) q.tint ||= '#' + colour(q.x, q.y).map(v => Math.round(v * .93).toString(16).padStart(2, '0')).join('');
   CITY.hills.push(...hills);
 
   const oval = (ctx, l, grow, color) => { ctx.beginPath(); ctx.ellipse(l.x, l.y, l.rx + grow, l.ry + grow, 0, 0, 7); ctx.fillStyle = color; ctx.fill(); };
-  const poly = (ctx, p, color) => { ctx.beginPath(); p.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath(); ctx.fillStyle = color; ctx.fill(); };
 
   function paint(ctx) {
-    ctx.fillStyle = '#9cc686'; ctx.fillRect(2900, -900, 2000, 1800);
+    // the blended ground is worked out coarsely and stretched smooth
+    const bb = CITY.bounds, step = 20, soil = document.createElement('canvas');
+    soil.width = (bb.x1 - bb.x0) / step; soil.height = (bb.y1 - bb.y0) / step;
+    const g = soil.getContext('2d'), img = g.createImageData(soil.width, soil.height);
+    for (let j = 0; j < soil.height; j++) for (let i = 0; i < soil.width; i++) {
+      const c = colour(bb.x0 + (i + .5) * step, bb.y0 + (j + .5) * step);
+      img.data.set([c[0], c[1], c[2], 255], (j * soil.width + i) * 4);
+    }
+    g.putImageData(img, 0, 0);
+    ctx.drawImage(soil, bb.x0, bb.y0, bb.x1 - bb.x0, bb.y1 - bb.y0);
     // patchwork fields
     [['#c9c46a',3050,450],['#8db45e',3400,500],['#d8b45c',3050,720],['#7fae66',4150,800],['#c9c46a',4480,780],['#8db45e',3000,-750],['#d8b45c',4150,-800]]
       .forEach(([c, x, y]) => { ctx.fillStyle = c; ctx.fillRect(x, y, 300, 220); ctx.fillStyle = '#00000018'; for (let i = 20; i < 220; i += 40) ctx.fillRect(x, y + i, 300, 10); });
-    poly(ctx, [[2900,950],[3200,900],[3700,1000],[4200,920],[4900,980],[4900,2700],[3100,2700],[2900,2560]], '#e6c98a');
-    poly(ctx, [[-900,-2900],[4900,-2900],[4900,-930],[4200,-980],[3500,-880],[2900,-960],[2100,-900],[1200,-950],[300,-890],[-900,-950]], '#eef3fa');
     for (const q of hills) for (const [k, a] of [[1, '66'], [.7, 'aa'], [.45, 'ff']]) { ctx.beginPath(); ctx.arc(q.x, q.y, q.r * k, 0, 7); ctx.fillStyle = q.tint + a; ctx.fill(); }
     for (const l of lakes) { oval(ctx, l, 40, '#e9d9a6'); oval(ctx, l, 0, '#8ec1e0'); }
     oval(ctx, ice, 20, '#d5e6f5'); oval(ctx, ice, 0, '#bfe0f4');
@@ -79,8 +117,42 @@ const COUNTRY = (() => {
     }
     const on = (px, py) => H(px, py);
 
-    // ----- green countryside -----
-    scatter(70, 2950, -850, 4850, 850, 70, (x, y, i) => i % 3 ? tree(x, y, 2.6 + rnd() * 2, i % 2 ? 0x3f7f4c : 0x5a9a50) : pine(x, y, 1 + rnd() * .6));
+    // ----- plants and rocks, following the biomes -----
+    const capped = (x, y, s, cap) => { // a pine carrying this much snow
+      pine(x, y, s);
+      add(cone(1.05 * s * cap, 1.7 * s * cap), 0xf4f7fc, wx(x), H(x, y) + (6.2 - .8 * cap) * s, wz(y));
+    };
+    const rock = (x, y, r, color) => { add(ball(r), color, wx(x), H(x, y) + r * .3, wz(y)); circle(x, y, r); };
+    const cactus = (x, y) => {
+      const g = H(x, y), h = 3.5 + rnd() * 3;
+      add(cyl(.6, .7, h), 0x4f8a4a, wx(x), g + h / 2, wz(y));
+      for (const s of [-1, 1]) { add(box(1.4, .6, .6), 0x4f8a4a, wx(x) + s, g + h * (s > 0 ? .6 : .45), wz(y)); add(cyl(.35, .35, 1.8), 0x4f8a4a, wx(x) + s * 1.6, g + h * (s > 0 ? .6 : .45) + .8, wz(y)); }
+      circle(x, y, 1);
+    };
+    const bush = (x, y, color) => { add(ball(.9 + rnd() * .7), color, wx(x), H(x, y) + .5, wz(y)); circle(x, y, 1); };
+    const acacia = (x, y) => {
+      const g = H(x, y);
+      add(cyl(.35, .55, 4.4), 0x7a5a36, wx(x), g + 2.2, wz(y));
+      add(cyl(3.6, 2.6, 1.1, 10), 0x8a9a48, wx(x), g + 4.9, wz(y));
+      circle(x, y, .8);
+    };
+    const open = (x, y) => Math.hypot((x - ice.x) / (ice.rx + 60), (y - ice.y) / (ice.ry + 60)) > 1;
+    function plant(x, y) {
+      const { snow, desert } = biome(x, y), pick = rnd();
+      if (!open(x, y)) return;
+      if (desert > .7) { if (pick < .45) cactus(x, y); else if (pick < .65) rock(x, y, 1 + rnd() * 2, 0xb08060); }
+      else if (desert > .25) {
+        if (pick < .3) acacia(x, y); else if (pick < .7) bush(x, y, 0x9a9a50); else if (pick < .8) cactus(x, y); else rock(x, y, .8 + rnd(), 0xa89070);
+      } else if (snow > .75) capped(x, y, 1 + rnd() * .7, 1);
+      else if (snow > .2) {
+        if (pick < snow) capped(x, y, 1 + rnd() * .6, .35 + snow * .6); else if (pick < .85) pine(x, y, .9 + rnd() * .6); else rock(x, y, .8 + rnd(), 0x9a9ea4);
+      } else if (pick < .65) tree(x, y, 2.6 + rnd() * 2, pick < .3 ? 0x3f7f4c : 0x5a9a50);
+      else pine(x, y, 1 + rnd() * .6);
+    }
+    scatter(110, 2950, -850, 4850, 850, 70, plant);      // east
+    scatter(120, 2950, 850, 4850, 2650, 70, plant);      // south east
+    scatter(200, -300, -2850, 4850, -880, 70, plant);    // north
+
     for (const [x, y] of [[3050,-80],[3220,-100],[3380,-60],[3100,330],[4100,-260],[4230,230]]) if (clear(x, y, 50)) house(x, y, 0xf0ebe0, 0xa85a48, 7, 5.5, 4);
     scatter(16, 3050, 450, 3700, 900, 40, (x, y) => { // cows
       const g = on(x, y);
@@ -98,15 +170,7 @@ const COUNTRY = (() => {
     k.animate(dt => { sails.rotation.z += dt * .7; });
 
     // ----- desert -----
-    scatter(90, 2950, 1000, 4850, 2650, 70, (x, y, i) => {
-      const g = on(x, y);
-      if (i % 3 === 0) { add(ball(1 + rnd() * 2), 0xb08060, wx(x), g + .5, wz(y)); circle(x, y, 2); return; }
-      const h = 3.5 + rnd() * 3;
-      add(cyl(.6, .7, h), 0x4f8a4a, wx(x), g + h / 2, wz(y));
-      for (const s of [-1, 1]) { add(box(1.4, .6, .6), 0x4f8a4a, wx(x) + s, g + h * (s > 0 ? .6 : .45), wz(y)); add(cyl(.35, .35, 1.8), 0x4f8a4a, wx(x) + s * 1.6, g + h * (s > 0 ? .6 : .45) + .8, wz(y)); }
-      circle(x, y, 1);
-    });
-    for (const [x, y, s] of [[4700,2350,1.3],[3000,1100,.8]]) { add(new THREE.ConeGeometry(13 * s, 14 * s, 4), 0xd8ab62, wx(x), 7 * s, wz(y)).rotation.y = Math.PI / 4; circle(x, y, 9 * s); }
+    for (const [x, y, s] of [[4700,2350,1.3],[3950,1200,.8]]) { add(new THREE.ConeGeometry(13 * s, 14 * s, 4), 0xd8ab62, wx(x), 7 * s, wz(y)).rotation.y = Math.PI / 4; circle(x, y, 9 * s); }
     for (const [x, y] of [[4540,1330],[4620,1490],[4780,1210],[4830,1440]]) { // palms round the oasis
       add(cyl(.4, .7, 8), 0x8a6a40, wx(x), 4, wz(y));
       for (let i = 0; i < 6; i++) { const leaf = add(box(5, .2, 1.2), 0x3f8a48, wx(x) + Math.cos(i) * 2.2, 8, wz(y) - Math.sin(i) * 2.2); leaf.rotation.set(0, i, -.3, 'YXZ'); }
@@ -114,12 +178,6 @@ const COUNTRY = (() => {
     }
 
     // ----- snow -----
-    function snowPine(x, y, s) {
-      pine(x, y, s);
-      const g = on(x, y);
-      add(cone(1.05 * s, 1.7 * s), 0xf4f7fc, wx(x), g + 5.4 * s, wz(y));
-    }
-    scatter(120, -300, -2850, 4850, -1050, 80, (x, y) => { if (Math.hypot((x - ice.x) / (ice.rx + 60), (y - ice.y) / (ice.ry + 60)) > 1) snowPine(x, y, 1 + rnd() * .7); });
     for (const [x, y] of [[850,-1850],[2450,-1650],[400,-2150],[3250,-1650],[1900,-1900]]) { // snowmen
       const g = on(x, y);
       add(ball(1.7), 0xfafcff, wx(x), g + 1.5, wz(y)); add(ball(1.2), 0xfafcff, wx(x), g + 3.8, wz(y)); add(ball(.85), 0xfafcff, wx(x), g + 5.4, wz(y));

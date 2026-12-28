@@ -24,7 +24,7 @@ Slow down and tap **Get off** to walk around as Ethan (▲ ▼ to walk, ◀ ▶ 
 fairground, a building site and a train that runs a loop (it waits for anything on the line).
 
 Beyond the city, roads lead to green farmland in the east, a desert in the south east and snowy mountains in the
-north.
+north. The land changes gradually on the way, through tundra and savanna.
 
 **Riding the train:** get off your car, walk up to the train (it waits for you) and tap **Get on the train**. ▲ and ▼
 are the throttle and the brake or reverse; the track does the steering. Slow down to **Get off**.
