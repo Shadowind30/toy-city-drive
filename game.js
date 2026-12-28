@@ -25,23 +25,27 @@
 
   // the ground: one painted sheet over the whole city, raised where there are hills
   const B = CITY.bounds, spanX = B.x1 - B.x0, spanY = B.y1 - B.y0;
-  const scale = Math.min(1.5, Math.min(renderer.capabilities.maxTextureSize, 4096) / spanX);
-  const paintCanvas = document.createElement('canvas');
-  paintCanvas.width = Math.floor(spanX * scale); paintCanvas.height = Math.floor(spanY * scale);
-  const paint = paintCanvas.getContext('2d');
-  paint.scale(scale, scale); paint.translate(-B.x0, -B.y0); MAP.paint(paint);
-  const texture = new THREE.CanvasTexture(paintCanvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
   const edge = { x0: MAP.wx(B.x0), x1: MAP.wx(B.x1), z0: MAP.wz(B.y0), z1: MAP.wz(B.y1) };
   const midX = (edge.x0 + edge.x1) / 2, midZ = (edge.z0 + edge.z1) / 2, halfW = spanX / 20, halfH = spanY / 20;
   const ground = (x, z) => CITY.height(x * 10 + MAP.W / 2, z * 10 + MAP.H / 2);
-  const sheet = new THREE.PlaneGeometry(halfW * 2, halfH * 2, 190, 180);
-  const points = sheet.attributes.position;
-  for (let i = 0; i < points.count; i++) points.setZ(i, ground(midX + points.getX(i), midZ - points.getY(i)));
-  sheet.computeVertexNormals();
-  const rug = new THREE.Mesh(sheet, new THREE.MeshLambertMaterial({ map: texture }));
-  rug.rotation.x = -Math.PI / 2; rug.position.set(midX, 0, midZ); rug.receiveShadow = true; scene.add(rug);
+  // three painted sheets: the city in detail, the plainer countryside at half the resolution
+  const limit = Math.min(renderer.capabilities.maxTextureSize, 4096);
+  for (const [x0, y0, x1, y1, detail] of [[-900, -900, 2900, 2700, 1.1], [B.x0, B.y0, B.x1, -900, .5], [2900, -900, B.x1, B.y1, .5]]) {
+    const w = x1 - x0, h = y1 - y0, scale = Math.min(detail, limit / w, limit / h);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.floor(w * scale); canvas.height = Math.floor(h * scale);
+    const paint = canvas.getContext('2d');
+    paint.scale(canvas.width / w, canvas.height / h); paint.translate(-x0, -y0); MAP.paint(paint);
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    const sheet = new THREE.PlaneGeometry(w / 10, h / 10, Math.round(w / 20), Math.round(h / 20));
+    const cx = MAP.wx((x0 + x1) / 2), cz = MAP.wz((y0 + y1) / 2), points = sheet.attributes.position;
+    for (let i = 0; i < points.count; i++) points.setZ(i, ground(cx + points.getX(i), cz - points.getY(i)));
+    sheet.computeVertexNormals();
+    const rug = new THREE.Mesh(sheet, new THREE.MeshLambertMaterial({ map: texture }));
+    rug.rotation.x = -Math.PI / 2; rug.position.set(cx, 0, cz); rug.receiveShadow = true; scene.add(rug);
+  }
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400), new THREE.MeshLambertMaterial({ color: 0x9a7a5c }));
   floor.rotation.x = -Math.PI / 2; floor.position.y = -.3; scene.add(floor);
 
@@ -453,7 +457,7 @@
     wasWaiting = stuck;
     // shadows are drawn around whoever is being followed, so they stay sharp in a big city
     const focus = player && !(view === 'bird' && whole) ? player : null;
-    const reach = focus ? 100 : 220, cx = focus ? focus.x : midX, cz = focus ? focus.z : midZ;
+    const reach = focus ? 100 : 420, cx = focus ? focus.x : midX, cz = focus ? focus.z : midZ;
     if (sun.shadow.camera.right !== reach) {
       Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach });
       sun.shadow.camera.updateProjectionMatrix();

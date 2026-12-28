@@ -52,6 +52,7 @@ const MAP = (() => {
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     const b = CITY.bounds;
     ctx.fillStyle = '#a9c99a'; ctx.fillRect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0);
+    COUNTRY.paint(ctx);
     CITY.paintGround(ctx);
     // sea
     poly(ctx, [[0,0],[985,0],[975,230],[860,470],[620,620],[330,640],[150,520],[0,660]], '#a9cbe0');
@@ -110,6 +111,7 @@ const MAP = (() => {
     ctx.fillStyle = '#000'; ctx.fillRect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0);
     poly(ctx, CITY.sea, '#0f0');
     poly(ctx, [[0,0],[985,0],[975,230],[860,470],[620,620],[330,640],[150,520],[0,660]], '#0f0');
+    COUNTRY.paintWater(ctx);
     disc(ctx, 375, 370, 140, '#000');                                   // lighthouse island
     for (const [x, y, w, h] of CITY.piers) { ctx.fillStyle = '#000'; ctx.fillRect(x, y, w, h); }
     poly(ctx, lot, '#f00');
@@ -120,15 +122,17 @@ const MAP = (() => {
   // one mesh per material instead of one per part keeps phones fast
   function merge(group, scene) {
     group.updateMatrixWorld(true);
-    const byMat = new Map();
+    const byMat = new Map(), at = new THREE.Vector3();
     group.traverse(o => {
       if (!o.isMesh) return;
       const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
       g.applyMatrix4(o.matrixWorld);
       if (Array.isArray(o.material)) throw new Error('scenery takes one material per part');
-      (byMat.get(o.material) || byMat.set(o.material, []).get(o.material)).push(g);
+      o.getWorldPosition(at);
+      const key = o.material.uuid + ':' + Math.floor(at.x / 160) + ':' + Math.floor(at.z / 160);
+      (byMat.get(key) || byMat.set(key, { material: o.material, parts: [] }).get(key)).parts.push(g);
     });
-    for (const [material, parts] of byMat) {
+    for (const { material, parts } of byMat.values()) {
       const geo = new THREE.BufferGeometry();
       for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2]]) {
         const all = new Float32Array(parts.reduce((n, g) => n + g.attributes.position.count * size, 0));
@@ -158,7 +162,7 @@ const MAP = (() => {
     const circle = (px, py, r) => solids.push({ x: wx(px), z: wz(py), r });
 
     function house(px, py, wall, roof, w = 6, d = 5, h = 4, turn = 0) {
-      const g = new THREE.Group(); g.position.set(wx(px), 0, wz(py)); g.rotation.y = turn; scene.add(g);
+      const g = new THREE.Group(); g.position.set(wx(px), CITY.height(px, py), wz(py)); g.rotation.y = turn; scene.add(g);
       add(box(w, h, d), wall, 0, h / 2, 0, g);
       const shape = new THREE.Shape([new THREE.Vector2(-w / 2 - .5, 0), new THREE.Vector2(w / 2 + .5, 0), new THREE.Vector2(0, h * .7)]);
       const geo = new THREE.ExtrudeGeometry(shape, { depth: d + .8, bevelEnabled: false });
@@ -292,11 +296,13 @@ const MAP = (() => {
     // the far side of the tunnel
     add(new THREE.TorusGeometry(5.8, .9, 8, 20, Math.PI), 0x66636f, wx(1762), 0, wz(-42)).rotation.y = 1;
 
-    CITY.build({
+    const kit = {
       add, box, cyl, cone, ball, circle, house, tree, pine, solids, wx, wz, scene: world,
       glowMat: m => { extraGlow.push(m); return m; },
       animate: f => animations.push(f),
-    });
+    };
+    CITY.build(kit);
+    COUNTRY.build(kit);
     merge(scene, world);
 
     // materials that light up after dark: windows and the lighthouse lantern

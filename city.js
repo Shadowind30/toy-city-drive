@@ -67,6 +67,7 @@ const CITY = (() => {
     ctx.fillStyle = '#d8c39a'; ctx.fillRect(1640, 2380, 330, 120);   // construction site
     ctx.fillStyle = '#c4dba8'; ctx.fillRect(130, 2370, 300, 130);    // sheep field
     for (const q of hills) {
+      if (q.tint) continue;
       for (const [k, c] of [[1, '#9dbd8c'], [.7, '#b2cf9c'], [.4, '#c6dcae']]) {
         ctx.beginPath(); ctx.arc(q.x, q.y, q.r * k, 0, 7); ctx.fillStyle = c; ctx.fill();
       }
