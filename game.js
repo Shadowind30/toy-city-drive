@@ -63,10 +63,12 @@
   let hour = saved >= 0 && saved < 24 ? saved : 8, saveIn = 0;
 
   // ---------- the train ----------
-  const track = MAP.railCurve(), trackLength = track.getLength();
+  // measured in world units (the painted track uses rug pixels, ten to a unit)
+  const track = new THREE.CatmullRomCurve3(CITY.rail.map(([x, y]) => new THREE.Vector3(MAP.wx(x), 0, MAP.wz(y))), true, 'centripetal');
+  track.arcLengthDivisions = 1000;
+  const trackLength = track.getLength();
   const trainAt = (d, out) => {
-    const p = track.getPointAt(((d % trackLength) + trackLength) % trackLength / trackLength);
-    return out.set(MAP.wx(p.x), 0, MAP.wz(p.z));
+    return track.getPointAt(((d % trackLength) + trackLength) % trackLength / trackLength, out);
   };
   const wagons = [0xc23b30, 0x3a7ac0, 0xf2b020, 0x4a9a68, 0x9a5ac0].map((color, i) => {
     const g = new THREE.Group(), m = c => new THREE.MeshLambertMaterial({ color: c });
@@ -82,25 +84,48 @@
     return g;
   });
   let trainD = 0;
+  const train = { x: 0, y: 0, z: 0, yaw: 0, v: 0, waiting: false };
   const trainCircles = [];
   const ahead = new THREE.Vector3(), back = new THREE.Vector3();
-  function runTrain(dt) {
-    // it waits while a car or Ethan is on the line just in front
+  const GAP = 8, TAIL = GAP * (wagons.length - 1);
+
+  // is a car or Ethan on the line, from the distance `from` onwards in direction `dir`?
+  function lineBlocked(from, dir, reach) {
     const others = fleet.concat(player === ethan ? [ethan] : []);
-    let blocked = false;
-    for (let d = 6; d <= 16 && !blocked; d += 2.5) {
-      trainAt(trainD + d, ahead);
-      blocked = others.some(o => Math.hypot(o.x - ahead.x, o.z - ahead.z) < 5);
+    for (let d = 6; d <= reach; d += 2.5) {
+      trainAt(from + dir * d, ahead);
+      if (others.some(o => Math.hypot(o.x - ahead.x, o.z - ahead.z) < 5)) return true;
     }
-    if (!blocked) trainD = (trainD + 13 * dt) % trackLength;
+    return false;
+  }
+
+  function runTrain(dt) {
+    if (player === train) {
+      // ridden: the arrows work the throttle and the brake, and the track does the steering
+      if (keys.up) train.v += (train.v < 0 ? 24 : 9) * dt;
+      else if (keys.down) train.v -= (train.v > 0 ? 24 : 7) * dt;
+      else train.v -= Math.sign(train.v) * Math.min(Math.abs(train.v), 3 * dt);
+      train.v = Math.max(-10, Math.min(28, train.v));
+    } else {
+      // on its own it also waits for Ethan beside it, so that he can climb aboard
+      const near = player === ethan && trainCircles.some(c => Math.hypot(ethan.x - c.x, ethan.z - c.z) < 8);
+      train.v = near ? 0 : 13;
+    }
+    const dir = train.v < 0 ? -1 : 1;
+    train.waiting = lineBlocked(dir > 0 ? trainD : trainD - TAIL, dir, 12 + Math.abs(train.v) * .4);
+    if (train.waiting) train.v = 0;
+    trainD = (trainD + train.v * dt + trackLength) % trackLength;
+
     trainCircles.length = 0;
     wagons.forEach((w, i) => {
-      const d = trainD - i * 8;
+      const d = trainD - i * GAP;
       trainAt(d + 2.5, ahead); trainAt(d - 2.5, back);
       w.position.addVectors(ahead, back).multiplyScalar(.5);
       w.rotation.y = Math.atan2(ahead.x - back.x, ahead.z - back.z);
       for (const end of [ahead, back]) trainCircles.push({ x: end.x, z: end.z, r: 2 });
     });
+    const engine = wagons[0];
+    Object.assign(train, { x: engine.position.x, z: engine.position.z, yaw: engine.rotation.y });
   }
 
   // all ten cars sit on their spots; the chosen one is driven, the rest are parked
@@ -141,12 +166,12 @@
 
   // the camera sits closer to Ethan than to a car
   function aim(who, dt) {
-    const car = who, walking = who === ethan;
+    const car = who, walking = who === ethan, riding = who === train;
     if (view === 'chase') {
       const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw);
-      const back = walking ? 11 : 20, ahead = walking ? 4 : 9;
+      const back = walking ? 11 : riding ? 24 : 20, ahead = walking ? 4 : 9;
       const ex = car.x - fx * back, ez = car.z - fz * back;
-      const want = new THREE.Vector3(ex, Math.max(car.y + (walking ? 9 : 15), ground(ex, ez) + 6), ez);
+      const want = new THREE.Vector3(ex, Math.max(car.y + (walking ? 9 : riding ? 22 : 15), ground(ex, ez) + 6), ez);
       const at = new THREE.Vector3(car.x + fx * ahead, car.y + (walking ? 2.5 : 1), car.z + fz * ahead);
       const k = snap ? 1 : 1 - Math.exp(-dt * 6);
       eye.lerp(want, k); look.lerp(at, k); snap = false;
@@ -285,12 +310,16 @@
     placeEthan();
   }
 
-  // the car Ethan is standing next to, if any
-  function nearCar() {
+  // the car or train Ethan is standing next to, if any
+  function nearRide() {
     let best = null, gap = RAD + BODY + 2.2;
     for (const c of fleet) for (const e of ENDS) {
       const d = Math.hypot(ethan.x - c.x - Math.sin(c.yaw) * e, ethan.z - c.z - Math.cos(c.yaw) * e);
       if (d < gap) { gap = d; best = c; }
+    }
+    for (const c of trainCircles) {
+      const d = Math.hypot(ethan.x - c.x, ethan.z - c.z);
+      if (d < gap) { gap = d; best = train; }
     }
     return best;
   }
@@ -308,25 +337,31 @@
     ethan.mesh.visible = true;
   }
 
-  // one button: get off while nearly stopped, get on when beside a car
-  let offer = null;
+  // one button: get off while nearly stopped, get on when beside a car or the train
+  let offer = null, wasWaiting = false;
   function updateDoor() {
-    const car = !player ? null : player === ethan ? nearCar() : Math.abs(player.v) < 4 ? player : null;
-    const text = !car ? '' : player === ethan ? I18N.t('getOn', { name: car.info.name }) : I18N.t('getOff');
-    offer = car;
+    const ride = !player ? null : player === ethan ? nearRide() : Math.abs(player.v) < 4 ? player : null;
+    const text = !ride ? '' : player !== ethan ? I18N.t('getOff')
+      : ride === train ? I18N.t('getOnTrain') : I18N.t('getOn', { name: ride.info.name });
+    offer = ride;
     if ($('door').textContent !== text) $('door').textContent = text;
-    $('door').hidden = !car;
+    $('door').hidden = !ride;
   }
   function useDoor() {
     updateDoor();
     if (!offer) return;
     if (player === ethan) {
-      player = offer; ethan.mesh.visible = false; store.set('car', fleet.indexOf(player));
+      player = offer; ethan.mesh.visible = false;
+      if (player !== train) store.set('car', fleet.indexOf(player));
     } else {
-      lastCar = player; player.v = 0; player.steer = 0;
-      for (const p of player.mesh.userData.front) p.rotation.y = 0;
+      player.v = 0;
+      if (player !== train) {
+        lastCar = player; player.steer = 0;
+        for (const p of player.mesh.userData.front) p.rotation.y = 0;
+      }
       stepOut(player); player = ethan;
     }
+    $('reset').hidden = player === train;
     snap = true; updateDoor();
   }
   $('door').onclick = useDoor;
@@ -341,13 +376,13 @@
   }
   function toggleView() { view = view === 'chase' ? 'bird' : 'chase'; store.set('view', view); snap = true; labels(); }
   function reset() {
-    if (!player) return;
+    if (!player || player === train) return;
     if (player === ethan) stepOut(lastCar);
     else { Object.assign(player, player.home, { v: 0, steer: 0 }); place(player); }
     snap = true;
   }
   function start(n) {
-    player = fleet[n]; ethan.mesh.visible = false; store.set('car', n); clearKeys(); snap = true;
+    player = fleet[n]; ethan.mesh.visible = false; store.set('car', n); $('reset').hidden = false; clearKeys(); snap = true;
     $('select').hidden = true; $('hud').hidden = false; labels();
   }
   function choose() {
@@ -410,7 +445,12 @@
     if ((saveIn -= real) < 0) { saveIn = 2; store.set('time', hour.toFixed(3)); }
     const label = DAYNIGHT.text(hour);
     if ($('clock').textContent !== label) $('clock').textContent = label;
+        runTrain(dt);
     sky.apply(hour, player && player !== ethan ? player : null, dt);
+    // tell the rider why the train will not move
+    const stuck = player === train && train.waiting && (keys.up || keys.down);
+    if (stuck && !wasWaiting) hint(I18N.t('blocked'));
+    wasWaiting = stuck;
     // shadows are drawn around whoever is being followed, so they stay sharp in a big city
     const focus = player && !(view === 'bird' && whole) ? player : null;
     const reach = focus ? 100 : 220, cx = focus ? focus.x : midX, cz = focus ? focus.z : midZ;
@@ -419,10 +459,9 @@
       sun.shadow.camera.updateProjectionMatrix();
     }
     sun.position.x += cx; sun.position.z += cz; sun.target.position.set(cx, 0, cz);
-    runTrain(dt);
     for (const f of animations) f(dt);
     if (player) {
-      if (player === ethan) walk(dt); else drive(player, dt);
+      if (player === ethan) walk(dt); else if (player !== train) drive(player, dt);
       updateDoor();
       ring.visible = view === 'bird';
       renderer.render(scene, aim(player, dt));
@@ -436,5 +475,5 @@
   // keeps the game installable and playable offline (not possible from a file:// page)
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
-  window.toycity = { inSea, ground, wagons, setTime: h => { hour = h; }, fleet, ethan, solids, onRoad };
+  window.toycity = { setTrain: f => { trainD = f * trackLength; }, train, get player() { return player; }, inSea, ground, wagons, setTime: h => { hour = h; }, fleet, ethan, solids, onRoad };
 })();

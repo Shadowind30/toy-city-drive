@@ -23,6 +23,9 @@ Slow down and tap **Get off** to walk around as Ethan (▲ ▼ to walk, ◀ ▶ 
 **Get on** appears. Around your starting rug there are coasts with a harbour, a downtown, hills with a lookout, a farm, a
 fairground, a building site and a train that runs a loop (it waits for anything on the line).
 
+**Riding the train:** get off your car, walk up to the train (it waits for you) and tap **Get on the train**. ▲ and ▼
+are the throttle and the brake or reverse; the track does the steering. Slow down to **Get off**.
+
 The city has a day and night cycle: one real second is one game minute, so a day lasts 24 minutes. After
 dark, windows light up, the lighthouse sweeps its beam and your car's headlights come on. Driving off the road is slower. The nine cars you did not pick stay parked as obstacles.
 
