@@ -10,9 +10,12 @@ button{font:inherit;font-weight:800;border:0;cursor:pointer;color:#23304a;backgr
 #select p{margin:4px 0 16px;opacity:.85}
 #cars{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;max-width:760px;margin:0 auto}
 @media (min-width:600px){#cars{grid-template-columns:repeat(5,1fr)}}
-#cars button{touch-action:manipulation;display:flex;flex-direction:column;align-items:center;padding:6px 4px 10px;font-size:13px}
+#people{display:flex;justify-content:center;gap:10px;margin:0 auto 18px}
+#people button{width:130px}
+#people button[aria-pressed=true]{outline:4px solid #ffcf33}
+#cars button,#people button{touch-action:manipulation;display:flex;flex-direction:column;align-items:center;padding:6px 4px 10px;font-size:13px}
 #cars button.last{outline:4px solid #ffcf33}
-#cars img{width:100%;max-width:160px;aspect-ratio:4/3}
+#cars img,#people img{width:100%;max-width:160px;aspect-ratio:4/3}
 
 #top{position:fixed;display:flex;gap:6px;left:calc(8px + env(safe-area-inset-left));right:calc(8px + env(safe-area-inset-right));top:calc(8px + env(safe-area-inset-top))}
 #top span{flex:1}

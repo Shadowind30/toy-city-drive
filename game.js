@@ -510,12 +510,19 @@
   }
 
   // ---------- on foot ----------
-  const ethan = { mesh: ETHAN.make(), x: 0, y: 0, z: 0, yaw: 0, stride: 0, swing: 0 };
+  // whoever walks: Ethan or Rustin, as picked on the first screen. `ethan` stands for either of them.
+  const walkers = ETHAN.people.map(ETHAN.make);
+  const ethan = { mesh: walkers[0], x: 0, y: 0, z: 0, yaw: 0, stride: 0, swing: 0 };
   const ring = new THREE.Mesh(new THREE.RingGeometry(1.5, 2.1, 28), new THREE.MeshBasicMaterial({ color: 0xffcf33, side: THREE.DoubleSide }));
-  ring.rotation.x = -Math.PI / 2; ring.position.y = .15; ethan.mesh.add(ring);
-  ethan.mesh.visible = false; scene.add(ethan.mesh);
-  ethan.mesh.scale.setScalar(MAN);
-  ring.scale.setScalar(.8 / MAN);   // still easy to spot from above
+  ring.rotation.x = -Math.PI / 2; ring.position.y = .15;
+  walkers.forEach((m, n) => { m.visible = false; m.scale.setScalar(MAN * ETHAN.people[n].tall); scene.add(m); });
+  function setWalker(n) {
+    ethan.mesh.visible = false;
+    ethan.mesh = walkers[n]; ethan.mesh.add(ring);
+    ring.scale.setScalar(.8 / ethan.mesh.scale.x);   // still easy to spot from above
+    store.set('walker', n);
+  }
+  setWalker(+store.get('walker') === 1 ? 1 : 0);
   let lastCar = null;
 
   const BODY = .9 * MAN;
@@ -940,6 +947,16 @@
       img.src = r.domElement.toDataURL(); img.alt = ''; name.textContent = I18N.t(key);
       b.append(img, name); b.onclick = () => start(CARS.list.length + k); $('cars').append(b);
     });
+    // the characters, all from the same distance so that the taller one looks it
+    cam.position.set(2.5, 3.4, 11); cam.lookAt(0, 2.6, 0);
+    const mark = () => [...$('people').children].forEach((b, n) => b.setAttribute('aria-pressed', ethan.mesh === walkers[n]));
+    ETHAN.people.forEach((who, n) => {
+      const m = ETHAN.make(who); m.scale.setScalar(who.tall); s.add(m); r.render(s, cam); s.remove(m);
+      const b = document.createElement('button'), img = new Image(), name = document.createElement('span');
+      img.src = r.domElement.toDataURL(); img.alt = ''; name.textContent = who.name;
+      b.append(img, name); b.onclick = () => { setWalker(n); mark(); }; $('people').append(b);
+    });
+    mark();
     r.dispose(); r.forceContextLoss();
   }
   choose();

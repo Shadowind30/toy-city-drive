@@ -3,7 +3,7 @@ const I18N = (() => {
   const texts = {
     en: {
       newVersion: 'New version available', update: 'Update',
-      pick: 'Pick your car', cars: '🚗 Cars', map: '🗺 Map', bird: '🎥 Bird view', three: '🎥 3D view',
+      who: 'Pick your character', pick: 'Pick your car', cars: '🚗 Cars', map: '🗺 Map', bird: '🎥 Bird view', three: '🎥 3D view',
       getOff: '🚶 Get off', getOn: '🚗 Get on {name}', getOnTrain: '🚂 Get on the train', blocked: 'Something is on the track.', sail: '⛴ Sail to {name}', plane: 'Plane', heli: 'Helicopter', getOnHeli: '🚁 Get on the helicopter', departing: '✈ A flight is about to leave.', liftFirst: 'Lift off with ⤒ first.',
       howToHover: '⤒ ⤓ go up and down, ▲ ▼ forwards and back. Land on open ground to get off.', getOnPlane: '✈ Get on the plane', climb: 'Climb', dive: 'Descend',
       howToFly: 'Speed up with ▲, then hold ⤒ to take off. Land on a runway.', findRunway: 'You can only come down at an airport.', crane: '🏗 Crane ride', cable: '🚡 Cable car to {name}',
@@ -17,7 +17,7 @@ const I18N = (() => {
     },
     es: {
       newVersion: 'Hay una versión nueva', update: 'Actualizar',
-      pick: 'Elige tu carro', cars: '🚗 Carros', map: '🗺 Mapa', bird: '🎥 Vista aérea', three: '🎥 Vista 3D',
+      who: 'Elige tu personaje', pick: 'Elige tu carro', cars: '🚗 Carros', map: '🗺 Mapa', bird: '🎥 Vista aérea', three: '🎥 Vista 3D',
       getOff: '🚶 Bajar', getOn: '🚗 Subir: {name}', getOnTrain: '🚂 Subir al tren', blocked: 'Hay algo en la vía.', sail: '⛴ Navegar a {name}', plane: 'Avión', heli: 'Helicóptero', getOnHeli: '🚁 Subir al helicóptero', departing: '✈ Un vuelo está por salir.', liftFirst: 'Primero despega con ⤒.',
       howToHover: '⤒ ⤓ para subir y bajar, ▲ ▼ para avanzar y retroceder. Aterriza en terreno libre para bajarte.', getOnPlane: '✈ Subir al avión', climb: 'Subir', dive: 'Bajar',
       howToFly: 'Acelera con ▲ y mantén ⤒ para despegar. Aterriza en una pista.', findRunway: 'Solo puedes bajar en un aeropuerto.', crane: '🏗 Paseo en grúa', cable: '🚡 Teleférico a {name}',

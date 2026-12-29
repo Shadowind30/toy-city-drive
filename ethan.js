@@ -1,26 +1,31 @@
-// Ethan, the walking character. About 4.6 units tall, faces +z.
+// The walking characters, Ethan and Rustin. Ethan is about 4.6 units tall; both face +z.
 const ETHAN = (() => {
-  // horizontal stripes, listed from the top: 'P' plain purple, 'S' a thin-striped turquoise band
-  function striped(bands) {
+  const people = [
+    { name: 'Ethan', tall: 1, skin: 0x8a5136, lip: 0x6e3328, hair: 0x24140f, shirt: 0x33208a, stripe: '#1fb0e0', pants: 0x86bde6, crown: true },
+    { name: 'Rustin', tall: 1.1, skin: 0xf0c4a2, lip: 0xc0705f, hair: 0x5c3520, shirt: 0x1f7a4d, stripe: '#f2efe2', pants: 0x3d5280 },
+  ];
+
+  // horizontal stripes, listed from the top: 'P' plain shirt, 'S' a thin-striped band
+  function striped(bands, { shirt, stripe }) {
     const c = document.createElement('canvas'); c.width = 16; c.height = 256;
     const g = c.getContext('2d');
-    g.fillStyle = '#33208a'; g.fillRect(0, 0, 16, 256);
+    g.fillStyle = '#' + shirt.toString(16).padStart(6, '0'); g.fillRect(0, 0, 16, 256);
     let y = 0;
     const total = bands.reduce((a, [, n]) => a + n, 0);
     for (const [kind, n] of bands) {
       const h = n / total * 256;
-      if (kind === 'S') for (let s = 0; s < h - 3; s += 9) { g.fillStyle = '#1fb0e0'; g.fillRect(0, y + s + 1, 16, 5); }
+      if (kind === 'S') for (let s = 0; s < h - 3; s += 9) { g.fillStyle = stripe; g.fillRect(0, y + s + 1, 16, 5); }
       y += h;
     }
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
     return new THREE.MeshLambertMaterial({ map: t });
   }
 
-  function make() {
+  function make(who = people[0]) {
     const g = new THREE.Group();
     const mat = c => new THREE.MeshLambertMaterial({ color: c });
-    const skin = mat(0x8a5136), hair = mat(0x24140f), purple = mat(0x33208a), pants = mat(0x86bde6),
-      sock = mat(0xe8e8e4), strap = mat(0x27355c), sole = mat(0x8d96a8), white = mat(0xffffff), dark = mat(0x1a0f0c), lip = mat(0x6e3328);
+    const skin = mat(who.skin), hair = mat(who.hair), shirt = mat(who.shirt), pants = mat(who.pants),
+      sock = mat(0xe8e8e4), strap = mat(0x27355c), sole = mat(0x8d96a8), white = mat(0xffffff), dark = mat(0x1a0f0c), lip = mat(who.lip);
     const put = (geo, m, x, y, z, parent = g) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; parent.add(o); return o; };
     const cyl = (rt, rb, h) => new THREE.CylinderGeometry(rt, rb, h, 14);
     const ball = r => new THREE.SphereGeometry(r, 14, 10);
@@ -37,14 +42,14 @@ const ETHAN = (() => {
       return leg;
     });
     put(cyl(.56, .52, .35), pants, 0, 1.87, 0).scale.z = .65;
-    for (const [x, y] of [[.3, 1.55], [.36, 1.52], [.42, 1.56]]) put(box(.06, .09, .02), white, x, y, .25); // the little crown
+    if (who.crown) for (const [x, y] of [[.3, 1.55], [.36, 1.52], [.42, 1.56]]) put(box(.06, .09, .02), white, x, y, .25); // the little crown
 
-    const jersey = striped([['S', 2], ['P', 2], ['S', 2], ['P', 2], ['S', 2], ['P', 2], ['S', 1]]);
-    put(cyl(.56, .58, 1.45), [jersey, purple, purple], 0, 2.72, 0).scale.z = .64;
-    const sleeve = striped([['P', 3], ['S', 2], ['P', 2], ['S', 2], ['P', 2]]);
+    const jersey = striped([['S', 2], ['P', 2], ['S', 2], ['P', 2], ['S', 2], ['P', 2], ['S', 1]], who);
+    put(cyl(.56, .58, 1.45), [jersey, shirt, shirt], 0, 2.72, 0).scale.z = .64;
+    const sleeve = striped([['P', 3], ['S', 2], ['P', 2], ['S', 2], ['P', 2]], who);
     const arms = [-1, 1].map(side => {
       const arm = pivot(side * .66, 3.3);
-      put(cyl(.2, .14, 1.35), [sleeve, purple, purple], 0, -.62, 0, arm);
+      put(cyl(.2, .14, 1.35), [sleeve, shirt, shirt], 0, -.62, 0, arm);
       put(ball(.15), skin, 0, -1.4, 0, arm);
       arm.rotation.z = side * .13;
       return arm;
@@ -79,5 +84,5 @@ const ETHAN = (() => {
     arms.forEach((a, i) => { a.rotation.x = (i ? 1 : -1) * swing * .7; });
   }
 
-  return { make, pose };
+  return { people, make, pose };
 })();

@@ -16,13 +16,13 @@ Or open `index.html` in any modern browser. No build step.
 | Map | 🗺 or tap the minimap | `M`, `Esc` closes |
 | Put the car back at its start | ↻ | `R` |
 | Change car | 🚗 | |
-| Get off the car / get on a car (as Ethan) | Get off / Get on | `E` |
+| Get off the car / get on a car (on foot) | Get off / Get on | `E` |
 | Zoom the minimap or the bird view | ＋ － | |
 | Horn / sound on or off | 📣 / 🔊 | `H` |
 | Look around | drag the picture | drag with the mouse |
 | Fullscreen (on iPhone use Share → Add to Home Screen) | ⛶ | |
 
-Slow down and tap **Get off** to walk around as Ethan (▲ ▼ to walk, ◀ ▶ to turn). Walk up to any car and
+Slow down and tap **Get off** to walk around as Ethan or Rustin, whichever you picked on the first screen (▲ ▼ to walk, ◀ ▶ to turn). Walk up to any car and
 **Get on** appears. Around your starting rug there are coasts with a harbour, a downtown, hills with a lookout, a farm, a
 fairground, a building site and a train that runs a loop (it waits for anything on the line).
 
@@ -42,7 +42,7 @@ southern stretch runs on a viaduct with roads passing underneath.
 **Airports:** a big one on the southern cape below the city and one on the snowy northern cape, each with a plane and
 a helicopter. An airliner flies from one to the other from time to time.
 
-**Planes:** choose **Plane** on the first screen, or walk up to one as Ethan. Speed up with ▲, hold ⤒ (`Space`) to
+**Planes:** choose **Plane** on the first screen, or walk up to one on foot. Speed up with ▲, hold ⤒ (`Space`) to
 take off, steer with ◀ ▶ and come down with ⤓ (`Shift`) over either airport.
 
 **Helicopters:** ⤒ ⤓ go straight up and down, ▲ ▼ forwards and backwards, ◀ ▶ turn. Land on any open ground.
@@ -50,7 +50,7 @@ take off, steer with ◀ ▶ and come down with ⤓ (`Shift`) over either airpor
 **Neighbourhoods and cable car:** homes in North Heights, South Shore, East Village and the mixed western blocks.
 A two-way cable car runs South Shore, West End, North Heights, Central, East Village. Its cabins stop at every station,
 all on one timetable. Stand or stop at a station; the button lights up while a cabin is standing there, and tapping it
-(`T` onwards, `Y` back) puts you in that cabin as far as the next station. You ride as Ethan.
+(`T` onwards, `Y` back) puts you in that cabin as far as the next station. You ride on foot, without the car.
 
 **The river:** winds from the snow airport down to the south coast, splits round an island and takes in a stream from the lake.
 Cross it by the bridges, wherever a road or the railway meets it.
@@ -78,7 +78,7 @@ Android / desktop Chrome: browser menu → Install app (or Add to Home screen). 
 
 ## Files
 
-`map.js` the original rug, `city.js` the districts around it, `country.js` the countryside, `ferry.js` the coastline, docks and ferries, `nav.js` minimap and routes, `sfx.js` sounds, `airports.js` the airports and plane model, `mountain.js` the mountain and its roads, `westside.js` the western districts and cable car, `river.js` the river and bridges, `cranes.js` the dock cranes, `viaduct.js` the elevated highway and rail, `cars.js` the ten cars, `ethan.js` the walking character, `daynight.js` the clock and lighting, `game.js` driving, cameras and menus.
+`map.js` the original rug, `city.js` the districts around it, `country.js` the countryside, `ferry.js` the coastline, docks and ferries, `nav.js` minimap and routes, `sfx.js` sounds, `airports.js` the airports and plane model, `mountain.js` the mountain and its roads, `westside.js` the western districts and cable car, `river.js` the river and bridges, `cranes.js` the dock cranes, `viaduct.js` the elevated highway and rail, `cars.js` the ten cars, `ethan.js` the walking characters, `daynight.js` the clock and lighting, `game.js` driving, cameras and menus.
 3D rendering by [three.js](https://threejs.org) r160 (MIT), vendored in `vendor/`.
 
 `sw.js` lists the files saved for offline play; add new files there.
