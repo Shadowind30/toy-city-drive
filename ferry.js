@@ -75,18 +75,18 @@ const PORTS = (() => {
     });
 
     const at = new THREE.Vector3(), dir = new THREE.Vector3();
-    // two may be under way at once: one's own and the friend's, each on the ship of the port it left
-    const boat = { x: 0, y: DECK, z: 0, yaw: 0 }, otherBoat = { ...boat };
-    let trip = null, other = null;
+    // several may be under way at once: one's own and the friends', each on the ship of the port it left
+    const boat = { x: 0, y: DECK, z: 0, yaw: 0 }, others = new Map();   // by the friend's seat: { from, t, boat }
+    let trip = null;
     const next = from => (from + 1) % ports.length;
     // puts every ship where it belongs
     function draw() {
       ports.forEach((port, i) => {
         port.moor();
         // the ship on its way here takes the berth
-        port.mesh.visible = ![trip, other].some(t => t && next(t.from) === i);
+        port.mesh.visible = ![trip, ...others.values()].some(t => t && next(t.from) === i);
       });
-      for (const [t, b] of [[other, otherBoat], [trip, boat]]) {
+      for (const [t, b] of [...[...others.values()].map(o => [o, o.boat]), [trip, boat]]) {
         if (!t) continue;
         const { route, mesh } = ports[t.from], u = t.t * t.t * (3 - 2 * t.t);
         route.getPointAt(u, at); route.getTangentAt(u, dir);
@@ -104,17 +104,18 @@ const PORTS = (() => {
       return reached;
     }
     return {
-      ports, boat, otherBoat, sail, step, finish: () => trip && step(SECONDS),
-      get sailing() { return !!trip; }, get trip() { return trip; }, get other() { return other; },
-      // the friend's trip as they tell it, or null when they are not sailing; true when it has just begun
-      follow(from, t) {
-        if (from === null) { if (other) { other = null; draw(); } return false; }
+      ports, boat, others, sail, step, finish: () => trip && step(SECONDS),
+      get sailing() { return !!trip; }, get trip() { return trip; },
+      // a friend's trip as they tell it, or null when they are not sailing; true when it has just begun
+      follow(who, from, t) {
+        const other = others.get(who);
+        if (from === null) { if (others.delete(who)) draw(); return false; }
         const fresh = !other || other.from !== from;
-        if (fresh) other = { from, t }; else other.t += (t - other.t) * (Math.abs(t - other.t) > .1 ? 1 : .2);
+        if (fresh) others.set(who, { from, t, boat: { ...boat } }); else other.t += (t - other.t) * (Math.abs(t - other.t) > .1 ? 1 : .2);
         draw();
         return fresh;
       },
-      update(dt) { if (other) { other.t = Math.min(1, other.t + dt / SECONDS); draw(); } },
+      update(dt) { for (const o of others.values()) o.t = Math.min(1, o.t + dt / SECONDS); if (others.size) draw(); },
     };
   }
 

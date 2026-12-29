@@ -16,7 +16,7 @@ const RIVALS = (() => {
     let list = [], level = LEVELS[1];
     function start(cars, lv, grid) {
       clear(); level = LEVELS[lv] || LEVELS[1];
-      list = cars.map((car, i) => ({ car, total: grid[i][0], off: grid[i][1], want: grid[i][1], v: 0, stuck: -1, slip: 0, time: 0, seen: {}, trim: 1 + (i - 1) * .018, lane: grid[i][1] }));
+      list = cars.map((car, i) => ({ car, total: grid[i][0], off: grid[i][1], want: grid[i][1], v: 0, stuck: -1, slip: 0, time: 0, seen: {}, trim: 1 + (i - 1) * .018, lane: [0, 55, -55][i] }));
       for (const c of list) { c.car.rival = true; set(c, 0, 0); }
     }
     function set(c, side, dt) {

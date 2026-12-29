@@ -75,8 +75,9 @@ const CRANES = (() => {
 
     // ---------- the ride ----------
     const LASTS = 10.8;
-    let ride = null, other = null;   // one's own and the friend's, never on the same crane
-    const rider = { x: 0, y: 0, z: 0, yaw: 0, spin: 0 }, otherRider = { ...rider };
+    let ride = null;
+    const others = new Map();   // the friends' rides by their seat, never two on the same crane
+    const rider = { x: 0, y: 0, z: 0, yaw: 0, spin: 0 };
     const begin = (i, yaw, t = 0) => {
       const c = cranes[i];
       c.load.visible = false;
@@ -106,20 +107,21 @@ const CRANES = (() => {
       end(ride); ride = null;
       return true;
     }
-    const busy = c => (ride && ride.c === c) || (other && other.c === c);
+    const busy = c => (ride && ride.c === c) || [...others.values()].some(o => o.c === c);
 
     return {
-      cranes, rider, otherRider, start, step,
+      cranes, rider, others, start, step,
       finish: () => ride && step(99),
       get riding() { return !!ride; },
-      get ride() { return ride; }, get other() { return other; },
+      get ride() { return ride; },
       get riderYaw() { return ride && ride.yaw; },
-      // the friend's ride as they tell it, or null when they are not on a crane
-      follow(i, t, yaw) {
-        if (other && other.i !== i) { end(other); other = null; }
-        if (i === null || (ride && ride.i === i)) return;
-        if (!other) other = begin(i, yaw, t); else other.t += (t - other.t) * (Math.abs(t - other.t) > .7 ? 1 : .2);
-        swing(other, otherRider);
+      // a friend's ride as they tell it, or null when they are not on a crane
+      follow(who, i, t, yaw) {
+        let other = others.get(who);
+        if (other && other.i !== i) { end(other); others.delete(who); other = null; }
+        if (i === null || (!other && busy(cranes[i]))) return;
+        if (!other) others.set(who, other = Object.assign(begin(i, yaw, t), { rider: { ...rider } })); else other.t += (t - other.t) * (Math.abs(t - other.t) > .7 ? 1 : .2);
+        swing(other, other.rider);
       },
       get clocks() { return cranes.map(c => +c.clock.toFixed(3)); },
       // follows the everyday work on another device
@@ -132,7 +134,7 @@ const CRANES = (() => {
       },
       update(dt) {
         for (const c of cranes) if (!busy(c)) work(c, dt);
-        if (other) { other.t = Math.min(LASTS, other.t + dt); swing(other, otherRider); }
+        for (const o of others.values()) { o.t = Math.min(LASTS, o.t + dt); swing(o, o.rider); }
       },
     };
   }

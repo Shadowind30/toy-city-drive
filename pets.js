@@ -1,15 +1,18 @@
 // The pets: Fifi and Lele, two dogs, and Miscko, a cat. Any of them can come along. All face +z, feet at 0.
 // This file also moves them: beside whoever walks, and up on whatever they ride.
 const PETS = (() => {
-  // `spare` is the coat of the second one when both players bring the same pet
+  // `spares` are the coats of the second, third and fourth when several players bring the same pet
   const list = [
-    { name: 'Fifi', dog: true, bow: 0xf26fa5, coat: 0xf3dfbf, light: 0xfffaf0, extra: 0xd9b27c, collar: 0xf26fa5, spare: { coat: 0xb9b4c4, light: 0xf4f2f8, extra: 0x8b849c, bow: 0xa06ae0, collar: 0xa06ae0 } },
-    { name: 'Lele', dog: true, patch: true, coat: 0xfaf6ee, light: 0xa8672f, extra: 0x8a5228, collar: 0x2f7fe0, spare: { light: 0x4a4a52, extra: 0x34343c, collar: 0x4aa868 } },
-    { name: 'Miscko', coat: 0xfbf8f2, light: 0xffffff, extra: 0x2a2830, spot: 0x96602f, collar: 0xd8483c, spare: { extra: 0x7d8594, collar: 0xf2b020 } },
+    { name: 'Fifi', dog: true, bow: 0xf26fa5, coat: 0xf3dfbf, light: 0xfffaf0, extra: 0xd9b27c, collar: 0xf26fa5, spares: [
+      { coat: 0xb9b4c4, light: 0xf4f2f8, extra: 0x8b849c, bow: 0xa06ae0, collar: 0xa06ae0 }, { coat: 0xd98f5c, light: 0xffe9d2, extra: 0xa8602f, bow: 0x3fa8d8, collar: 0x3fa8d8 }, { coat: 0x6a4a38, light: 0xc9a584, extra: 0x46301f, bow: 0xf2c230, collar: 0xf2c230 }] },
+    { name: 'Lele', dog: true, patch: true, coat: 0xfaf6ee, light: 0xa8672f, extra: 0x8a5228, collar: 0x2f7fe0, spares: [
+      { light: 0x4a4a52, extra: 0x34343c, collar: 0x4aa868 }, { light: 0xe0b04a, extra: 0xb8862a, collar: 0xd8483c }, { light: 0x8a98b0, extra: 0x64718a, collar: 0xf29a2e }] },
+    { name: 'Miscko', coat: 0xfbf8f2, light: 0xffffff, extra: 0x2a2830, spot: 0x96602f, collar: 0xd8483c, spares: [
+      { extra: 0x7d8594, collar: 0xf2b020 }, { extra: 0xd9863a, spot: 0x2a2830, collar: 0x3f9ad0 }, { coat: 0x3a3642, light: 0x4c4856, extra: 0xf4f0e8, spot: 0x96602f, collar: 0x58c44a }] },
   ];
 
-  function make(n, spare = false) {
-    const kind = list[n], look = spare ? { ...kind, ...kind.spare } : kind;
+  function make(n, nth = 0) {
+    const kind = list[n], look = nth ? { ...kind, ...kind.spares[nth - 1] } : kind;
     const g = new THREE.Group(), mat = c => new THREE.MeshLambertMaterial({ color: c });
     const coat = mat(look.coat), light = mat(look.light), extra = mat(look.extra), collar = mat(look.collar), dark = mat(0x1c1820), white = mat(0xffffff), pink = mat(0xf08fb0);
     const put = (geo, m, x, y, z, parent = g) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; parent.add(o); return o; };
@@ -63,9 +66,9 @@ const PETS = (() => {
   function companion(scene, world) {
     const bodies = {}, pos = new THREE.Vector3(), from = new THREE.Vector3(), goal = new THREE.Vector3(), way = new THREE.Vector3();
     let body = null, on = null, hop = 1, shown = false, yaw = 0, stride = 0, swing = 0, clock = 0, trail = [], fresh = true;
-    function wear(n, spare) {
-      const key = n + (spare ? 's' : '');
-      const next = n < 0 ? null : bodies[key] || (bodies[key] = (() => { const m = make(n, spare); m.scale.setScalar(SIZE); m.visible = false; scene.add(m); return m; })());
+    function wear(n, look) {
+      const key = n + '/' + look;
+      const next = n < 0 ? null : bodies[key] || (bodies[key] = (() => { const m = make(n, look); m.scale.setScalar(SIZE); m.visible = false; scene.add(m); return m; })());
       if (next === body) return;
       if (body) body.visible = false;
       if (!body) fresh = true;
@@ -73,8 +76,8 @@ const PETS = (() => {
     }
     // owner: null when there is nobody to be with, or { x, y, z, yaw, seat }, where seat is { mesh, at: [x, y, z] }
     // in that mesh's own measure while something carries them
-    function update(dt, n, spare, owner) {
-      wear(n, spare);
+    function update(dt, n, look, owner) {
+      wear(n, look);
       if (!body) return;
       if (!owner) { body.visible = false; fresh = true; on = null; return; }
       clock += dt;

@@ -1,17 +1,22 @@
 // The walking characters: Rethan, Rustin, Gerliviry, Yaya, a plush kitten, and Ciela, a toddler. Rethan is about 4.6 units tall; all face +z.
 const ETHAN = (() => {
-  // `spare` is what the second one wears when both players pick the same character
+  // `spares` are what the second, third and fourth wear when several players pick the same character
   const people = [
     { name: 'Rethan', tall: 1, skin: 0x8a5136, lip: 0x6e3328, hair: 0x24140f, shirt: 0x33208a, stripe: '#1fb0e0', pants: 0x86bde6, crown: true,
-      spare: { shirt: 0xb3261e, stripe: '#ffc94a', pants: 0x59616e } },
+      spares: [{ shirt: 0xb3261e, stripe: '#ffc94a', pants: 0x59616e },
+        { shirt: 0x1f7a4a, stripe: '#e9f5d0', pants: 0xc8a878 }, { shirt: 0xe07a1c, stripe: '#3a2410', pants: 0x2b3a5c }] },
     { name: 'Rustin', tall: 1.1, skin: 0xf0c4a2, lip: 0xc0705f, hair: 0x5c3520, shirt: 0x44474d, pants: 0x17171a, summer: true, slippers: 0x2b2d33,
-      spare: { shirt: 0x2f6fd0, pants: 0xd9c79a, slippers: 0x8a4a2a } },
+      spares: [{ shirt: 0x2f6fd0, pants: 0xd9c79a, slippers: 0x8a4a2a },
+        { shirt: 0xc23a34, pants: 0x2f4a78, slippers: 0xe8e2d4 }, { shirt: 0xf0c53c, pants: 0x4f7a4a, slippers: 0x27355c }] },
     { name: 'Yaya', tall: 1, plush: true, fur: 0x4b4560, cream: 0xf6efe0, dress: 0x1f1c2e, trim: 0xb79be8, dots: '#e9dcff',
-      spare: { fur: 0x9a93a6, dress: 0x6b2347, trim: 0xf7b6cf, dots: '#ffe3ee' } },
+      spares: [{ fur: 0x9a93a6, dress: 0x6b2347, trim: 0xf7b6cf, dots: '#ffe3ee' },
+        { fur: 0xc98f5a, dress: 0x1f5a5a, trim: 0x9fe0cf, dots: '#dcfff4' }, { fur: 0xe8dcc8, dress: 0x27407a, trim: 0xf5d76a, dots: '#fff3c0' }] },
     { name: 'Gerliviry', tall: 1.1, skin: 0x4a2c1d, lip: 0x7a4038, hair: 0x21130d, buzz: true, shirt: 0xf07a1c, pants: 0x17171a, summer: true, hoodie: true, crocs: 0xf4f2ec,
-      spare: { shirt: 0x1f9a94, pants: 0x4a4f5c, crocs: 0xf2c230 } },
+      spares: [{ shirt: 0x1f9a94, pants: 0x4a4f5c, crocs: 0xf2c230 },
+        { shirt: 0x7a3fc0, pants: 0x2a3350, crocs: 0x58c44a }, { shirt: 0xc92f3c, pants: 0xb8b0a0, crocs: 0x2f7fe0 }] },
     { name: 'Ciela', tall: .72, toddler: true, skin: 0xd9a27c, lip: 0xb85f5a, hair: 0x3a2118, shirt: 0x2a2440, trim: 0xb79be8, wings: ['#c9b0ff', '#8fd0ff', '#ffb3d9'], pants: 0xc9ccd2, crocs: [0x2f7fe0, 0x8a4fd0],
-      spare: { shirt: 0xf3dbe8, trim: 0xe883b4, wings: ['#8a4fd0', '#2f8fd8', '#e0559a'], pants: 0xa9b4c6 } },
+      spares: [{ shirt: 0xf3dbe8, trim: 0xe883b4, wings: ['#8a4fd0', '#2f8fd8', '#e0559a'], pants: 0xa9b4c6 },
+        { shirt: 0x1f6a62, trim: 0xf5d76a, wings: ['#ffe28a', '#ffb38a', '#c8f5e0'], pants: 0xd8d2c4 }, { shirt: 0xf6edc8, trim: 0xf08a4a, wings: ['#e0552a', '#2f9a6a', '#3a6fd0'], pants: 0x9fb8a8 }] },
   ];
 
   // horizontal stripes, listed from the top: 'P' plain shirt, 'S' a thin-striped band
@@ -124,7 +129,7 @@ const ETHAN = (() => {
         p.beginPath(); p.ellipse(s * 12, -8, 13, 10, s * -.6, 0, 7); p.fill();
         p.beginPath(); p.ellipse(s * 9, 9, 9, 8, s * .6, 0, 7); p.fill();
       }
-      p.fillStyle = p.strokeStyle = who.trim === 0xb79be8 ? '#fff6d8' : '#4a3550';
+      p.fillStyle = p.strokeStyle = who.shirt < 0x800000 ? '#fff6d8' : '#4a3550';
       p.beginPath(); p.ellipse(0, 0, 2.6, 12, 0, 0, 7); p.fill();
       p.lineWidth = 1.6; for (const s of [-1, 1]) { p.beginPath(); p.moveTo(0, -11); p.lineTo(s * 6, -20); p.stroke(); }
       p.restore();
@@ -183,8 +188,8 @@ const ETHAN = (() => {
     return g;
   }
 
-  function make(who = people[0], spare = false) {
-    if (spare) who = { ...who, ...who.spare };
+  function make(who = people[0], look = 0) {
+    if (look) who = { ...who, ...who.spares[look - 1] };
     if (who.plush) return kitten(who);
     if (who.toddler) return toddler(who);
     const g = new THREE.Group();

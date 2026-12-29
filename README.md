@@ -47,12 +47,12 @@ take off, steer with ◀ ▶ and come down with ⤓ (`Shift`) over either airpor
 
 **Helicopters:** ⤒ ⤓ go straight up and down, ▲ ▼ forwards and backwards, ◀ ▶ turn. Land on any open ground.
 
-**Playing together:** two devices on the same Wi-Fi can share the city. Tap **Play together** on the first screen; one hosts and
-the other types the room code or scans the QR code. Each player's car, plane or character shows up on the other screen, and
-as a blue arrow on the map. If both pick the same character, the guest wears other colours. The train and the cable car are the same
-on both: whoever boards the train first drives, and the other can ride along. The ferries, cranes,
+**Playing together:** two to four devices on the same Wi-Fi can share the city. Tap **Play together** on the first screen; one hosts and
+the others type the room code or scan the QR code. Each player's car, plane or character shows up on the other screens, and
+as a coloured arrow on the map. Those who pick the same character wear different colours. The train and the cable car are the same
+for all: whoever boards the train first drives, and the others can ride along. The ferries, cranes,
 airliner and time of day match as well.
-The devices are introduced by the free [PeerJS](https://peerjs.com) service, which needs internet; the game itself goes directly between them.
+The devices are introduced by the free [PeerJS](https://peerjs.com) service, which needs internet; the game itself goes directly between the guests and the host.
 
 **Neighbourhoods and cable car:** homes in North Heights, South Shore, East Village and the mixed western blocks.
 A two-way cable car runs South Shore, West End, North Heights, Central, East Village. Its cabins stop at every station,
@@ -62,7 +62,7 @@ all on one timetable. Stand or stop at a station; the button lights up while a c
 **The river:** winds from the snow airport down to the south coast, splits round an island and takes in a stream from the lake.
 Cross it by the bridges, wherever a road or the railway meets it.
 
-**Riding along:** two friends can share a car or a motorbike. The first one in drives and the other is a passenger, who takes over
+**Riding along:** friends can share a car, all four of them, or a motorbike, which takes two. The first one in drives and the others are passengers; the next one takes over
 when the driver gets out.
 
 **Pets:** on the first screen you can also pick Fifi or Lele, the dogs, or Miscko the cat, or go without. It walks beside you and
@@ -73,8 +73,9 @@ hairpins to the summit and down again. Follow the arrows; crossing the finish li
 Lanes at both ends of the finishing straight join the ring road round the foot. A tunnel runs straight through underneath,
 and the ferry calls at the eastern shore.
 
-**Racing a friend:** while playing together, both park at the meeting point (🚦 on the map), the round yard on the city side of the
-mountain. Either one then starts a race of one or three laps: both cars go to the grid, both screens count down, and the first home wins.
+**Racing friends:** while playing together, park at the meeting point (🚦 on the map), the round yard on the city side of the
+mountain. Any of you then starts a race of one or three laps for everyone parked there: the cars go to the grid, the screens count down
+together, and the first home wins. The others see it go by.
 Up to three of the computer's cars can join in, at three levels; playing alone, they are the opponents.
 Every race has its own scatter of oil, on which a car slides, and rocks, which stop it dead before they break away.
 
