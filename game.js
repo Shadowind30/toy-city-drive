@@ -522,7 +522,16 @@
     if (hit && !car.touching && Math.abs(car.v) > 6) SFX.bump(Math.min(1, Math.abs(car.v) / 40));
     car.touching = hit;
     if (hit) car.v *= Math.exp(-dt * 8);
-    // no driving up or down the mountain banks
+    // the barriers of the race course: scraping along them costs speed, running straight into them more
+    const rail = !inTunnel(car.x, car.z, car.y) && MOUNTAIN.barrier(car.x * 10 + MAP.W / 2, car.z * 10 + MAP.H / 2, 22);
+    if (rail) {
+      const ox = MAP.wx(rail[0]) - car.x, oz = MAP.wz(rail[1]) - car.z, d = Math.hypot(ox, oz) || 1;
+      const into = Math.abs(Math.sin(car.yaw) * ox + Math.cos(car.yaw) * oz) / d;
+      if (!car.scraping && into * Math.abs(car.v) > 5) SFX.bump(Math.min(1, into * Math.abs(car.v) / 25));
+      car.x += ox; car.z += oz; car.v *= Math.exp(-dt * (1 + into * 9));
+    }
+    car.scraping = !!rail;
+    // no driving on the wild mountainside
     const fwd = car.v < 0 ? -2 : 2;
     const nx = car.x + Math.sin(car.yaw) * fwd, nz = car.z + Math.cos(car.yaw) * fwd;
     if (!inTunnel(nx, nz, car.y) && steep(nx, nz)) { car.x = wasX; car.z = wasZ; car.v = 0; }
@@ -533,6 +542,41 @@
     const u = car.mesh.userData;
     for (const w of u.wheels) w.rotation.x += car.v * dt / (1.05 * CAR);
     for (const p of u.front) p.rotation.y = car.steer * .45;
+  }
+
+  // ---------- laps of the race course ----------
+  const race = { along: null, gone: 0, time: 0, timing: false, off: 0, last: 0, best: +store.get('lap') || 0 };
+  const clockText = s => Math.floor(s / 60) + ':' + (s % 60 < 10 ? '0' : '') + (s % 60).toFixed(1);
+  function timeLap(car, dt) {
+    const along = inTunnel(car.x, car.z, car.y) ? null : MOUNTAIN.lap(car.x * 10 + MAP.W / 2, car.z * 10 + MAP.H / 2);
+    // leaving the course for more than a moment gives the lap up
+    if (along === null) { if ((race.off += dt) > 2) stopLap(); }
+    else {
+      race.off = 0;
+      const step = race.along === null ? 0 : ((along - race.along) % 1 + 1.5) % 1 - .5;
+      // a jump, as from a reset, is no driving
+      if (Math.abs(step) > .03) stopLap();
+      else if (step > 0 && along < race.along) {
+        // over the line, the right way round
+        if (race.timing && race.gone + step > .97) {
+          race.last = race.time;
+          const best = !race.best || race.time < race.best;
+          if (best) { race.best = race.time; store.set('lap', race.time.toFixed(3)); }
+          hint(I18N.t(best ? 'lapBest' : 'lapDone', { time: clockText(race.time) }));
+        }
+        Object.assign(race, { timing: true, gone: 0, time: 0 }); SFX.chime();
+      } else race.gone += step;
+      race.along = along;
+    }
+    if (race.timing) race.time += dt;
+    showLap(along !== null || race.timing);
+  }
+  function stopLap() { Object.assign(race, { along: null, timing: false, gone: 0, time: 0 }); }
+  function showLap(on) {
+    $('lap').hidden = !on;
+    if (!on) return;
+    const text = '🏁 ' + (race.timing ? clockText(race.time) : I18N.t('lapReady')) + (race.best ? '\n' + I18N.t('lapRecord', { time: clockText(race.best) }) : '');
+    if ($('lap').textContent !== text) $('lap').textContent = text;
   }
 
   // ---------- on foot ----------
@@ -820,7 +864,7 @@
   const places = [
     ...AIRPORTS.list.map(a => [(a.area[0] + a.area[2]) / 2, (a.area[1] + a.area[3]) / 2, '✈']),
     ...ferry.ports.map(q => [...rug(q.x, q.z), '⚓']),
-    [MOUNTAIN.CX, MOUNTAIN.CY, '⛰'],
+    [MOUNTAIN.CX, MOUNTAIN.CY + 2230, '🏁'],
     ...WEST.stations.map(([x, y]) => [x, y, '🚡']),
   ];
   const dpr = () => Math.min(devicePixelRatio || 1, 2);
@@ -1225,7 +1269,8 @@
       } else if (ferry.sailing) {
         const port = ferry.step(dt);
         if (port) land(port); else aboard();
-      } else if (player === ethan) walk(dt); else if (player.heli) hover(player, dt); else if (player.plane) fly(player, dt); else if (player !== train) drive(player, dt);
+      } else if (player === ethan) walk(dt); else if (player.heli) hover(player, dt); else if (player.plane) fly(player, dt); else if (player !== train) { drive(player, dt); timeLap(player, dt); }
+      if (!fleet.includes(player) && !$('lap').hidden) { stopLap(); showLap(false); }
       updateDoor();
       tellFriend(dt);
       recentre(dt);
@@ -1245,5 +1290,5 @@
   // keeps the game installable and playable offline (not possible from a file:// page)
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
-  window.toycity = { friend, cable, chart, get camera() { return { swing, tilt, panX, panZ }; }, liner, topAt, scene, planes, surface, cranes, setTarget, get path() { return path; }, ferry, get trainD() { return trainD; }, get conductor() { return conductor; }, setTrain: f => { trainD = f * trackLength; }, train, get player() { return player; }, inSea, ground, wagons, get hour() { return hour; }, setTime: h => { hour = h; }, fleet, ethan, solids, onRoad };
+  window.toycity = { race, friend, cable, chart, get camera() { return { swing, tilt, panX, panZ }; }, liner, topAt, scene, planes, surface, cranes, setTarget, get path() { return path; }, ferry, get trainD() { return trainD; }, get conductor() { return conductor; }, setTrain: f => { trainD = f * trackLength; }, train, get player() { return player; }, inSea, ground, wagons, get hour() { return hour; }, setTime: h => { hour = h; }, fleet, ethan, solids, onRoad };
 })();

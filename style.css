@@ -73,3 +73,4 @@ button{font:inherit;font-weight:800;border:0;cursor:pointer;color:#23304a;backgr
 #roomCode{display:block;font-size:44px;font-weight:900;letter-spacing:8px;margin-right:-8px;-webkit-user-select:text;user-select:text}
 #roomQr{width:180px;height:180px;border-radius:12px;margin:10px auto 14px;display:block;image-rendering:pixelated;background:#fff}
 #cars button:disabled{opacity:.45}
+#lap{position:fixed;right:calc(8px + env(safe-area-inset-right));top:calc(98px + env(safe-area-inset-top));padding:6px 10px;border-radius:10px;background:#14233ab3;color:#fff;font-weight:800;font-size:15px;line-height:1.4;text-align:right;white-space:pre-line;font-variant-numeric:tabular-nums;pointer-events:none}

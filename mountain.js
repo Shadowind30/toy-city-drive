@@ -1,50 +1,90 @@
-// The mountain east of the countryside. Three roads spiral up it on flat terraces, with a ring round
-// the foot, a loop on top and a tunnel underneath. Positions are "rug pixels" (10 px = 1 world unit).
+// The mountain east of the countryside, a race course from its foot to its summit and back. One closed circuit runs
+// over it on its own terrace, with a public ring road round the foot and a tunnel straight through underneath.
+// Positions are "rug pixels" (10 px = 1 world unit).
 const MOUNTAIN = (() => {
   const CX = 8400, CY = 0;
-  const FOOT = 2600, CREST = 700, HIGH = 150; // foot radius, radius where full height is reached, height (world units)
-  const PASS = 300;                           // distance between one level of road and the next
-  const FLAT = .23, ROAD = 100;               // half the flat part of a terrace (in levels), road width
-  const ARMS = 3, lead = a => a * ARMS / (Math.PI * 2); // how many levels a road has climbed by angle a
-
-  // q counts levels: it is a whole number along the middle of the spiral roads
-  const polar = (x, y) => ({ r: Math.hypot(x - CX, y - CY), a: (Math.atan2(y - CY, x - CX) + Math.PI * 2) % (Math.PI * 2) });
+  const FOOT = 2600, CREST = 700, HIGH = 110; // foot radius, radius where full height is reached, height (world units)
+  const ROAD = 120, EDGE = 105;               // width of the track, and how far from its middle the barriers stand
+  const BANK = 140;                           // how wide the slope beside the track is
+  const LINK = 90, LINKEDGE = 72;             // the same for the lanes between the ring road and the track
   const clamp = v => Math.max(0, Math.min(1, v)), ease = v => { const t = clamp(v); return t * t * (3 - 2 * t); };
-  // the level of the ground: flat along every road, with a steep bank between one and the next
-  const level = q => { const near = Math.round(q); return near + bank(q - near); };
-  const bank = f => Math.sign(f) * .5 * ease((Math.abs(f) - FLAT) / (.5 - FLAT));
 
+  // ---------- the circuit ----------
+  // corner by corner from the finish line: [east of the middle, south of it, height]
+  const corners = [[0,2230,8],[700,2230,8],[1250,2030,9],[1720,1560,13],[1930,1000,17],[2210,450,20],[2210,-150,23],[1950,-650,26],[1850,-1200,27],[1350,-1750,28],[700,-2130,30],
+    [120,-2230,33],[-220,-2040,37],[-150,-1720,43],[250,-1560,49],[850,-1400,56],[1330,-980,63],[1560,-450,70],[1440,-60,76],[1120,-80,81],[950,-420,86],[720,-780,91],[250,-1020,95],[-330,-980,98],
+    [-760,-650,101],[-820,-120,104],[-660,280,107],[-300,350,109],[-70,110,110],[20,-190,110],[230,-400,110],[490,-270,110],[560,130,109],[430,570,105],[50,890,99],[-470,1010,92],
+    [-1010,800,85],[-1290,350,78],[-1330,-150,72],[-1230,-680,66],[-1040,-1120,59],[-980,-1500,52],[-1230,-1720,46],[-1610,-1500,40],[-1800,-1000,35],[-1760,-480,31],[-2010,0,27],[-1980,500,23],
+    [-1760,980,19],[-1690,1470,14],[-1270,1940,10],[-700,2230,8]];
+  const loop = new THREE.CatmullRomCurve3(corners.map(([x, y, h]) => new THREE.Vector3(CX + x, h * 10, CY + y)), true, 'centripetal');
+  loop.arcLengthDivisions = 2000;
+  const LENGTH = loop.getLength(), COUNT = Math.round(LENGTH / 12);
+  // evenly spaced points along the middle of the track: x, y, height and the way it runs
+  const track = loop.getSpacedPoints(COUNT).slice(0, COUNT).map(v => ({ x: v.x, y: v.z, h: v.y / 10, edge: EDGE }));
+  track.forEach((p, i) => {
+    const a = track[(i + COUNT - 4) % COUNT], b = track[(i + 4) % COUNT];
+    p.yaw = Math.atan2(b.x - a.x, b.y - a.y);
+  });
+  // how sharply it bends: positive to the left; one over the radius
+  track.forEach((p, i) => {
+    const a = track[(i + COUNT - 6) % COUNT].yaw, b = track[(i + 6) % COUNT].yaw;
+    p.bend = Math.atan2(Math.sin(b - a), Math.cos(b - a)) / (12 * 12);
+  });
+
+  // the lanes in and out, either end of the finishing straight
+  const links = [-1, 1].map(side => {
+    const lane = new THREE.CatmullRomCurve3([[640,2230,8],[1010,2320,5],[1230,2400,1],[1375,2470,0]].map(([x, y, h]) => new THREE.Vector3(CX + side * x, h * 10, CY + y)));
+    return lane.getSpacedPoints(70).map(v => ({ x: v.x, y: v.z, h: Math.max(0, v.y / 10), edge: LINKEDGE }));
+  });
+
+  // ---------- the lie of the land ----------
+  // a plain cone with some lumps in it, cut and filled so that every road lies on a flat terrace
+  const wild = (x, y) => {
+    const t = HIGH * clamp((FOOT - Math.hypot(x - CX, y - CY)) / (FOOT - CREST));
+    return t + Math.sin(x / 190) * Math.cos(y / 230) * 5 * clamp((t - 25) / 30);
+  };
+  // For each point of a grid: which bit of road is nearest, and how far outside its barriers the point is.
+  const STEP = 20, REACH = 2660, N = REACH * 2 / STEP + 1;
+  const beyond = new Float32Array(N * N).fill(1e6), nearest = new Int32Array(N * N).fill(-1), land = new Float32Array(N * N);
+  const all = [...track, ...links.flat()];
+  all.forEach((p, k) => {
+    const gx = (p.x - CX + REACH) / STEP, gy = (p.y - CY + REACH) / STEP, far = 16;
+    for (let j = Math.max(0, Math.ceil(gy - far)); j <= Math.min(N - 1, gy + far); j++) for (let i = Math.max(0, Math.ceil(gx - far)); i <= Math.min(N - 1, gx + far); i++) {
+      const d = Math.hypot(i - gx, j - gy) * STEP - p.edge, at = j * N + i;
+      if (d < beyond[at]) { beyond[at] = d; nearest[at] = k; }
+    }
+  });
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const at = j * N + i, h = wild(CX - REACH + i * STEP, CY - REACH + j * STEP);
+    land[at] = nearest[at] < 0 ? h : all[nearest[at]].h + (h - all[nearest[at]].h) * ease((beyond[at] - 15) / BANK);
+  }
   function height(x, y) {
-    const { r, a } = polar(x, y);
-    if (r >= FOOT + 40) return 0;
-    const u = lead(a) + level((FOOT - r) / PASS - lead(a));
-    return HIGH * clamp(u * PASS / (FOOT - CREST));
+    const gx = (x - CX + REACH) / STEP, gy = (y - CY + REACH) / STEP, i = Math.floor(gx), j = Math.floor(gy);
+    if (i < 0 || j < 0 || i >= N - 1 || j >= N - 1) return 0;
+    const u = gx - i, v = gy - j, at = j * N + i;
+    return (land[at] * (1 - u) + land[at + 1] * u) * (1 - v) + (land[at + N] * (1 - u) + land[at + N + 1] * u) * v;
+  }
+  // the nearest bit of road and how far outside its barriers a point is; null in the wild
+  function road(x, y) {
+    const i = Math.round((x - CX + REACH) / STEP), j = Math.round((y - CY + REACH) / STEP);
+    if (i < 0 || j < 0 || i >= N || j >= N || nearest[j * N + i] < 0) return null;
+    let best = null, out = Infinity;
+    const k = nearest[j * N + i];
+    for (let n = -4; n <= 4; n++) {
+      const m = k < COUNT ? (k + n + COUNT) % COUNT : Math.max(COUNT, Math.min(all.length - 1, k + n)), p = all[m];
+      const d = Math.hypot(x - p.x, y - p.y) - p.edge;
+      if (d < out) { out = d; best = m; }
+    }
+    return { p: all[best], out, along: best < COUNT ? best / COUNT : null };
   }
 
   // ---------- roads ----------
-  const roads = [];
-  const line = (from, to, step, f) => {
-    const n = Math.max(2, Math.ceil(Math.abs(to - from) / step));
-    return Array.from({ length: n + 1 }, (_, i) => f(from + (to - from) * i / n));
-  };
-  const INNER = 420; // where the spirals reach the summit loop
-  const ends = Array.from({ length: ARMS }, (_, k) => {
-    const start = k * Math.PI * 2 / ARMS;
-    const turn = (FOOT - INNER) / PASS * Math.PI * 2 / ARMS; // angle swept from the foot to the summit
-    const p = line(0, turn, .12, t => { const r = FOOT - PASS * lead(t), a = start + t; return [CX + Math.cos(a) * r, CY + Math.sin(a) * r]; });
-    roads.push({ w: ROAD, p });
-    return { a: start + turn, start };
-  });
-  const spoke = (a, r) => [CX + Math.cos(a) * r, CY + Math.sin(a) * r];
-  const ring = (r, w) => ({ w, p: line(0, Math.PI * 2, 130 / r, a => [CX + Math.cos(a) * r, CY + Math.sin(a) * r]) });
-  roads.push(ring(FOOT + 150, 110), ring(300, 90));
-  for (const e of ends) {
-    // from the spiral in to the summit loop, and out from its foot to the ring road
-    roads.push({ w: ROAD, p: line(INNER, 300, 40, r => spoke(e.a, r)) });
-    roads.push({ w: ROAD, p: [spoke(e.start, FOOT), spoke(e.start, FOOT + 75), spoke(e.start, FOOT + 150)] });
-  }
-  // the ways into the tunnel
-  for (const side of [-1, 1]) roads.push({ w: ROAD, p: [[CX + side * FOOT, CY], [CX + side * (FOOT + 75), CY], [CX + side * (FOOT + 150), CY]] });
+  const smooth = (list, every) => list.filter((_, i) => i % every === 0).map(p => [p.x, p.y]);
+  const circuit = { w: ROAD, p: [...smooth(track, 5), [track[0].x, track[0].y]] };
+  const ringRoad = { w: 110, p: Array.from({ length: 133 }, (_, i) => { const a = i / 132 * Math.PI * 2, r = FOOT + 150; return [CX + Math.cos(a) * r, CY + Math.sin(a) * r]; }) };
+  const roads = [circuit, ringRoad, ...links.map(l => ({ w: LINK, p: [...smooth(l, 5), [l[70].x, l[70].y]] })),
+    // the ways into the tunnel
+    ...[-1, 1].map(side => ({ w: 100, p: [[CX + side * FOOT, CY], [CX + side * (FOOT + 75), CY], [CX + side * (FOOT + 150), CY]] }))];
   CITY.roads.push(...roads,
     // from the green countryside
     { w: 100, p: [[4400,150],[5000,150],[5350,40],[5650,0]] },
@@ -53,22 +93,32 @@ const MOUNTAIN = (() => {
   const flat = CITY.height;
   CITY.height = (x, y) => Math.max(flat(x, y), height(x, y));
 
-  // too steep to drive or walk up
+  // the wild side of the barriers: no driving there
   const cliff = (x, y) => {
-    const { r, a } = polar(x, y);
-    if (r > FOOT || r < 280) return false;
-    const h = height(x, y);
-    if (h <= 0 || h >= HIGH) return false;
-    const q = (FOOT - r) / PASS - lead(a), f = q - Math.round(q);
-    return Math.abs(f) > FLAT + .04;
+    if (Math.hypot(x - CX, y - CY) > FOOT) return false;
+    const r = road(x, y);
+    return !r || r.out > 35;
   };
+  // where a car `half` wide that has reached a barrier is put back to, or null if it has not
+  function barrier(x, y, half) {
+    if (Math.hypot(x - CX, y - CY) > FOOT) return null;
+    const r = road(x, y);
+    if (!r || r.out <= -half || r.out > 60) return null;
+    const { p } = r, d = Math.hypot(x - p.x, y - p.y), k = (p.edge - half) / d;
+    return [p.x + (x - p.x) * k, p.y + (y - p.y) * k];
+  }
+  // how far round the circuit a point on it is, 0 to 1 from the finish line; null anywhere else
+  function lap(x, y) {
+    const r = road(x, y);
+    return r && r.out < 0 ? r.along : null;
+  }
 
   // ---------- the tunnel ----------
   // straight under the summit at ground level, from the west side of the ring road to the east side
-  const HALF = 55, MOUTH = 2470, ROOF = 9; // half width and reach of the covered part (rug px), height (world units)
+  const HALF = 55, MOUTH = 2400, ROOF = 9; // half width and reach of the covered part (rug px), height (world units)
   const inTunnel = (x, y, room = 0) => Math.abs(y - CY) < HALF + room && Math.abs(x - CX) < FOOT + 60;
   const covered = (x, y) => inTunnel(x, y) && Math.abs(x - CX) < MOUTH;
-  const tunnel = [[CX - FOOT - 150, CY], ...line(CX - FOOT, CX + FOOT, 150, x => [x, CY]), [CX + FOOT + 150, CY]];
+  const tunnel = [[CX - FOOT - 150, CY], ...Array.from({ length: 36 }, (_, i) => [CX - FOOT + i * FOOT * 2 / 35, CY]), [CX + FOOT + 150, CY]];
 
   // cuts the ground away where it would block the way in: at is a ground sheet, cx and cz where its middle is
   function carve(sheet, cx, cz, wx, wz) {
@@ -85,7 +135,8 @@ const MOUNTAIN = (() => {
 
   // ---------- painting ----------
   const bands = [[0, [156,198,134]], [.25, [132,170,112]], [.45, [160,150,118]], [.65, [150,150,156]], [.8, [222,228,236]], [1, [244,247,252]]];
-  const colour = t => {
+  const colour = height => {
+    const t = clamp(height);
     const i = Math.max(1, bands.findIndex(b => b[0] >= t)), [t0, c0] = bands[i - 1], [t1, c1] = bands[i];
     return c0.map((v, k) => v + (c1[k] - v) * clamp((t - t0) / (t1 - t0)));
   };
@@ -99,13 +150,45 @@ const MOUNTAIN = (() => {
       for (let j = 0; j < skin.height; j++) for (let i = 0; i < skin.width; i++) {
         const x = CX - R + (i + .5) * step, y = CY - R + (j + .5) * step, d = Math.hypot(x - CX, y - CY);
         if (d > R) continue;
-        // banks are shaded, so that the levels stand out
-        const shade = cliff(x, y) ? .78 : 1;
+        // steep ground is shaded, so that the levels stand out
+        const shade = 1 - Math.min(.3, Math.hypot(height(x + 15, y) - height(x - 15, y), height(x, y + 15) - height(x, y - 15)) * .11);
         img.data.set([...colour(height(x, y) / HIGH).map(v => v * shade), 255], (j * skin.width + i) * 4);
       }
       g.putImageData(img, 0, 0);
     }
     ctx.drawImage(skin, CX - R, CY - R, skin.width * step, skin.height * step);
+  }
+
+  // painted over the ordinary tarmac: kerbs, a darker surface, the grid and the finish line
+  function paintTrack(ctx) {
+    const line = (off, from = 0, to = COUNT) => {
+      ctx.beginPath();
+      for (let i = from; i <= to; i++) { const p = track[(i + COUNT) % COUNT]; ctx.lineTo(p.x + Math.cos(p.yaw) * off, p.y - Math.sin(p.yaw) * off); }
+    };
+    ctx.save();
+    ctx.lineCap = 'butt'; ctx.lineJoin = 'round'; ctx.setLineDash([]);
+    ctx.strokeStyle = '#54576a'; ctx.lineWidth = ROAD; line(0); ctx.stroke();
+    ctx.strokeStyle = '#f4f4f4'; ctx.lineWidth = 5;
+    for (const side of [-1, 1]) { line(side * (ROAD / 2 - 5)); ctx.stroke(); }
+    // red and white kerbs on both sides of every corner
+    for (let i = 0; i < COUNT; i++) {
+      if (Math.abs(track[i].bend) < 1 / 700) continue;
+      let to = i;
+      while (to < COUNT && Math.abs(track[to].bend) >= 1 / 700) to++;
+      for (const side of [-1, 1]) {
+        ctx.lineWidth = 16; line(side * (ROAD / 2 + 4), i - 2, to + 2);
+        ctx.strokeStyle = '#f4f2ea'; ctx.stroke(); ctx.strokeStyle = '#d8483c'; ctx.setLineDash([28, 28]); ctx.stroke(); ctx.setLineDash([]);
+      }
+      i = to;
+    }
+    const at = (i, off, draw) => { const p = track[(i + COUNT) % COUNT]; ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(-p.yaw); ctx.translate(off, 0); draw(); ctx.restore(); };
+    // now and then an arrow the way the race goes
+    ctx.fillStyle = '#ffffff70';
+    for (let i = 40; i < COUNT - 30; i += 90) at(i, 0, () => { ctx.beginPath(); ctx.moveTo(0, 42); ctx.lineTo(20, 8); ctx.lineTo(7, 8); ctx.lineTo(7, -36); ctx.lineTo(-7, -36); ctx.lineTo(-7, 8); ctx.lineTo(-20, 8); ctx.fill(); });
+    ctx.fillStyle = '#f4f4f4';
+    for (let n = 0; n < 8; n++) at(-4 - n * 4, n % 2 ? 28 : -28, () => { ctx.fillRect(-20, 0, 40, 4); ctx.fillRect(-20, -22, 4, 24); ctx.fillRect(16, -22, 4, 24); });
+    at(0, 0, () => { for (let c = -5; c < 5; c++) for (let r = 0; r < 3; r++) { ctx.fillStyle = (c + r) % 2 ? '#17171b' : '#f4f4f4'; ctx.fillRect(c * 11, r * 11, 11, 11); } });
+    ctx.restore();
   }
 
   // ---------- 3D ----------
@@ -115,18 +198,59 @@ const MOUNTAIN = (() => {
     let seed = 7;
     const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     for (let i = 0, tries = 0; i < 420 && tries < 4000; tries++) {
-      const a = rnd() * Math.PI * 2, r = 450 + rnd() * (FOOT - 450), x = CX + Math.cos(a) * r, y = CY + Math.sin(a) * r;
-      if (!cliff(x, y) || inTunnel(x, y, 90)) continue;
+      const a = rnd() * Math.PI * 2, r = rnd() * FOOT, x = CX + Math.cos(a) * r, y = CY + Math.sin(a) * r;
+      const near = road(x, y);
+      if (near && near.out < 45 || inTunnel(x, y, 90) || H(x, y) < 1 || Math.abs(x - CX) < 900 && y > CY + 1950) continue;
       i++;
       if (H(x, y) < HIGH * .65 && rnd() < .75) pine(x, y, .8 + rnd() * .7);
       else { const size = .7 + rnd() * 1.4; add(ball(size), H(x, y) > HIGH * .75 ? 0xe4e8f0 : 0x8f8a86, wx(x), H(x, y) + size * .2, wz(y)); }
     }
-    // posts along the outer edge of the spiral roads
-    for (const road of roads.slice(0, ARMS)) road.p.forEach(([x, y], i) => {
-      if (i % 2) return;
-      const d = Math.hypot(x - CX, y - CY), px = CX + (x - CX) * (d + 62) / d, py = CY + (y - CY) * (d + 62) / d;
-      if (H(px, py) > 2 && d > 500) add(box(.5, 1.4, .5), i % 4 ? 0xf4f2ea : 0xd8483c, wx(px), H(px, py) + .6, wz(py));
-    });
+    // ---------- the race course ----------
+    // a point beside the track: i along it, off to the left (rug pixels)
+    const beside = (i, off) => { const p = track[(i + COUNT * 2) % COUNT]; return { x: p.x + Math.cos(p.yaw) * off, y: p.y - Math.sin(p.yaw) * off, h: p.h, yaw: p.yaw }; };
+    const put = (geo, color, q, up, yaw = q.yaw || 0) => { const m = add(geo, color, wx(q.x), up, wz(q.y)); m.rotation.y = yaw; return m; };
+    // barriers down both sides, left out where a lane joins
+    for (const list of [track, ...links]) for (let i = 0; i < list.length - (list === track ? 0 : 5); i += 5) for (const side of [-1, 1]) {
+      const a = list[i], b = list[(i + 5) % list.length], yaw = Math.atan2(b.x - a.x, b.y - a.y), off = side * (a.edge + 5);
+      const x = (a.x + b.x) / 2 + Math.cos(yaw) * off, y = (a.y + b.y) / 2 - Math.sin(yaw) * off, near = road(x, y);
+      if (near && near.out < -2 || Math.hypot(x - CX, y - CY) > FOOT) continue;
+      const m = add(box(.6, 1.1, Math.hypot(b.x - a.x, b.y - a.y) / 10 * (1 + side * Math.abs(a.bend || 0) * 60) + .3), i % 10 ? 0xf4f2ea : 0xd8483c, wx(x), H(x, y) + .5, wz(y));
+      m.rotation.y = yaw;
+    }
+    // arrow boards round the outside of the tight corners
+    for (let i = 0; i < COUNT; i += 9) {
+      const { bend } = track[i];
+      if (Math.abs(bend) < 1 / 330) continue;
+      const q = beside(i, -Math.sign(bend) * (EDGE + 22)), y = H(q.x, q.y);
+      put(box(.4, 1.9, 4.6), 0x23232e, q, y + 2.6);
+      for (const s of [-1.3, 0, 1.3]) for (const half of [-1, 1]) {
+        const m = put(box(.5, .95, .5), 0xffcf33, { x: q.x + Math.sin(q.yaw) * s * 10, y: q.y + Math.cos(q.yaw) * s * 10 }, y + 2.6 + half * .36, q.yaw);
+        m.rotation.set(half * .75, q.yaw, 0, 'YXZ');
+      }
+    }
+    // the start: a gantry with a chequered beam and lights, stands on either side and the pits
+    const start = beside(0, 0), top0 = start.h + 9;
+    for (const side of [-1, 1]) put(box(1, 10, 1), 0x33333d, beside(0, side * (EDGE + 14)), start.h + 4.5);
+    for (let n = -6; n < 6; n++) for (const row of [0, 1]) put(box(2, 1, .8), (n + row) % 2 ? 0x17171b : 0xf4f2ea, beside(0, (n + .5) * 20), top0 + row);
+    for (let n = -2; n <= 2; n++) put(ball(.5), 0xd8483c, beside(-1, n * 18), top0 - 1);
+    const crowd = [0xd8483c, 0xf2b020, 0x3a7ac0, 0xf4f2ea, 0x4a9a68, 0x9a5ac0];
+    for (const [from, side] of [[-45, 1], [-18, 1], [12, 1], [-30, -1], [6, -1]]) for (let step = 0; step < 4; step++) {
+      const q = beside(from, side * (EDGE + 45 + step * 16)), y = Math.max(start.h + 1.2 + step * 1.3, H(q.x, q.y) + 1);   // set into the hillside where there is one
+      put(box(1.8, y + 6 - start.h, 24), 0xa9adb8, q, y - (y + 6 - start.h) / 2);
+      for (let n = -7; n <= 7; n++) if ((n * 7 + step * 5 + from + 90) % 4) {
+        const s = { x: q.x + Math.sin(q.yaw) * n * 15, y: q.y + Math.cos(q.yaw) * n * 15 };
+        put(box(.8, 1.1, .8), crowd[(n * 5 + step * 3 + from + 100) % 6], s, y + .55, q.yaw); put(ball(.38), [0xf0c4a2, 0x8a5136, 0xc68a62][(n + step + 90) % 3], s, y + 1.4);
+      }
+      if (step === 3) put(box(8, .4, 25), side > 0 ? 0xd8483c : 0x3a7ac0, beside(from, side * (EDGE + 70)), y + 5);
+      if (step === 3) for (const n of [-11, 0, 11]) put(box(.4, 6, .4), 0x55586a, { x: q.x + Math.sin(q.yaw) * n * 10 + Math.cos(q.yaw) * side * 10, y: q.y + Math.cos(q.yaw) * n * 10 - Math.sin(q.yaw) * side * 10 }, y + 2, q.yaw);
+    }
+    // flags along the finishing straight
+    for (let i = -60; i <= 40; i += 10) for (const side of [-1, 1]) {
+      const q = beside(i, side * (EDGE + 16));
+      if ((road(q.x, q.y) || { out: 0 }).out < 5) continue;
+      put(cyl(.1, .1, 5), 0xdddddd, q, start.h + 2.5);
+      put(box(.1, 1.1, 1.8), crowd[(i + 60) / 10 % 6], { x: q.x + Math.sin(q.yaw) * 9, y: q.y + Math.cos(q.yaw) * 9 }, start.h + 4.4, q.yaw);
+    }
     // the tunnel: a floor, two walls, a roof, lamps and a frame round each mouth
     const flat = (w, h, d, color, x, y, z) => {
       const m = new THREE.Mesh(box(w, h, d), new THREE.MeshBasicMaterial({ color }));
@@ -151,16 +275,21 @@ const MOUNTAIN = (() => {
       for (const side of [-1, 1]) flat(2, ROOF, 1.8, 0xd9d5c8, x, ROOF / 2, z + side * (half + 1));
       flat(.2, .7, half * 2, 0xf2c230, x + end * .75, ROOF + .6, z);
     }
-    // the summit: a lodge, a flag and a beacon
-    const top = H(CX, CY);
-    add(box(10, 5, 8), 0x8a5b43, wx(CX), top + 2.5, wz(CY));
-    add(cone(8, 4, 4), 0xb8483a, wx(CX), top + 7, wz(CY)).rotation.y = Math.PI / 4;
-    circle(CX, CY, 6.5);
-    add(cyl(.2, .2, 14), 0xdddddd, wx(CX + 150), top + 7, wz(CY));
-    add(box(5, 3, .2), 0xd8483c, wx(CX + 150) + 2.6, top + 12.5, wz(CY));
+    // the summit: a lodge and a flag, in the widest space the track leaves there
+    let sx = CX, sy = CY, room = 0;
+    for (let x = CX - 500; x <= CX + 500; x += 20) for (let y = CY - 500; y <= CY + 500; y += 20) {
+      const r = road(x, y), out = r ? r.out : 0;
+      if (out > room && out < 400) { room = out; sx = x; sy = y; }
+    }
+    const top = H(sx, sy);
+    add(box(10, 6, 8), 0x8a5b43, wx(sx), top + 2, wz(sy));
+    add(cone(8, 4, 4), 0xb8483a, wx(sx), top + 7, wz(sy)).rotation.y = Math.PI / 4;
+    circle(sx, sy, 6.5);
+    add(cyl(.2, .2, 12), 0xdddddd, wx(sx), top + 13, wz(sy));
+    add(box(5, 3, .2), 0xd8483c, wx(sx) + 2.6, top + 17.5, wz(sy));
     // a few cabins at the foot
     for (const a of [.4, 1.3, 3.6, 5.5]) { const x = CX + Math.cos(a) * (FOOT + 320), y = CY + Math.sin(a) * (FOOT + 320); house(x, y, 0x8a5b43, 0xa85a48, 7, 6, 4); }
   }
 
-  return { CX, CY, FOOT, HIGH, ROOF, HALF, MOUTH, roads, tunnel, height, cliff, inTunnel, covered, carve, paint, build };
+  return { CX, CY, FOOT, HIGH, ROOF, HALF, MOUTH, roads, tunnel, height, cliff, barrier, lap, inTunnel, covered, carve, paint, paintTrack, build };
 })();

@@ -2,6 +2,7 @@
 const I18N = (() => {
   const texts = {
     en: {
+      lapReady: 'Cross the line', lapRecord: 'Best {time}', lapDone: '🏁 Lap: {time}', lapBest: '🏆 New best lap: {time}!',
       newVersion: 'New version available', update: 'Update',
       together: '👥 Play together', roomHost: 'Host a game', roomJoin: 'Join', roomLeave: 'Leave', roomInput: 'Room code',
       roomHow: 'For two devices on the same Wi-Fi. One hosts, the other types the code.', opening: 'Opening a room…', waiting: 'Type this code on the other device, or scan it with its camera. You can start playing meanwhile.', joining: 'Joining {code}…',
@@ -20,6 +21,7 @@ const I18N = (() => {
       noGl: 'This browser could not start 3D graphics (WebGL).',
     },
     es: {
+      lapReady: 'Cruza la meta', lapRecord: 'Mejor {time}', lapDone: '🏁 Vuelta: {time}', lapBest: '🏆 ¡Nueva mejor vuelta: {time}!',
       newVersion: 'Hay una versión nueva', update: 'Actualizar',
       together: '👥 Jugar juntos', roomHost: 'Crear partida', roomJoin: 'Unirse', roomLeave: 'Salir', roomInput: 'Código de la sala',
       roomHow: 'Para dos dispositivos en el mismo Wi-Fi. Uno crea la partida y el otro escribe el código.', opening: 'Abriendo una sala…', waiting: 'Escribe este código en el otro dispositivo o escanéalo con su cámara. Mientras tanto puedes empezar a jugar.', joining: 'Entrando a {code}…',
