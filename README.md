@@ -22,7 +22,7 @@ Or open `index.html` in any modern browser. No build step.
 | Look around | drag the picture | drag with the mouse |
 | Fullscreen (on iPhone use Share → Add to Home Screen) | ⛶ | |
 
-Slow down and tap **Get off** to walk around as Rethan, Rustin or Yaya, whichever you picked on the first screen (▲ ▼ to walk, ◀ ▶ to turn). Walk up to any car and
+Slow down and tap **Get off** to walk around as Rethan, Rustin, Yaya or Gerliviry, whichever you picked on the first screen (▲ ▼ to walk, ◀ ▶ to turn). Walk up to any car and
 **Get on** appears. Around your starting rug there are coasts with a harbour, a downtown, hills with a lookout, a farm, a
 fairground, a building site and a train that runs a loop (it waits for anything on the line).
 
@@ -62,6 +62,9 @@ all on one timetable. Stand or stop at a station; the button lights up while a c
 **The river:** winds from the snow airport down to the south coast, splits round an island and takes in a stream from the lake.
 Cross it by the bridges, wherever a road or the railway meets it.
 
+**Riding along:** two friends can share a car or a motorbike. The first one in drives and the other is a passenger, who takes over
+when the driver gets out.
+
 **Pets:** on the first screen you can also pick Fifi or Lele, the dogs, or Miscko the cat, or go without. It walks beside you and
 hops up on whatever you get into; a friend you play with sees it too.
 
@@ -94,7 +97,7 @@ Android / desktop Chrome: browser menu → Install app (or Add to Home screen). 
 
 ## Files
 
-`map.js` the original rug, `city.js` the districts around it, `country.js` the countryside, `ferry.js` the coastline, docks and ferries, `net.js` the connection between two devices, `nav.js` minimap and routes, `sfx.js` sounds, `airports.js` the airports and plane model, `mountain.js` the mountain and its race course, `westside.js` the western districts and cable car, `river.js` the river and bridges, `cranes.js` the dock cranes, `viaduct.js` the elevated highway and rail, `cars.js` the ten cars, `pets.js` the pets, `hazards.js` the oil and rocks of a race, `ethan.js` the walking characters, `daynight.js` the clock and lighting, `game.js` driving, cameras and menus.
+`map.js` the original rug, `city.js` the districts around it, `country.js` the countryside, `ferry.js` the coastline, docks and ferries, `net.js` the connection between two devices, `nav.js` minimap and routes, `sfx.js` sounds, `airports.js` the airports and plane model, `mountain.js` the mountain and its race course, `westside.js` the western districts and cable car, `river.js` the river and bridges, `cranes.js` the dock cranes, `viaduct.js` the elevated highway and rail, `cars.js` the ten cars and four motorbikes, `pets.js` the pets, `crossings.js` the barriers at the level crossings, `hazards.js` the oil and rocks of a race, `ethan.js` the walking characters, `daynight.js` the clock and lighting, `game.js` driving, cameras and menus.
 3D rendering by [three.js](https://threejs.org) r160 (MIT), vendored in `vendor/` along with PeerJS and qrcode-generator (both MIT).
 
 `sw.js` lists the files saved for offline play; add new files there.

@@ -1,4 +1,4 @@
-// The ten cars. spot = [rug x, rug y, heading in degrees clockwise from north].
+// The ten cars and the four motorbikes. spot = [rug x, rug y, heading in degrees clockwise from north].
 const CARS = (() => {
   const list = [
     { name: 'White Comet',   kind: 'concept', body: 0xf2f4f6, trim: 0x1f9a6a, spot: [900,366,40],   speed: 46, accel: 26, turn: 2.3 },
@@ -11,6 +11,11 @@ const CARS = (() => {
     { name: 'Green Sprint',  kind: 'sports',  body: 0x35c43a, trim: 0x17301c, spot: [1352,1704,11], speed: 45, accel: 26, turn: 2.4 },
     { name: 'Blue Bolt',     kind: 'bubble',  body: 0x1c43b0, trim: 0x25c3d8, spot: [1452,1731,6],  speed: 44, accel: 27, turn: 2.6 },
     { name: 'Yellow Wasp',   kind: 'racer',   body: 0xf2cc1c, trim: 0x22232a, spot: [1545,1746,2],  speed: 47, accel: 25, turn: 2.3 },
+    // `rough` is how much of its speed a bike keeps off the road (cars keep half)
+    { name: 'Mint Scooter',  kind: 'scooter', bike: true, body: 0x7fd6bd, trim: 0xfff4de, spot: [960,346,40],   speed: 33, accel: 20, turn: 2.8 },
+    { name: 'Street Rocket', kind: 'street',  bike: true, body: 0xd8262c, trim: 0xf4f4f4, spot: [768,1548,2],   speed: 50, accel: 32, turn: 2.4 },
+    { name: 'Iron Cruiser',  kind: 'cruiser', bike: true, body: 0x23232b, trim: 0xe08a2a, spot: [860,1545,0],   speed: 42, accel: 23, turn: 2.1 },
+    { name: 'Mud Hopper',    kind: 'cross',   bike: true, rough: .85, body: 0x3fae3a, trim: 0xf6f23a, spot: [1108,1030,-8], speed: 40, accel: 29, turn: 2.7 },
   ];
 
   // Side outlines as [forward, up] points; the car is about 9 long and faces +z.
@@ -26,7 +31,76 @@ const CARS = (() => {
     bubble:  { w: 4.4, body: [[-4,.8],[4,.8],[4.3,1.6],[2.5,2.4],[-3.5,2.6]], cab: [[-2.2,2.3],[2,2.3],[1,3.6],[-.6,3.9],[-1.8,3.4]] },
   };
 
+  // Motorbikes, about 6 long. Whoever rides sits over z = -.4 with the hands at z = .75, a passenger behind.
+  const SEATS = { rider: [0, .75, -.4], pillion: [0, .85, -1.5], pet: [0, 2.35, -1.55], front: [0, 2.35, .55], rack: [0, 2.3, -2.6] };
+  function bike(car) {
+    const g = new THREE.Group(), wheels = [], front = [], kind = car.kind;
+    const mat = (c, shine = 60) => new THREE.MeshPhongMaterial({ color: c, shininess: shine });
+    const body = mat(car.body, 90), trim = mat(car.trim), black = mat(0x17171b, 10), chrome = mat(0xc9ced6, 110), seat = mat(0x3a2a24, 20);
+    const put = (geo, m, x, y, z, parent = g) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; parent.add(o); return o; };
+    const box = (w, h, d, m, x, y, z, parent) => put(new THREE.BoxGeometry(w, h, d), m, x, y, z, parent);
+    const ball = (r, m, x, y, z, sx, sy, sz, parent) => { const o = put(new THREE.SphereGeometry(r, 16, 12), m, x, y, z, parent); o.scale.set(sx, sy, sz); return o; };
+    // a tube from one point to another
+    const bar = (a, b, r, m, parent) => {
+      const p = new THREE.Vector3(...a), q = new THREE.Vector3(...b), o = put(new THREE.CylinderGeometry(r, r, p.distanceTo(q), 10), m, 0, 0, 0, parent);
+      o.position.copy(p).add(q).multiplyScalar(.5); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), q.sub(p).normalize());
+      return o;
+    };
+    const small = kind === 'scooter', cross = kind === 'cross', R = small ? .8 : cross ? 1.1 : 1.05, zf = small ? 2 : kind === 'cruiser' ? 2.55 : 2.2, zr = small ? -1.8 : -2.1;
+    // everything that turns with the handlebar hangs from one pivot over the front wheel
+    const fork = new THREE.Group(); fork.position.set(0, 0, zf); g.add(fork); front.push(fork);
+    const wheel = (parent, z) => {
+      const spin = new THREE.Group(); spin.position.set(0, R, z); parent.add(spin); wheels.push(spin);
+      const wide = cross ? .2 : small ? .22 : .27;
+      put(new THREE.TorusGeometry(R - wide * .8, wide, 10, 24), black, 0, 0, 0, spin).rotation.y = Math.PI / 2;
+      put(new THREE.CylinderGeometry(.24, .24, .4, 12), chrome, 0, 0, 0, spin).rotation.z = Math.PI / 2;
+      for (let i = 0; i < 5; i++) { const s = box(.08, (R - .2) * 2, .1, chrome, 0, 0, 0, spin); s.rotation.x = i * Math.PI / 5; }
+      if (cross) for (let i = 0; i < 14; i++) { const k = box(.4, .14, .16, black, 0, Math.cos(i * .4488) * R, Math.sin(i * .4488) * R, spin); k.rotation.x = i * .4488; }
+    };
+    wheel(fork, 0); wheel(g, zr);
+    const hy = 3.05, hz = .8 - zf;      // the handlebar, seen from the pivot
+    for (const s of [-1, 1]) {
+      bar([s * .32, R, 0], [s * .3, hy - .2, hz + .1], .09, chrome, fork);
+      bar([s * .25, hy - .1, hz], [s * .95, hy, hz - .1], .07, chrome, fork);
+      bar([s * .75, hy - .02, hz - .07], [s * 1.12, hy + .02, hz - .13], .12, black, fork);
+      if (kind !== 'cross') { bar([s * .6, hy, hz], [s * .85, hy + .55, hz + .1], .035, black, fork); ball(.2, black, s * .88, hy + .62, hz + .1, 1.1, .8, .3, fork); }
+    }
+    const lamp = (y, z, r) => { ball(r, black, 0, y, z, 1, 1, .7, fork); put(new THREE.CylinderGeometry(r * .8, r * .8, .1, 14), new THREE.MeshBasicMaterial({ color: 0xfff6c0 }), 0, y, z + r * .7, fork).rotation.x = Math.PI / 2; };
+    const tail = (y, z) => box(.5, .2, .12, new THREE.MeshBasicMaterial({ color: 0xe0362c }), 0, y, z);
+
+    if (small) {
+      ball(.95, body, 0, 1.6, -1.6, .72, .72, 1.25); box(1.3, .2, 2.2, body, 0, .8, .2);               // the rounded back and the footboard
+      const shield = box(1.5, 1.9, .16, body, 0, 1.75, 1.05); shield.rotation.x = -.25; box(.25, 1.7, .06, trim, 0, 1.75, 1.16).rotation.x = -.25;
+      ball(.9, trim, 0, 2.2, -1, .6, .22, 1.35); ball(.62, body, 0, R + .35, 0, .5, .75, 1.2, fork);
+      lamp(2.7, hz + .5, .3); tail(1.7, -2.75); box(.9, .08, .8, chrome, 0, 2.15, -2.55);
+    } else {
+      box(.8, .8, 1.3, chrome, 0, 1.15, -.1); for (const y of [.95, 1.2, 1.45]) box(.95, .08, 1.1, black, 0, y, -.05);      // the engine
+      bar([0, 2.3, 1.2], [0, .8, .7], .1, cross ? body : black); bar([0, .75, .7], [0, .75, -1], .1, black);
+      for (const s of [-1, 1]) { bar([s * .28, 1, -.9], [s * .3, R, zr], .1, cross ? chrome : black); bar([s * .4, 1, -.1], [s * .85, 1, -.1], .06, black); }
+      if (kind === 'street') {
+        ball(.8, body, 0, 2.2, .45, .6, .6, 1.05); ball(.8, body, 0, 1.75, 1.5, .62, .95, .9); box(.16, .5, 1.6, trim, 0, 2.55, .45);
+        const glass = ball(.55, mat(0x2b3a52, 120), 0, 2.65, 1.55, .75, .7, .8); glass.rotation.x = -.4;
+        ball(.7, seat, 0, 2.05, -.75, .5, .25, 1.1); const end = ball(.7, body, 0, 2.3, -2, .45, .3, 1.3); end.rotation.x = .25;
+        box(.5, .5, 2.6, trim, 0, 1.15, .1); bar([.55, .75, -.6], [.6, 1.4, -2.6], .16, chrome); tail(2.55, -2.85); lamp(2, .35, .26);
+        ball(.6, body, 0, R + .5, .05, .45, .7, 1.25, fork);
+      } else if (kind === 'cruiser') {
+        ball(.8, trim, 0, 2.15, .4, .62, .55, 1.2); ball(.9, seat, 0, 1.95, -.7, .75, .3, 1); ball(.7, seat, 0, 2.15, -1.7, .6, .28, .9);
+        for (const s of [-1, 1]) { bar([s * .55, .75, .3], [s * .6, .7, -2.9], .15, chrome); box(.45, .85, 1.3, seat, s * .68, 1.5, -2); }
+        const guard = ball(1.2, body, 0, 1.25, zr, .36, .95, 1.1); guard.position.y = 1.35; ball(1.15, body, 0, R + .2, 0, .32, .95, 1.05, fork);
+        lamp(2.5, hz + .75, .36); tail(1.9, -3.35);
+      } else {
+        ball(.75, body, 0, 2.25, .5, .5, .5, 1.05); const long = box(.55, .22, 3, black, 0, 2.35, -1.1); long.rotation.x = .06;
+        for (const s of [-1, 1]) { const side = box(.08, .9, 1.3, trim, s * .48, 1.95, .75); side.rotation.x = .3; box(.08, .7, 1.1, body, s * .36, 1.95, -1.75); }
+        const fender = box(.5, .1, 1.9, body, 0, R + 1.35, .35, fork); fender.rotation.x = .12; const back = box(.45, .1, 1.5, body, 0, 2.55, -2.9); back.rotation.x = .3;
+        box(.75, .85, .1, trim, 0, 2.75, hz + .55, fork); bar([.45, 1.1, .2], [.5, 1.9, -2.6], .13, chrome); tail(2.55, -3.6);
+      }
+    }
+    g.userData = { wheels, front, seats: SEATS };
+    return g;
+  }
+
   function make(car) {
+    if (car.bike) return bike(car);
     const s = SHAPES[car.kind], g = new THREE.Group(), wheels = [], front = [];
     const mat = (c, shine = 60) => new THREE.MeshPhongMaterial({ color: c, shininess: shine });
     const body = mat(car.body), trim = mat(car.trim), glass = mat(0x2b3a52, 120), black = mat(0x17171b, 10), chrome = mat(0xc9ced6, 100);

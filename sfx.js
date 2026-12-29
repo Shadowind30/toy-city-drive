@@ -59,6 +59,7 @@ const SFX = (() => {
     chuff(vol) { noise(.12, 700, .18 * vol); },
     crumble() { noise(.35, 420, .55); noise(.5, 160, .5, .06); for (const when of [.1, .2, .33]) noise(.06, 900, .25, when); },
     skid() { noise(.7, 1900, .22); noise(.5, 2600, .12, .1); },
+    bell(vol) { tone(1050, .22, { type: 'triangle', vol: .16 * vol, to: 1030 }); },
     beep(go) { tone(go ? 880 : 440, go ? .7 : .22, { vol: .16 }); },
     fanfare() { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, i === 5 ? .6 : .15, { vol: .13, when: i * .14 })); },
     chime() { [660, 880, 1320].forEach((f, i) => tone(f, .18, { type: 'sine', vol: .2, when: i * .12 })); },

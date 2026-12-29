@@ -6,12 +6,13 @@ const I18N = (() => {
       duelSet: 'Ready…', duelGo: 'GO!', duelHud: '{place}  Lap {lap}/{laps}', first: '🥇 1st', second: '🥈 2nd', you: 'You', youWin: '🏆 You win!', theyWin: '🏁 {name} wins!', stillRacing: 'still racing…', leftRace: 'left the race', theyDone: '{name} has finished! Keep going.', theyCalled: '{name} is at the race meeting point 🚦',
       lapReady: 'Cross the line', lapRecord: 'Best {time}', lapDone: '🏁 Lap: {time}', lapBest: '🏆 New best lap: {time}!',
       whoPet: 'Bring a pet, if you like', petNone: 'No pet',
+      getOnBike: '🏍 Get on {name}', rideWith: '👥 Ride with {name}', passengerCar: '{name} is driving. Enjoy the ride!', yourTurn: 'You are driving now!',
       newVersion: 'New version available', update: 'Update',
       together: '👥 Play together', roomHost: 'Host a game', roomJoin: 'Join', roomLeave: 'Leave', roomInput: 'Room code',
       roomHow: 'For two devices on the same Wi-Fi. One hosts, the other types the code.', opening: 'Opening a room…', waiting: 'Type this code on the other device, or scan it with its camera. You can start playing meanwhile.', joining: 'Joining {code}…',
       friendOn: 'You are playing together! Pick a car.', friendIn: '👥 Your friend is here.', friendLost: 'Your friend is no longer connected.', passenger: 'Your friend is driving the train. Enjoy the ride!', friendAway: 'Your friend has paused.', carTaken: 'Your friend already has that one.',
       noRoom: 'There is no room with that code.', noLink: 'The devices could not reach each other. Check that both are on the same Wi-Fi.', offline: 'Could not reach the matchmaking service. Check the internet connection.', roomFull: 'That room already has two players.', versions: 'The two devices have different versions of the game. Reload it on both.', lost: 'The connection was lost. The same code still works while the host is there.', shortCode: 'The code has {n} characters.',
-      who: 'Pick your character', pick: 'Pick your car', cars: '🚗 Cars', map: '🗺 Map', bird: '🎥 Bird view', three: '🎥 3D view',
+      who: 'Pick your character', pick: 'Pick your car or bike', cars: '🚗 Cars', map: '🗺 Map', bird: '🎥 Bird view', three: '🎥 3D view',
       getOff: '🚶 Get off', getOn: '🚗 Get on {name}', getOnTrain: '🚂 Get on the train', blocked: 'Something is on the track.', sail: '⛴ Sail to {name}', plane: 'Plane', heli: 'Helicopter', getOnHeli: '🚁 Get on the helicopter', departing: '✈ A flight is about to leave.', liftFirst: 'Lift off with ⤒ first.',
       howToHover: '⤒ ⤓ go up and down, ▲ ▼ forwards and back. Land on open ground to get off.', getOnPlane: '✈ Get on the plane', climb: 'Climb', dive: 'Descend',
       howToFly: 'Speed up with ▲, then hold ⤒ to take off. Land on a runway.', findRunway: 'You can only come down at an airport.', crane: '🏗 Crane ride', cable: '🚡 Cable car to {name}',
@@ -28,12 +29,13 @@ const I18N = (() => {
       duelSet: 'Listos…', duelGo: '¡YA!', duelHud: '{place}  Vuelta {lap}/{laps}', first: '🥇 1.º', second: '🥈 2.º', you: 'Tú', youWin: '🏆 ¡Ganaste!', theyWin: '🏁 ¡Ganó {name}!', stillRacing: 'aún en carrera…', leftRace: 'salió de la carrera', theyDone: '¡{name} ya llegó! Sigue hasta la meta.', theyCalled: '{name} está en el punto de encuentro de carreras 🚦',
       lapReady: 'Cruza la meta', lapRecord: 'Mejor {time}', lapDone: '🏁 Vuelta: {time}', lapBest: '🏆 ¡Nueva mejor vuelta: {time}!',
       whoPet: 'Lleva una mascota, si quieres', petNone: 'Sin mascota',
+      getOnBike: '🏍 Subir: {name}', rideWith: '👥 Ir con {name}', passengerCar: '{name} conduce. ¡Disfruta el paseo!', yourTurn: '¡Ahora conduces tú!',
       newVersion: 'Hay una versión nueva', update: 'Actualizar',
       together: '👥 Jugar juntos', roomHost: 'Crear partida', roomJoin: 'Unirse', roomLeave: 'Salir', roomInput: 'Código de la sala',
       roomHow: 'Para dos dispositivos en el mismo Wi-Fi. Uno crea la partida y el otro escribe el código.', opening: 'Abriendo una sala…', waiting: 'Escribe este código en el otro dispositivo o escanéalo con su cámara. Mientras tanto puedes empezar a jugar.', joining: 'Entrando a {code}…',
       friendOn: '¡Están jugando juntos! Elige un carro.', friendIn: '👥 Llegó tu amigo.', friendLost: 'Tu amigo ya no está conectado.', passenger: 'Tu amigo conduce el tren. ¡Disfruta el paseo!', friendAway: 'Tu amigo está en pausa.', carTaken: 'Tu amigo ya tiene ese.',
       noRoom: 'No hay ninguna sala con ese código.', noLink: 'Los dispositivos no pudieron conectarse. Revisa que ambos estén en el mismo Wi-Fi.', offline: 'No se pudo contactar el servicio de salas. Revisa la conexión a internet.', roomFull: 'Esa sala ya tiene dos jugadores.', versions: 'Los dos dispositivos tienen versiones distintas del juego. Recárgalo en ambos.', lost: 'Se perdió la conexión. El mismo código sirve mientras siga quien creó la partida.', shortCode: 'El código tiene {n} caracteres.',
-      who: 'Elige tu personaje', pick: 'Elige tu carro', cars: '🚗 Carros', map: '🗺 Mapa', bird: '🎥 Vista aérea', three: '🎥 Vista 3D',
+      who: 'Elige tu personaje', pick: 'Elige tu carro o moto', cars: '🚗 Carros', map: '🗺 Mapa', bird: '🎥 Vista aérea', three: '🎥 Vista 3D',
       getOff: '🚶 Bajar', getOn: '🚗 Subir: {name}', getOnTrain: '🚂 Subir al tren', blocked: 'Hay algo en la vía.', sail: '⛴ Navegar a {name}', plane: 'Avión', heli: 'Helicóptero', getOnHeli: '🚁 Subir al helicóptero', departing: '✈ Un vuelo está por salir.', liftFirst: 'Primero despega con ⤒.',
       howToHover: '⤒ ⤓ para subir y bajar, ▲ ▼ para avanzar y retroceder. Aterriza en terreno libre para bajarte.', getOnPlane: '✈ Subir al avión', climb: 'Subir', dive: 'Bajar',
       howToFly: 'Acelera con ▲ y mantén ⤒ para despegar. Aterriza en una pista.', findRunway: 'Solo puedes bajar en un aeropuerto.', crane: '🏗 Paseo en grúa', cable: '🚡 Teleférico a {name}',
@@ -48,7 +50,7 @@ const I18N = (() => {
   };
   const carNames = {
     es: ['Cometa Blanco', 'Bus Naranja', 'Camioneta Roja', 'Llama Azul', 'Fantasma Plateado', 'Patrulla Negra',
-      'Camión Mostaza', 'Rayo Verde', 'Centella Azul', 'Avispa Amarilla'],
+      'Camión Mostaza', 'Rayo Verde', 'Centella Azul', 'Avispa Amarilla', 'Scooter Menta', 'Cohete Urbano', 'Crucero de Hierro', 'Saltabarros'],
   };
 
   const stationNames = {

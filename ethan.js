@@ -1,4 +1,4 @@
-// The walking characters: Rethan, Rustin and Yaya, a plush kitten. Rethan is about 4.6 units tall; all face +z.
+// The walking characters: Rethan, Rustin, Gerliviry and Yaya, a plush kitten. Rethan is about 4.6 units tall; all face +z.
 const ETHAN = (() => {
   // `spare` is what the second one wears when both players pick the same character
   const people = [
@@ -8,6 +8,8 @@ const ETHAN = (() => {
       spare: { shirt: 0x2f6fd0, pants: 0xd9c79a, slippers: 0x8a4a2a } },
     { name: 'Yaya', tall: 1, plush: true, fur: 0x4b4560, cream: 0xf6efe0, dress: 0x1f1c2e, trim: 0xb79be8, dots: '#e9dcff',
       spare: { fur: 0x9a93a6, dress: 0x6b2347, trim: 0xf7b6cf, dots: '#ffe3ee' } },
+    { name: 'Gerliviry', tall: 1.1, skin: 0x4a2c1d, lip: 0x7a4038, hair: 0x120d0c, shirt: 0xf07a1c, pants: 0x17171a, summer: true, hoodie: true, crocs: 0xf4f2ec,
+      spare: { shirt: 0x1f9a94, pants: 0x4a4f5c, crocs: 0xf2c230 } },
   ];
 
   // horizontal stripes, listed from the top: 'P' plain shirt, 'S' a thin-striped band
@@ -109,6 +111,15 @@ const ETHAN = (() => {
       if (who.summer) {   // shorts, bare legs and plain slippers
         put(cyl(.29, .28, .8), pants, 0, -.37, 0, leg);
         put(cyl(.19, .14, .95), skin, 0, -1.2, 0, leg);
+        if (who.crocs) {   // roomy clogs with holes in the top and a strap behind the heel
+          const clog = mat(who.crocs);
+          put(box(.5, .16, .92), clog, 0, -1.77, .12, leg);
+          const top = put(ball(.3), clog, 0, -1.68, .3, leg); top.scale.set(.84, .75, 1.05);
+          for (const [x, y, z] of [[0, .215, .3], [-.12, .19, .34], [.12, .19, .34], [-.06, .17, .46], [.06, .17, .46], [0, .2, .4]]) put(ball(.032), dark, x, -1.68 + y, z, leg);
+          const strap = put(new THREE.TorusGeometry(.24, .04, 6, 14, Math.PI), clog, 0, -1.58, -.06, leg); strap.rotation.set(-Math.PI / 2, 0, 0); strap.scale.y = 1.15;
+          for (const s of [-1, 1]) put(ball(.05), dark, s * .25, -1.6, .02, leg);
+          return leg;
+        }
         const slipper = mat(who.slippers);
         put(box(.36, .17, .7), skin, 0, -1.66, .12, leg);
         put(box(.46, .1, .84), slipper, 0, -1.8, .12, leg);
@@ -130,7 +141,9 @@ const ETHAN = (() => {
     const sleeve = who.summer ? shirt : striped([['P', 3], ['S', 2], ['P', 2], ['S', 2], ['P', 2]], who);
     const arms = [-1, 1].map(side => {
       const arm = pivot(side * .66, 3.3);
-      if (who.summer) {   // short sleeves
+      if (who.hoodie) {   // long, loose sleeves with a cuff
+        put(cyl(.23, .19, 1.25), shirt, 0, -.58, 0, arm); put(cyl(.17, .17, .14), shirt, 0, -1.23, 0, arm);
+      } else if (who.summer) {   // short sleeves
         put(cyl(.23, .22, .6), shirt, 0, -.25, 0, arm);
         put(cyl(.16, .13, .9), skin, 0, -.9, 0, arm);
       } else put(cyl(.2, .14, 1.35), [sleeve, shirt, shirt], 0, -.62, 0, arm);
@@ -139,6 +152,12 @@ const ETHAN = (() => {
       return arm;
     });
 
+    if (who.hoodie) {   // the hood lying on the back, a pouch in front and two strings
+      const hood = put(new THREE.TorusGeometry(.4, .17, 10, 20), shirt, 0, 3.5, -.1); hood.rotation.x = Math.PI / 2 - .3; hood.scale.set(1.05, .95, 1);
+      put(ball(.42), shirt, 0, 3.32, -.42).scale.set(1, .85, .55);
+      put(box(.72, .42, .12), shirt, 0, 2.35, .36); for (const s of [-1, 1]) { const slit = put(box(.03, .34, .02), dark, s * .33, 2.37, .425); slit.rotation.z = s * .25; put(cyl(.022, .022, .42), white, s * .13, 3.14, .385); }
+      put(cyl(.58, .57, .14), shirt, 0, 2.02, 0).scale.z = .67;
+    }
     put(cyl(.2, .22, .3), skin, 0, 3.55, 0);
     put(ball(.66), skin, 0, 4.12, 0).scale.set(.95, 1.05, .95);
     for (const x of [-.63, .63]) put(ball(.15), skin, x, 4.08, 0);
@@ -161,12 +180,19 @@ const ETHAN = (() => {
     return g;
   }
 
+  // astride a motorbike: legs forward and apart, hands on the bar, or round the one in front
+  function sit(mesh, behind = false) {
+    const { legs, arms } = mesh.userData;
+    legs.forEach((l, i) => { l.rotation.x = -.85; l.rotation.z = (i ? 1 : -1) * .3; });
+    arms.forEach(a => { a.rotation.x = behind ? -1.05 : -1.2; });
+  }
+
   // swing is -1..1 through a stride, 0 when standing
   function pose(mesh, swing) {
     const { legs, arms } = mesh.userData;
-    legs.forEach((l, i) => { l.rotation.x = (i ? -1 : 1) * swing * .6; });
+    legs.forEach((l, i) => { l.rotation.x = (i ? -1 : 1) * swing * .6; l.rotation.z = 0; });
     arms.forEach((a, i) => { a.rotation.x = (i ? 1 : -1) * swing * .7; });
   }
 
-  return { people, make, pose };
+  return { people, make, pose, sit };
 })();

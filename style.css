@@ -90,3 +90,6 @@ button{font:inherit;font-weight:800;border:0;cursor:pointer;color:#23304a;backgr
 #pets button{touch-action:manipulation;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px 4px 8px;font-size:13px;min-width:0}
 #pets button[aria-pressed=true]{outline:4px solid #ffcf33}
 #pets img{width:100%;max-width:110px;aspect-ratio:4/3}
+#cars button{position:relative}
+#cars button.shared::after{content:'👥';position:absolute;top:6px;right:8px;font-size:18px}
+@media (max-width:480px){#people{gap:7px}#people button{padding:4px 2px 8px}#people span{font-size:12px}}
