@@ -74,3 +74,15 @@ button{font:inherit;font-weight:800;border:0;cursor:pointer;color:#23304a;backgr
 #roomQr{width:180px;height:180px;border-radius:12px;margin:10px auto 14px;display:block;image-rendering:pixelated;background:#fff}
 #cars button:disabled{opacity:.45}
 #lap{position:fixed;right:calc(8px + env(safe-area-inset-right));top:calc(98px + env(safe-area-inset-top));padding:6px 10px;border-radius:10px;background:#14233ab3;color:#fff;font-weight:800;font-size:15px;line-height:1.4;text-align:right;white-space:pre-line;font-variant-numeric:tabular-nums;pointer-events:none}
+#duel{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(172px + env(safe-area-inset-bottom));width:min(340px,calc(100vw - 24px));padding:12px;border-radius:18px;background:#14233ae6;color:#fff;text-align:center;font-size:15px;line-height:1.5;white-space:pre-line}
+#duelStart{display:flex;gap:8px;margin-top:10px}
+#duelStart[hidden]{display:none}
+#duelStart button{flex:1;min-height:52px;background:#ffcf33;font-size:16px}
+#duelQuit{position:fixed;right:calc(8px + env(safe-area-inset-right));top:calc(156px + env(safe-area-inset-top));min-height:44px;padding:0 12px;font-size:13px}
+#count{position:fixed;z-index:7;left:0;right:0;top:30%;text-align:center;font-size:min(34vw,170px);line-height:1;font-weight:900;font-style:italic;color:#ffcf33;-webkit-text-stroke:3px #14233a;text-shadow:0 8px 0 #0004;pointer-events:none}
+#count.go{color:#5be36f}
+#count.word{font-size:min(17vw,90px)}
+#result{position:fixed;z-index:7;left:50%;top:26%;transform:translateX(-50%);width:min(340px,calc(100vw - 32px));padding:20px;border-radius:22px;background:#14233af2;color:#fff;text-align:center;box-shadow:0 8px 30px #0008}
+#resultTitle{font-size:28px;font-weight:900}
+#resultTimes{margin:12px 0 16px;font-size:18px;line-height:1.7;white-space:pre-line;font-variant-numeric:tabular-nums}
+#result button{min-height:48px;padding:0 36px;background:#ffcf33;font-size:16px}

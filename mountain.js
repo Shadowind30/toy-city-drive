@@ -78,11 +78,23 @@ const MOUNTAIN = (() => {
     return { p: all[best], out, along: best < COUNT ? best / COUNT : null };
   }
 
+  // a place on the circuit: how far round it (0 to 1) and how far to the left of its middle
+  const spot = (along, off = 0) => {
+    const p = track[((Math.round(along * COUNT) % COUNT) + COUNT) % COUNT];
+    return { x: p.x + Math.cos(p.yaw) * off, y: p.y - Math.sin(p.yaw) * off, h: p.h, yaw: p.yaw };
+  };
+
+  // ---------- the meeting point ----------
+  // a round yard outside the ring road, on the side of the city, where two players meet before a race
+  const OUT = 156 * Math.PI / 180, from = r => [CX + Math.cos(OUT) * r, CY + Math.sin(OUT) * r];
+  const meet = { x: from(3040)[0], y: from(3040)[1], r: 150 };
+
   // ---------- roads ----------
   const smooth = (list, every) => list.filter((_, i) => i % every === 0).map(p => [p.x, p.y]);
   const circuit = { w: ROAD, p: [...smooth(track, 5), [track[0].x, track[0].y]] };
   const ringRoad = { w: 110, p: Array.from({ length: 133 }, (_, i) => { const a = i / 132 * Math.PI * 2, r = FOOT + 150; return [CX + Math.cos(a) * r, CY + Math.sin(a) * r]; }) };
   const roads = [circuit, ringRoad, ...links.map(l => ({ w: LINK, p: [...smooth(l, 5), [l[70].x, l[70].y]] })),
+    { w: 100, p: [from(2750), from(2850), from(2950)] }, { w: meet.r * 2, p: [from(3035), from(3040), from(3045)] },
     // the ways into the tunnel
     ...[-1, 1].map(side => ({ w: 100, p: [[CX + side * FOOT, CY], [CX + side * (FOOT + 75), CY], [CX + side * (FOOT + 150), CY]] }))];
   CITY.roads.push(...roads,
@@ -187,6 +199,18 @@ const MOUNTAIN = (() => {
     for (let i = 40; i < COUNT - 30; i += 90) at(i, 0, () => { ctx.beginPath(); ctx.moveTo(0, 42); ctx.lineTo(20, 8); ctx.lineTo(7, 8); ctx.lineTo(7, -36); ctx.lineTo(-7, -36); ctx.lineTo(-7, 8); ctx.lineTo(-20, 8); ctx.fill(); });
     ctx.fillStyle = '#f4f4f4';
     for (let n = 0; n < 8; n++) at(-4 - n * 4, n % 2 ? 28 : -28, () => { ctx.fillRect(-20, 0, 40, 4); ctx.fillRect(-20, -22, 4, 24); ctx.fillRect(16, -22, 4, 24); });
+    // the meeting point: a chequered rim and a bay for each player
+    ctx.save(); ctx.translate(meet.x, meet.y); ctx.rotate(OUT);
+    ctx.beginPath(); ctx.arc(0, 0, meet.r - 4, 0, 7); ctx.fillStyle = '#54576a'; ctx.fill();
+    for (const [r, shift] of [[meet.r - 10, 0], [meet.r - 22, 1]]) for (let i = 0; i < 60; i++) {
+      ctx.beginPath(); ctx.arc(0, 0, r, i * Math.PI / 30, (i + 1) * Math.PI / 30);
+      ctx.strokeStyle = (i + shift) % 2 ? '#17171b' : '#f4f4f4'; ctx.lineWidth = 12; ctx.stroke();
+    }
+    for (const [side, color] of [[-1, '#ffcf33'], [1, '#35d0ff']]) {
+      ctx.fillStyle = color + '55'; ctx.fillRect(-62, side * 48 - 32, 124, 64);
+      ctx.strokeStyle = color; ctx.lineWidth = 6; ctx.strokeRect(-62, side * 48 - 32, 124, 64);
+    }
+    ctx.restore();
     at(0, 0, () => { for (let c = -5; c < 5; c++) for (let r = 0; r < 3; r++) { ctx.fillStyle = (c + r) % 2 ? '#17171b' : '#f4f4f4'; ctx.fillRect(c * 11, r * 11, 11, 11); } });
     ctx.restore();
   }
@@ -275,6 +299,18 @@ const MOUNTAIN = (() => {
       for (const side of [-1, 1]) flat(2, ROOF, 1.8, 0xd9d5c8, x, ROOF / 2, z + side * (half + 1));
       flat(.2, .7, half * 2, 0xf2c230, x + end * .75, ROOF + .6, z);
     }
+    // the meeting point: a gate where the lane comes in, and flags round the rest of it
+    const yard = (r, a) => ({ x: meet.x + Math.cos(OUT + a) * r, y: meet.y + Math.sin(OUT + a) * r, yaw: -OUT });
+    for (const side of [-1, 1]) {
+      const q = { x: from(2892)[0] - Math.sin(OUT) * side * 68, y: from(2892)[1] + Math.cos(OUT) * side * 68 };
+      put(box(.9, 8, .9), 0x33333d, q, 4, -OUT); circle(q.x, q.y, .7);
+    }
+    for (let n = -4; n < 4; n++) for (const row of [0, 1]) put(box(.7, 1, 1.8), (n + row) % 2 ? 0x17171b : 0xf4f2ea,
+      { x: from(2892)[0] - Math.sin(OUT) * (n + .5) * 18, y: from(2892)[1] + Math.cos(OUT) * (n + .5) * 18 }, 7.5 + row, -OUT);
+    for (let n = 0; n <= 10; n++) {
+      const q = yard(meet.r + 14, (n / 10 - .5) * 4.4);
+      put(cyl(.12, .12, 6), 0xdddddd, q, 3); put(box(1.9, 1.2, .1), crowd[n % 6], { x: q.x + 10, y: q.y }, 5.3, 0); circle(q.x, q.y, .3);
+    }
     // the summit: a lodge and a flag, in the widest space the track leaves there
     let sx = CX, sy = CY, room = 0;
     for (let x = CX - 500; x <= CX + 500; x += 20) for (let y = CY - 500; y <= CY + 500; y += 20) {
@@ -291,5 +327,5 @@ const MOUNTAIN = (() => {
     for (const a of [.4, 1.3, 3.6, 5.5]) { const x = CX + Math.cos(a) * (FOOT + 320), y = CY + Math.sin(a) * (FOOT + 320); house(x, y, 0x8a5b43, 0xa85a48, 7, 6, 4); }
   }
 
-  return { CX, CY, FOOT, HIGH, ROOF, HALF, MOUTH, roads, tunnel, height, cliff, barrier, lap, inTunnel, covered, carve, paint, paintTrack, build };
+  return { CX, CY, FOOT, HIGH, ROOF, HALF, MOUTH, roads, tunnel, height, cliff, barrier, lap, spot, meet, inTunnel, covered, carve, paint, paintTrack, build };
 })();

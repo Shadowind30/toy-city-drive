@@ -67,6 +67,9 @@ hairpins to the summit and down again. Follow the arrows; crossing the finish li
 Lanes at both ends of the finishing straight join the ring road round the foot. A tunnel runs straight through underneath,
 and the ferry calls at the eastern shore.
 
+**Racing a friend:** while playing together, both park at the meeting point (🚦 on the map), the round yard on the city side of the
+mountain. Either one then starts a race of one or three laps: both cars go to the grid, both screens count down, and the first home wins.
+
 **Cranes:** every dock has one, busy shifting a container. Stop on the yellow ring on the pier and tap **Crane ride**
 (`G`) to be lifted and swung over the sea.
 

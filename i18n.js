@@ -2,6 +2,8 @@
 const I18N = (() => {
   const texts = {
     en: {
+      duelPlace: '🏁 Race meeting point', duelAlone: 'You need a second player: tap Cars, then Play together.', duelOnFoot: 'Get in a car to race.', duelWait: '✅ You\n⏳ Waiting for {name} to park here…', duelReady: '✅ You   ✅ {name}', duelLap1: '1 lap', duelLaps: '{n} laps', duelQuit: '✖ Leave the race',
+      duelSet: 'Ready…', duelGo: 'GO!', duelHud: '{place}  Lap {lap}/{laps}', first: '🥇 1st', second: '🥈 2nd', you: 'You', youWin: '🏆 You win!', theyWin: '🏁 {name} wins!', stillRacing: 'still racing…', leftRace: 'left the race', theyDone: '{name} has finished! Keep going.', theyCalled: '{name} is at the race meeting point 🚦',
       lapReady: 'Cross the line', lapRecord: 'Best {time}', lapDone: '🏁 Lap: {time}', lapBest: '🏆 New best lap: {time}!',
       newVersion: 'New version available', update: 'Update',
       together: '👥 Play together', roomHost: 'Host a game', roomJoin: 'Join', roomLeave: 'Leave', roomInput: 'Room code',
@@ -21,6 +23,8 @@ const I18N = (() => {
       noGl: 'This browser could not start 3D graphics (WebGL).',
     },
     es: {
+      duelPlace: '🏁 Punto de encuentro de carreras', duelAlone: 'Falta un segundo jugador: toca Carros y luego Jugar juntos.', duelOnFoot: 'Súbete a un carro para competir.', duelWait: '✅ Tú\n⏳ Esperando a que {name} se estacione aquí…', duelReady: '✅ Tú   ✅ {name}', duelLap1: '1 vuelta', duelLaps: '{n} vueltas', duelQuit: '✖ Salir de la carrera',
+      duelSet: 'Listos…', duelGo: '¡YA!', duelHud: '{place}  Vuelta {lap}/{laps}', first: '🥇 1.º', second: '🥈 2.º', you: 'Tú', youWin: '🏆 ¡Ganaste!', theyWin: '🏁 ¡Ganó {name}!', stillRacing: 'aún en carrera…', leftRace: 'salió de la carrera', theyDone: '¡{name} ya llegó! Sigue hasta la meta.', theyCalled: '{name} está en el punto de encuentro de carreras 🚦',
       lapReady: 'Cruza la meta', lapRecord: 'Mejor {time}', lapDone: '🏁 Vuelta: {time}', lapBest: '🏆 ¡Nueva mejor vuelta: {time}!',
       newVersion: 'Hay una versión nueva', update: 'Actualizar',
       together: '👥 Jugar juntos', roomHost: 'Crear partida', roomJoin: 'Unirse', roomLeave: 'Salir', roomInput: 'Código de la sala',
