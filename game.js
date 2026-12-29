@@ -165,8 +165,30 @@
     return false;
   }
 
+  // With a friend, one device runs the train and the other follows: whoever is aboard, the first of the two if both
+  // are, and the host's when it runs on its own. If that device goes quiet the other carries on by itself.
+  let conductor = true;
+  function chooseConductor() {
+    const me = player === train, they = friend.here && friend.carried === 't';
+    if (!NET.on || NET.quiet) conductor = true;
+    else if (me !== they) conductor = me;
+    else if (!me) conductor = NET.hosting;
+  }
+  // what the device that runs it says about the train
+  function followTrain([d, v, waiting]) {
+    // both got on at the same moment: the host drives
+    if (conductor && player === train && friend.carried === 't' && !NET.hosting) conductor = false;
+    if (conductor) return;
+    const gap = ((d - trainD) % trackLength + trackLength * 1.5) % trackLength - trackLength / 2;
+    trainD = (trainD + (Math.abs(gap) > 25 ? gap : gap * .25) + trackLength) % trackLength;
+    train.v = v; train.waiting = !!waiting;
+  }
+
   function runTrain(dt) {
-    if (player === train) {
+    chooseConductor();
+    if (!conductor) {
+      // it keeps the speed it was last told
+    } else if (player === train) {
       // ridden: the arrows work the throttle and the brake, and the track does the steering
       if (keys.up) train.v += (train.v < 0 ? 24 : 9) * dt;
       else if (keys.down) train.v -= (train.v > 0 ? 24 : 7) * dt;
@@ -174,12 +196,14 @@
       train.v = Math.max(-10, Math.min(28, train.v));
     } else {
       // on its own it also waits for Rethan beside it, so that he can climb aboard
-      const near = player === ethan && trainCircles.some(c => Math.abs(c.y - ethan.y) < 4 && Math.hypot(ethan.x - c.x, ethan.z - c.z) < 6);
+      const near = [player === ethan && ethan, friend.walking && friend].some(o => o && trainCircles.some(c => Math.abs(c.y - o.y) < 4 && Math.hypot(o.x - c.x, o.z - c.z) < 6));
       train.v = near ? 0 : 13;
     }
-    const dir = train.v < 0 ? -1 : 1;
-    train.waiting = lineBlocked(dir > 0 ? trainD : trainD - TAIL, dir, 12 + Math.abs(train.v) * .4);
-    if (train.waiting) train.v = 0;
+    if (conductor) {
+      const dir = train.v < 0 ? -1 : 1;
+      train.waiting = lineBlocked(dir > 0 ? trainD : trainD - TAIL, dir, 12 + Math.abs(train.v) * .4);
+      if (train.waiting) train.v = 0;
+    }
     trainD = (trainD + train.v * dt + trackLength) % trackLength;
 
     trainCircles.length = 0;
@@ -619,7 +643,7 @@
   function useDoor() {
     updateDoor();
     if (!offer) return;
-    SFX.door(); if (offer === train && player === ethan) SFX.whistle();
+    SFX.door(); if (offer === train && player === ethan) { SFX.whistle(); if (friend.carried === 't') hint(I18N.t('passenger')); }
     if (player === ethan) {
       player = offer; ethan.mesh.visible = false;
       if (fleet.includes(player)) store.set('car', fleet.indexOf(player));
@@ -882,8 +906,8 @@
 
   // ---------- playing together ----------
   // The friend's car or plane is the very same one that stands in this city, moved by what they send.
-  // On foot, and on the train and the cable car, it is a character of their own.
-  const friend = { here: false, walking: false, ride: null, x: 0, y: 0, z: 0, yaw: 0, to: null, who: -1, bodies: [false, true].map(spare => ETHAN.people.map(who => {
+  // On foot it is a character of their own; in the train or a cabin only the name tag shows.
+  const friend = { here: false, walking: false, ride: null, carried: '', x: 0, y: 0, z: 0, yaw: 0, to: null, who: -1, bodies: [false, true].map(spare => ETHAN.people.map(who => {
     const m = ETHAN.make(who, spare); m.scale.setScalar(MAN * who.tall); m.visible = false; scene.add(m); return m;
   })), tags: ETHAN.people.map(who => {
     const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 256; c.height = 80;
@@ -922,12 +946,14 @@
     mine = now;
     if (!NET.on || (sendIn -= dt) > 0) return;
     sendIn = 1 / 15;
+    // what runs on its own: the host keeps the cable car's time, and the train is told by whoever runs it
+    if (NET.hosting || conductor) NET.send({ t: 'lines', ...(NET.hosting && { cable: +cable.clock.toFixed(3) }), ...(conductor && { train: [+trainD.toFixed(3), +train.v.toFixed(3), +train.waiting] }) });
     const who = picked;
     if (!player) return NET.send({ t: 'at', w: who, n: -2 });
     const carried = cable.riding ? cable.rider : player === train ? train : null, m = now ? now.mesh : ethan.mesh;
     const p = carried ? [carried.x, carried.y, carried.z, 0, carried.yaw, 0] : [m.position.x, m.position.y, m.position.z, m.rotation.x, m.rotation.y, m.rotation.z];
     const still = carried || ferry.sailing || cranes.riding;
-    NET.send({ t: 'at', w: who, n: now ? vehicles.indexOf(now) : -1, p: p.map(v => +v.toFixed(3)),
+    NET.send({ t: 'at', w: who, n: now ? vehicles.indexOf(now) : -1, p: p.map(v => +v.toFixed(3)), c: cable.riding ? 'c' : player === train ? 't' : '',
       // height it stands at, speed, steering, stride
       s: [now ? now.y : p[1], still || !now ? 0 : now.v, now ? now.steer : 0, carried ? 0 : ethan.swing].map(v => +v.toFixed(3)) });
   }
@@ -935,7 +961,7 @@
   function friendGone() {
     // their car stays where it was last seen
     if (friend.ride && friend.ride !== player) putAt(friend.ride, friend.ride.plane ? [friend.ride.home.x, 0, friend.ride.home.z, friend.ride.home.yaw] : poseOf(friend.ride));
-    Object.assign(friend, { here: false, walking: false, ride: null, to: null, who: -1 });
+    Object.assign(friend, { here: false, walking: false, ride: null, carried: '', to: null, who: -1 });
     dress(); showFriend();
   }
   function showFriend() {
@@ -950,6 +976,11 @@
       if (!NET.hosting && Array.isArray(m.all)) m.all.forEach((p, n) => { const q = vehicle(n); if (q && q !== player && sound(p, 4)) putAt(q, p); });
       return;
     }
+    if (m.t === 'lines') {
+      if (!NET.hosting && sound([m.cable], 1)) cable.follow(m.cable);
+      if (sound(m.train, 3) && Math.abs(m.train[1]) <= 28) followTrain(m.train);
+      return;
+    }
     if (m.t !== 'at' || !ETHAN.people[m.w]) return;
     const here = m.n !== -2;
     if (here && !(sound(m.p, 6) && sound(m.s, 4))) return;
@@ -960,7 +991,8 @@
       player = null; choose(); say('carTaken');
     }
     const wore = friend.who, fresh = !friend.here || friend.ride !== ride;
-    Object.assign(friend, { here, walking: here && !ride, ride, who: m.w });
+    const carried = here && !ride && (m.c === 't' || m.c === 'c') ? m.c : '';
+    Object.assign(friend, { here, walking: here && !ride && !carried, ride, carried, who: m.w });
     if (here) {
       friend.to = { x: m.p[0], y: m.p[1], z: m.p[2], rx: m.p[3], yaw: m.p[4], rz: m.p[5], base: m.s[0], v: m.s[1], steer: m.s[2], swing: m.s[3] };
       if (fresh) friend.jump = true;
@@ -972,12 +1004,13 @@
   function moveFriend(dt) {
     const to = friend.to;
     if (!friend.here || !to) return;
+    if (friend.carried === 't') Object.assign(to, { x: train.x, y: train.y + 1.5, z: train.z, yaw: train.yaw });   // where the train is on this screen
     const q = friend.ride, m = q ? q.mesh : friendBody();
     // carry on along the last known course until the next word, unless none comes
     if (!NET.quiet) { to.x += Math.sin(to.yaw) * to.v * dt; to.z += Math.cos(to.yaw) * to.v * dt; }
     if (m !== friend.shown) { friend.shown = m; friend.jump = true; }
     const k = friend.jump || Math.hypot(to.x - m.position.x, to.z - m.position.z) > 40 ? 1 : 1 - Math.exp(-dt * 12);
-    friend.jump = false;
+    friend.jump = friend.carried === 't';
     const p = m.position, r = m.rotation;
     p.set(p.x + (to.x - p.x) * k, p.y + (to.y - p.y) * k, p.z + (to.z - p.z) * k);
     r.set(nearer(r.x, to.rx, k), nearer(r.y, to.yaw, k), nearer(r.z, to.rz, k), 'YXZ');
@@ -1138,7 +1171,7 @@
         runTrain(dt);
     sky.apply(hour, player && player !== ethan && !player.plane && !ferry.sailing && !cranes.riding ? player : null, dt);
     // tell the rider why the train will not move
-    const stuck = player === train && train.waiting && (keys.up || keys.down);
+    const stuck = player === train && conductor && train.waiting && (keys.up || keys.down);
     if (stuck && !wasWaiting) hint(I18N.t('blocked'));
     wasWaiting = stuck;
     // shadows are drawn around whoever is being followed, so they stay sharp in a big city
@@ -1192,5 +1225,5 @@
   // keeps the game installable and playable offline (not possible from a file:// page)
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
-  window.toycity = { friend, cable, chart, get camera() { return { swing, tilt, panX, panZ }; }, liner, topAt, scene, planes, surface, cranes, setTarget, get path() { return path; }, ferry, setTrain: f => { trainD = f * trackLength; }, train, get player() { return player; }, inSea, ground, wagons, setTime: h => { hour = h; }, fleet, ethan, solids, onRoad };
+  window.toycity = { friend, cable, chart, get camera() { return { swing, tilt, panX, panZ }; }, liner, topAt, scene, planes, surface, cranes, setTarget, get path() { return path; }, ferry, get trainD() { return trainD; }, get conductor() { return conductor; }, setTrain: f => { trainD = f * trackLength; }, train, get player() { return player; }, inSea, ground, wagons, setTime: h => { hour = h; }, fleet, ethan, solids, onRoad };
 })();

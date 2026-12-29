@@ -49,8 +49,9 @@ take off, steer with ◀ ▶ and come down with ⤓ (`Shift`) over either airpor
 
 **Playing together:** two devices on the same Wi-Fi can share the city. Tap **Play together** on the first screen; one hosts and
 the other types the room code or scans the QR code. Each player's car, plane or character shows up on the other screen, and
-as a blue arrow on the map. If both pick the same character, the guest wears other colours. The train, cable car, ferries,
-cranes, airliner and clock still run separately on each device.
+as a blue arrow on the map. If both pick the same character, the guest wears other colours. The train and the cable car are the same
+on both: whoever boards the train first drives, and the other can ride along. The ferries, cranes, airliner and clock still run
+separately on each device.
 The devices are introduced by the free [PeerJS](https://peerjs.com) service, which needs internet; the game itself goes directly between them.
 
 **Neighbourhoods and cable car:** homes in North Heights, South Shore, East Village and the mixed western blocks.

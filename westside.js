@@ -196,7 +196,7 @@ const WEST = (() => {
       if (u < SWING) {   // just in: it turns to face the way it leaves
         const a = legs[(n + legs.length - 1) % legs.length].at(1), b = l.at(0), e = u / SWING, k = e * e * (3 - 2 * e);
         const turn = Math.atan2(Math.sin(b.yaw - a.yaw), Math.cos(b.yaw - a.yaw));
-        return { leg: n, stopped: false, x: a.x + (b.x - a.x) * k, y: a.y, z: a.z + (b.z - a.z) * k, yaw: a.yaw + turn * k };
+        return { leg: n, stopped: false, turning: true, x: a.x + (b.x - a.x) * k, y: a.y, z: a.z + (b.z - a.z) * k, yaw: a.yaw + turn * k };
       }
       const stopped = u < SWING + DWELL;
       return { leg: n, stopped, ...l.at(stopped ? 0 : gone(l, u - SWING - DWELL) / l.length) };
@@ -217,8 +217,8 @@ const WEST = (() => {
       if (!ride) return;
       const p = ride.cabin.now;
       Object.assign(rider, { x: p.x, y: p.y - HANG, z: p.z, yaw: p.yaw });
-      // the ride is over once the cabin stands at the next station
-      if (p.stopped && p.leg !== ride.leg) ride.over = true;
+      // the ride is over once the cabin stands at the next station, or has been moved past it
+      if (p.leg !== ride.leg && !p.turning) ride.over = true;
     }
     // the cabin standing at a station and about to leave that way, if there is one
     const standing = (from, dir) => {
@@ -250,6 +250,12 @@ const WEST = (() => {
       },
       get riding() { return !!ride; },
       update(dt) { clock += dt; place(); },
+      get clock() { return clock % period; },
+      // follows another device's clock: small differences are eased away, large ones made up at once
+      follow(time) {
+        const gap = (((time - clock) % period) + period * 1.5) % period - period / 2;
+        clock += Math.abs(gap) > 2 ? gap : gap * .15;
+      },
     };
   }
 
