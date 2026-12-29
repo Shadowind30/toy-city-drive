@@ -97,3 +97,5 @@ button{font:inherit;font-weight:800;border:0;cursor:pointer;color:#23304a;backgr
 #duelRivals[hidden]{display:none}
 #duelRivals button{flex:1;min-height:44px;font-size:14px;padding:0 6px}
 #ticket:disabled{opacity:1;color:#14233a}
+#close{position:fixed;z-index:1;right:calc(12px + env(safe-area-inset-right));top:calc(12px + env(safe-area-inset-top));min-height:46px;padding:0 16px;font-size:16px;background:#ffcf33;touch-action:manipulation}
+@media (max-width:560px){#select h1{text-align:left;font-size:clamp(17px,5.4vw,24px);line-height:34px;letter-spacing:1px;margin-bottom:12px}}

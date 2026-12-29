@@ -479,7 +479,7 @@
   const held = new Set();
   const KEYMAP = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', Space: 'climb', ShiftLeft: 'dive', ShiftRight: 'dive' };
   addEventListener('keydown', e => {
-    if (!player) return;
+    if (!player) { if (e.code === 'Escape' && !e.repeat && e.target.tagName !== 'INPUT') closeMenu(); return; }
     // with the map open the keys belong to it
     if (chart.open) { if (e.code === 'Escape' || e.code === 'KeyM') closeChart(); return; }
     if (e.code === 'KeyM' && !e.repeat) openChart();
@@ -1566,7 +1566,8 @@
   $('roomForm').onsubmit = e => { e.preventDefault(); joinRoom(); };
 
   // ---------- screens ----------
-  let player = null;
+  // what the menu will start with, and whether whoever opened it was on foot and has not picked anything else since
+  let player = null, chosen = 0, onFoot = false;
 
   function labels() {
     $('cam').textContent = I18N.t(view === 'chase' ? 'bird' : 'three');
@@ -1593,18 +1594,35 @@
     $('select').hidden = true; $('hud').hidden = false; labels();
     if (shared) board(fleet[n]);
   }
+  // a tap on a card only picks it; the close button starts the game
+  function pickRide(n) { chosen = n; onFoot = false; markRide(); }
+  const markRide = () => [...$('cars').children].forEach((b, n) => { const on = n === chosen && !onFoot; b.classList.toggle('last', on); b.setAttribute('aria-pressed', on); });
+  function closeMenu() {
+    if ($('select').hidden) return;
+    if (!onFoot) {
+      start(chosen);
+      if (!player) { openRoom(true); $('select').scrollTop = 0; }   // somebody has it: the reason is at the top
+      return;
+    }
+    player = ethan; ethan.mesh.visible = true; bump(ethan); placeEthan();
+    $('flight').hidden = true; clearKeys(); snap = true;
+    $('select').hidden = true; $('hud').hidden = false; labels(); updateDoor();
+  }
+  $('close').onclick = closeMenu;
   function choose() {
+    const riding = !!pillion;
     quitDuel(); $('result').hidden = true; leaveResult();
     if (player && cranes.riding) { cranes.finish(); putDown(); }
     if (player && cable.riding) leaveCable(cable.finish());
     if (player && ferry.sailing) land(ferry.finish());
     if (flying()) park(player);
     pillion = null; ticket = -1;
-    if (player) { player.v = 0; player = null; }
+    onFoot = player === ethan && !riding;   // back to the same spot, if nothing else is picked
+    if (player) { $('close').textContent = I18N.t('close'); player.v = 0; player = null; }
     ethan.mesh.visible = false; updateDoor(); closeChart();
     clearKeys();
-    const last = store.get('car');
-    [...$('cars').children].forEach((b, n) => b.classList.toggle('last', String(n) === last));
+    const last = parseInt(store.get('car'), 10);
+    chosen = last >= 0 && last < $('cars').children.length ? last : 0; markRide();
     $('select').hidden = false; $('hud').hidden = true;
   }
   $('cam').onclick = toggleView;
@@ -1643,13 +1661,13 @@
       const m = CARS.make(info); s.add(m); r.render(s, cam); s.remove(m);
       const b = document.createElement('button'), img = new Image(), name = document.createElement('span');
       img.src = r.domElement.toDataURL(); img.alt = ''; name.textContent = info.name;
-      b.append(img, name); b.onclick = () => start(n); $('cars').append(b);
+      b.append(img, name); b.onclick = () => pickRide(n); $('cars').append(b);
     });
     [[AIRPORTS.plane(0xd8483c), 'plane'], [AIRPORTS.helicopter(0xf2b020), 'heli']].forEach(([m, key], k) => {
       s.add(m); r.render(s, cam); s.remove(m);
       const b = document.createElement('button'), img = new Image(), name = document.createElement('span');
       img.src = r.domElement.toDataURL(); img.alt = ''; name.textContent = I18N.t(key);
-      b.append(img, name); b.onclick = () => start(CARS.list.length + k); $('cars').append(b);
+      b.append(img, name); b.onclick = () => pickRide(CARS.list.length + k); $('cars').append(b);
     });
     // the characters, all from the same distance so that the taller one looks it
     cam.position.set(2.5, 3.4, 11); cam.lookAt(0, 2.6, 0);
@@ -1684,6 +1702,7 @@
     markPets();
     r.dispose(); r.forceContextLoss();
   }
+  $('close').textContent = I18N.t('play');
   choose();
   // opened from the other device's QR code
   {
