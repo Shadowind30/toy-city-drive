@@ -536,7 +536,7 @@
   }
 
   // ---------- on foot ----------
-  // whoever walks: Rethan or Rustin, as picked on the first screen. `ethan` stands for either of them.
+  // whoever walks: Rethan, Rustin or Yaya, as picked on the first screen. `ethan` stands for any of them.
   const walkers = [false, true].map(spare => ETHAN.people.map(who => ETHAN.make(who, spare)));   // in their own clothes, and in the spare ones
   let picked = 0;
   const ethan = { mesh: walkers[0][0], x: 0, y: 0, z: 0, yaw: 0, stride: 0, swing: 0 };
@@ -555,7 +555,7 @@
     ring.scale.setScalar(.8 / ethan.mesh.scale.x);   // still easy to spot from above
     store.set('walker', n);
   }
-  setWalker(+store.get('walker') === 1 ? 1 : 0);
+  setWalker(ETHAN.people[store.get('walker')] ? +store.get('walker') : 0);
   let lastCar = null;
 
   const BODY = .9 * MAN;

@@ -1,4 +1,4 @@
-// The walking characters, Rethan and Rustin. Rethan is about 4.6 units tall; both face +z.
+// The walking characters: Rethan, Rustin and Yaya, a plush kitten. Rethan is about 4.6 units tall; all face +z.
 const ETHAN = (() => {
   // `spare` is what the second one wears when both players pick the same character
   const people = [
@@ -6,6 +6,8 @@ const ETHAN = (() => {
       spare: { shirt: 0xb3261e, stripe: '#ffc94a', pants: 0x59616e } },
     { name: 'Rustin', tall: 1.1, skin: 0xf0c4a2, lip: 0xc0705f, hair: 0x5c3520, shirt: 0x44474d, pants: 0x17171a, summer: true, slippers: 0x2b2d33,
       spare: { shirt: 0x2f6fd0, pants: 0xd9c79a, slippers: 0x8a4a2a } },
+    { name: 'Yaya', tall: 1, plush: true, fur: 0x4b4560, cream: 0xf6efe0, dress: 0x1f1c2e, trim: 0xb79be8, dots: '#e9dcff',
+      spare: { fur: 0x9a93a6, dress: 0x6b2347, trim: 0xf7b6cf, dots: '#ffe3ee' } },
   ];
 
   // horizontal stripes, listed from the top: 'P' plain shirt, 'S' a thin-striped band
@@ -24,8 +26,74 @@ const ETHAN = (() => {
     return new THREE.MeshLambertMaterial({ map: t });
   }
 
+  // a stuffed kitten in a dotted dress, on the same frame as the others
+  function kitten(who) {
+    const g = new THREE.Group(), mat = c => new THREE.MeshLambertMaterial({ color: c });
+    const fur = mat(who.fur), cream = mat(who.cream), dress = mat(who.dress), trim = mat(who.trim),
+      dark = mat(0x15121c), amber = mat(0xf4c84a), white = mat(0xffffff), pink = mat(0xf08fb0);
+    const put = (geo, m, x, y, z, parent = g) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; parent.add(o); return o; };
+    const cyl = (rt, rb, h, n = 18) => new THREE.CylinderGeometry(rt, rb, h, n), ball = r => new THREE.SphereGeometry(r, 16, 12);
+    const pivot = (x, y) => { const p = new THREE.Group(); p.position.set(x, y, 0); g.add(p); return p; };
+    // polka dots
+    const c = document.createElement('canvas'); c.width = 256; c.height = 64;
+    const p = c.getContext('2d');
+    p.fillStyle = '#' + who.dress.toString(16).padStart(6, '0'); p.fillRect(0, 0, 256, 64);
+    p.fillStyle = who.dots;
+    for (let i = 0; i < 16; i++) { p.beginPath(); p.arc(8 + i * 16, i % 2 ? 18 : 46, 3.4, 0, 7); p.fill(); }
+    const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace;
+    const dotted = new THREE.MeshLambertMaterial({ map });
+
+    const legs = [-1, 1].map(side => {
+      const leg = pivot(side * .3, 1.55);
+      put(cyl(.2, .22, 1.2), fur, 0, -.6, 0, leg);
+      put(ball(.3), cream, 0, -1.33, .1, leg).scale.set(.95, .72, 1.3);
+      return leg;
+    });
+    // the dress: a bodice, a wide skirt and a ruffle under it
+    put(cyl(.42, .52, .95), dress, 0, 2.9, 0).scale.z = .8;
+    put(cyl(.52, 1.02, 1), [dotted, dress, dress], 0, 1.98, 0).scale.z = .85;
+    put(cyl(1, 1.12, .2), trim, 0, 1.42, 0).scale.z = .85;
+    put(cyl(.53, .53, .12), trim, 0, 2.46, 0).scale.z = .82;
+    const bow = (x, y, z, size, parent) => {
+      const b = new THREE.Group(); b.position.set(x, y, z); (parent || g).add(b);
+      for (const side of [-1, 1]) { const loop = put(new THREE.ConeGeometry(.2 * size, .4 * size, 12), trim, side * .2 * size, 0, 0, b); loop.rotation.z = side * Math.PI / 2; loop.scale.z = .6; }
+      put(ball(.1 * size), white, 0, 0, .04, b);
+      return b;
+    };
+    bow(0, 3.1, .42, 1);
+    const arms = [-1, 1].map(side => {
+      const arm = pivot(side * .52, 3.25);
+      put(ball(.24), dress, 0, -.05, 0, arm);
+      put(cyl(.17, .18, 1), fur, 0, -.55, 0, arm);
+      put(ball(.23), cream, 0, -1.1, 0, arm);
+      arm.rotation.z = side * .28;
+      return arm;
+    });
+    // a tail curling up behind
+    const tail = new THREE.CatmullRomCurve3([[0, 1.9, -.7], [.2, 1.7, -1.2], [.55, 2, -1.55], [.6, 2.6, -1.5]].map(v => new THREE.Vector3(...v)));
+    put(new THREE.TubeGeometry(tail, 16, .12, 8), fur, 0, 0, 0); put(ball(.17), cream, .6, 2.65, -1.5);
+
+    // a big round head, the chin and cheeks lighter
+    put(ball(.82), fur, 0, 4.02, 0).scale.set(1.08, .86, .92);
+    put(ball(.4), cream, 0, 3.77, .47).scale.set(1.35, .75, .8);
+    for (const side of [-1, 1]) {
+      const ear = put(new THREE.ConeGeometry(.32, .62, 4), fur, side * .52, 4.72, 0); ear.rotation.set(0, Math.PI / 4, -side * .3, 'ZYX'); ear.scale.z = .7;
+      const inner = put(new THREE.ConeGeometry(.19, .4, 4), trim, side * .52, 4.69, .13); inner.rotation.set(0, Math.PI / 4, -side * .3, 'ZYX'); inner.scale.z = .7;
+      put(ball(.17), amber, side * .36, 4.17, .63).scale.set(.85, 1.1, .5);
+      put(ball(.11), dark, side * .35, 4.17, .7).scale.set(.7, 1.2, .5);
+      put(ball(.04), white, side * .35 + .04, 4.24, .755);
+      for (const k of [-1, 1]) { const w = put(new THREE.BoxGeometry(.42, .025, .025), white, side * .66, 3.8 + k * .05, .62); w.rotation.z = side * k * .14; w.rotation.y = side * .5; }
+      put(ball(.09), pink, side * .5, 3.86, .66).scale.z = .35;
+    }
+    put(ball(.075), pink, 0, 3.9, .79).scale.set(1.3, .8, .8);
+    bow(-.42, 4.72, .28, 1.35).rotation.z = .35;
+    g.userData = { legs, arms };
+    return g;
+  }
+
   function make(who = people[0], spare = false) {
     if (spare) who = { ...who, ...who.spare };
+    if (who.plush) return kitten(who);
     const g = new THREE.Group();
     const mat = c => new THREE.MeshLambertMaterial({ color: c });
     const skin = mat(who.skin), hair = mat(who.hair), shirt = mat(who.shirt), pants = mat(who.pants),
