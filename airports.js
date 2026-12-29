@@ -181,6 +181,22 @@ const AIRPORTS = (() => {
       }
       return left;
     };
+    // Telling another device about the flight, and following what it tells.
+    const length = i => { const a = at(path[i]), b = at(path[i + 1]); return Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z); };
+    const flown = () => { let d = along; for (let i = 0; i < leg; i++) d += length(i); return d; };
+    Object.defineProperty(craft, 'state', { get: () => [from, flown(), Math.max(0, wait), craft.v, craft.yaw].map(v => +v.toFixed(3)) });
+    craft.follow = ([way, distance, rest, v, yaw]) => {
+      const other = way !== from;
+      if (other && leg === 0 && wait > WAIT - 1) return;   // just landed here, and about to land there
+      if (other) { from = way; path = route(from); }
+      const gap = other ? Infinity : distance - flown(), far = Math.abs(gap) > 80;
+      let d = far ? distance : Math.max(0, flown() + gap * .2);
+      for (leg = 0; leg < path.length - 2 && d >= length(leg); leg++) d -= length(leg);
+      along = d; craft.v = v;
+      if (far) craft.yaw = yaw;
+      // a moment is left over, so that this device too notices it leaving
+      wait = rest > 0 ? rest : wait > 0 ? 1e-6 : wait;
+    };
     return craft;
   }
 

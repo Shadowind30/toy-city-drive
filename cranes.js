@@ -74,19 +74,20 @@ const CRANES = (() => {
     }
 
     // ---------- the ride ----------
-    let ride = null;
-    const rider = { x: 0, y: 0, z: 0, yaw: 0, spin: 0 };
-    function start(i, yaw) {
+    const LASTS = 10.8;
+    let ride = null, other = null;   // one's own and the friend's, never on the same crane
+    const rider = { x: 0, y: 0, z: 0, yaw: 0, spin: 0 }, otherRider = { ...rider };
+    const begin = (i, yaw, t = 0) => {
       const c = cranes[i];
-      ride = { c, t: 0, from: c.angle, height: c.height, yaw };
       c.load.visible = false;
-      step(0);
-    }
-    // returns true once the rider is back on the ground
-    function step(dt) {
-      const { c } = ride, t = ride.t += dt;
+      return { c, i, t, from: c.angle, height: c.height, yaw };
+    };
+    const end = r => { r.c.load.visible = true; r.c.clock = 11; };
+    // puts crane and rider where they are at this moment of the ride
+    function swing(r, out) {
+      const { c, t } = r;
       let y = 0, angle = c.toPier;
-      if (t < 1.8) { c.angle = turn(ride.from, c.toPier, t / 1.2); c.height = mix(ride.height, DOWN + .7, (t - .6) / 1.2); }
+      if (t < 1.8) { c.angle = turn(r.from, c.toPier, t / 1.2); c.height = mix(r.height, DOWN + .7, (t - .6) / 1.2); }
       else {
         if (t < 3.6) y = mix(0, UP - 2, (t - 1.8) / 1.8);
         else if (t < 9) { y = UP - 2; angle = c.toPier + Math.PI * 2 * ease((t - 3.6) / 5.4); }
@@ -94,18 +95,45 @@ const CRANES = (() => {
         c.angle = angle; c.height = y + DOWN + .7;
       }
       pose(c);
-      Object.assign(rider, at({ x: c.x, z: c.z, angle }), { y, yaw: ride.yaw, spin: angle - c.toPier });
-      if (t < 10.8) return false;
-      c.load.visible = true; c.clock = 11; ride = null;
+      Object.assign(out, at({ x: c.x, z: c.z, angle }), { y, yaw: r.yaw, spin: angle - c.toPier });
+    }
+    function start(i, yaw) { ride = begin(i, yaw); swing(ride, rider); }
+    // returns true once the rider is back on the ground
+    function step(dt) {
+      ride.t += dt;
+      swing(ride, rider);
+      if (ride.t < LASTS) return false;
+      end(ride); ride = null;
       return true;
     }
+    const busy = c => (ride && ride.c === c) || (other && other.c === c);
 
     return {
-      cranes, rider, start, step,
+      cranes, rider, otherRider, start, step,
       finish: () => ride && step(99),
       get riding() { return !!ride; },
+      get ride() { return ride; }, get other() { return other; },
       get riderYaw() { return ride && ride.yaw; },
-      update(dt) { for (const c of cranes) if (!ride || ride.c !== c) work(c, dt); },
+      // the friend's ride as they tell it, or null when they are not on a crane
+      follow(i, t, yaw) {
+        if (other && other.i !== i) { end(other); other = null; }
+        if (i === null || (ride && ride.i === i)) return;
+        if (!other) other = begin(i, yaw, t); else other.t += (t - other.t) * (Math.abs(t - other.t) > .7 ? 1 : .2);
+        swing(other, otherRider);
+      },
+      get clocks() { return cranes.map(c => +c.clock.toFixed(3)); },
+      // follows the everyday work on another device
+      followClocks(list) {
+        cranes.forEach((c, i) => {
+          if (busy(c)) return;
+          const round = PERIOD * 2, gap = (((list[i] - c.clock) % round) + round * 1.5) % round - round / 2;
+          c.clock = (c.clock + (Math.abs(gap) > 1 ? gap : gap * .15) + round) % round;
+        });
+      },
+      update(dt) {
+        for (const c of cranes) if (!busy(c)) work(c, dt);
+        if (other) { other.t = Math.min(LASTS, other.t + dt); swing(other, otherRider); }
+      },
     };
   }
 

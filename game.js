@@ -274,8 +274,9 @@
   liner.mesh.scale.setScalar(LINER);
   scene.add(liner.mesh);
   function runFlights(dt) {
-    const near = (x, z) => [player, ...fleet, ...planes].some(o => o && o !== liner && (o.y || 0) < 4 && Math.hypot(o.x - x, o.z - z) < 11);
-    if (liner.update(dt, near) && player && Math.hypot(player.x - liner.x, player.z - liner.z) < 160) hint(I18N.t('departing'));
+    const near = (x, z) => [player, friend.walking && friend, ...fleet, ...planes].some(o => o && o !== liner && (o.y || 0) < 4 && Math.hypot(o.x - x, o.z - z) < 11);
+    // the host sees to it that nothing is in the way, for both
+    if (liner.update(dt, NET.on && !NET.hosting && !NET.quiet ? () => false : near) && player && Math.hypot(player.x - liner.x, player.z - liner.z) < 160) hint(I18N.t('departing'));
   }
   // a helicopter either goes up and down, or forwards and backwards, never both at once
   function hover(q, dt) {
@@ -666,6 +667,7 @@
   let dock = -1;
   function updateSail() {
     dock = !player || player === train || player.plane || ferry.sailing || cranes.riding || cable.riding ? -1 : ferry.ports.findIndex(q => Math.hypot(player.x - q.x, player.z - q.z) < 11);
+    if (dock >= 0 && ferry.other && ferry.other.from === dock) dock = -1;   // the friend is out with this ship
     $('sail').hidden = dock < 0;
     if (dock < 0) return;
     const text = I18N.t('sail', { name: I18N.ports[(dock + 1) % ferry.ports.length] });
@@ -734,7 +736,7 @@
   let lift = -1;
   function updateLift() {
     lift = !player || player === train || player.plane || ferry.sailing || cranes.riding || cable.riding || (player !== ethan && Math.abs(player.v) > 6) ? -1
-      : cranes.cranes.findIndex(c => Math.hypot(player.x - c.spot.x, player.z - c.spot.z) < 6);
+      : cranes.cranes.findIndex((c, i) => !(cranes.other && cranes.other.i === i) && Math.hypot(player.x - c.spot.x, player.z - c.spot.z) < 6);
     $('lift').hidden = lift < 0;
   }
   // hangs whoever is playing from the hook
@@ -946,14 +948,15 @@
     mine = now;
     if (!NET.on || (sendIn -= dt) > 0) return;
     sendIn = 1 / 15;
-    // what runs on its own: the host keeps the cable car's time, and the train is told by whoever runs it
-    if (NET.hosting || conductor) NET.send({ t: 'lines', ...(NET.hosting && { cable: +cable.clock.toFixed(3) }), ...(conductor && { train: [+trainD.toFixed(3), +train.v.toFixed(3), +train.waiting] }) });
+    // what runs on its own: the host keeps the time, the cable car, the cranes and the airliner, and the train is told by whoever runs it
+    if (NET.hosting || conductor) NET.send({ t: 'lines', ...(NET.hosting && { cable: +cable.clock.toFixed(3), hour: +hour.toFixed(5), cranes: cranes.clocks, liner: liner.state }), ...(conductor && { train: [+trainD.toFixed(3), +train.v.toFixed(3), +train.waiting] }) });
     const who = picked;
     if (!player) return NET.send({ t: 'at', w: who, n: -2 });
     const carried = cable.riding ? cable.rider : player === train ? train : null, m = now ? now.mesh : ethan.mesh;
     const p = carried ? [carried.x, carried.y, carried.z, 0, carried.yaw, 0] : [m.position.x, m.position.y, m.position.z, m.rotation.x, m.rotation.y, m.rotation.z];
     const still = carried || ferry.sailing || cranes.riding;
     NET.send({ t: 'at', w: who, n: now ? vehicles.indexOf(now) : -1, p: p.map(v => +v.toFixed(3)), c: cable.riding ? 'c' : player === train ? 't' : '',
+      ...(ferry.trip && { sail: [ferry.trip.from, +ferry.trip.t.toFixed(4)] }), ...(cranes.ride && { lift: [cranes.ride.i, +cranes.ride.t.toFixed(3), +cranes.ride.yaw.toFixed(3)] }),
       // height it stands at, speed, steering, stride
       s: [now ? now.y : p[1], still || !now ? 0 : now.v, now ? now.steer : 0, carried ? 0 : ethan.swing].map(v => +v.toFixed(3)) });
   }
@@ -962,6 +965,7 @@
     // their car stays where it was last seen
     if (friend.ride && friend.ride !== player) putAt(friend.ride, friend.ride.plane ? [friend.ride.home.x, 0, friend.ride.home.z, friend.ride.home.yaw] : poseOf(friend.ride));
     Object.assign(friend, { here: false, walking: false, ride: null, carried: '', to: null, who: -1 });
+    ferry.follow(null); cranes.follow(null);
     dress(); showFriend();
   }
   function showFriend() {
@@ -977,7 +981,12 @@
       return;
     }
     if (m.t === 'lines') {
-      if (!NET.hosting && sound([m.cable], 1)) cable.follow(m.cable);
+      if (!NET.hosting) {
+        if (sound([m.cable], 1)) cable.follow(m.cable);
+        if (sound(m.cranes, cranes.cranes.length)) cranes.followClocks(m.cranes);
+        if (sound(m.liner, 5) && (m.liner[0] === 0 || m.liner[0] === 1)) liner.follow(m.liner);
+        if (sound([m.hour], 1)) { const gap = ((m.hour - hour) % 24 + 36) % 24 - 12; hour = (hour + (Math.abs(gap) > .1 ? gap : gap * .2) + 24) % 24; }
+      }
       if (sound(m.train, 3) && Math.abs(m.train[1]) <= 28) followTrain(m.train);
       return;
     }
@@ -997,6 +1006,12 @@
       friend.to = { x: m.p[0], y: m.p[1], z: m.p[2], rx: m.p[3], yaw: m.p[4], rz: m.p[5], base: m.s[0], v: m.s[1], steer: m.s[2], swing: m.s[3] };
       if (fresh) friend.jump = true;
     }
+    // the ship or the crane that has them
+    const at = (list, n, count, most) => here && sound(list, n) && Number.isInteger(list[0]) && list[0] >= 0 && list[0] < count && list[1] >= 0 && list[1] <= most;
+    if (at(m.sail, 2, ferry.ports.length, 1)) {
+      if (ferry.follow(...m.sail) && player && Math.hypot(player.x - m.p[0], player.z - m.p[2]) < 120) SFX.ship();
+    } else ferry.follow(null);
+    if (at(m.lift, 3, cranes.cranes.length, 11)) cranes.follow(...m.lift); else cranes.follow(null);
     if (friend.who !== wore) dress();
     showFriend();
   }
@@ -1005,12 +1020,16 @@
     const to = friend.to;
     if (!friend.here || !to) return;
     if (friend.carried === 't') Object.assign(to, { x: train.x, y: train.y + 1.5, z: train.z, yaw: train.yaw });   // where the train is on this screen
+    // likewise the ship and the hook
+    const boatOf = ferry.other && ferry.otherBoat, hook = !boatOf && cranes.other && cranes.otherRider;
+    if (boatOf) Object.assign(to, { x: boatOf.x, y: PORTS.DECK, z: boatOf.z, yaw: boatOf.yaw });
+    if (hook) Object.assign(to, { x: hook.x, y: hook.y, z: hook.z, yaw: hook.yaw + hook.spin });
     const q = friend.ride, m = q ? q.mesh : friendBody();
     // carry on along the last known course until the next word, unless none comes
     if (!NET.quiet) { to.x += Math.sin(to.yaw) * to.v * dt; to.z += Math.cos(to.yaw) * to.v * dt; }
     if (m !== friend.shown) { friend.shown = m; friend.jump = true; }
     const k = friend.jump || Math.hypot(to.x - m.position.x, to.z - m.position.z) > 40 ? 1 : 1 - Math.exp(-dt * 12);
-    friend.jump = friend.carried === 't';
+    friend.jump = !!(friend.carried === 't' || boatOf || hook);
     const p = m.position, r = m.rotation;
     p.set(p.x + (to.x - p.x) * k, p.y + (to.y - p.y) * k, p.z + (to.z - p.z) * k);
     r.set(nearer(r.x, to.rx, k), nearer(r.y, to.yaw, k), nearer(r.z, to.rz, k), 'YXZ');
@@ -1189,6 +1208,7 @@
     cranes.update(dt);
     cable.update(dt);
     runFlights(dt);
+    ferry.update(dt);
     moveFriend(dt);
     if (NET.quiet !== wasQuiet) { wasQuiet = NET.quiet; if (wasQuiet) hint(I18N.t('friendAway')); }
     markPlanes();
@@ -1225,5 +1245,5 @@
   // keeps the game installable and playable offline (not possible from a file:// page)
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
-  window.toycity = { friend, cable, chart, get camera() { return { swing, tilt, panX, panZ }; }, liner, topAt, scene, planes, surface, cranes, setTarget, get path() { return path; }, ferry, get trainD() { return trainD; }, get conductor() { return conductor; }, setTrain: f => { trainD = f * trackLength; }, train, get player() { return player; }, inSea, ground, wagons, setTime: h => { hour = h; }, fleet, ethan, solids, onRoad };
+  window.toycity = { friend, cable, chart, get camera() { return { swing, tilt, panX, panZ }; }, liner, topAt, scene, planes, surface, cranes, setTarget, get path() { return path; }, ferry, get trainD() { return trainD; }, get conductor() { return conductor; }, setTrain: f => { trainD = f * trackLength; }, train, get player() { return player; }, inSea, ground, wagons, get hour() { return hour; }, setTime: h => { hour = h; }, fleet, ethan, solids, onRoad };
 })();

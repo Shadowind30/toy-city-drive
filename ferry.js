@@ -75,27 +75,47 @@ const PORTS = (() => {
     });
 
     const at = new THREE.Vector3(), dir = new THREE.Vector3();
-    const boat = { x: 0, y: DECK, z: 0, yaw: 0 };
-    let trip = null;
-    function sail(from) {
-      const to = (from + 1) % ports.length;
-      ports[to].mesh.visible = false; // the ship on its way takes that berth
-      trip = { from, to, t: 0 };
-      step(0);
+    // two may be under way at once: one's own and the friend's, each on the ship of the port it left
+    const boat = { x: 0, y: DECK, z: 0, yaw: 0 }, otherBoat = { ...boat };
+    let trip = null, other = null;
+    const next = from => (from + 1) % ports.length;
+    // puts every ship where it belongs
+    function draw() {
+      ports.forEach((port, i) => {
+        port.moor();
+        // the ship on its way here takes the berth
+        port.mesh.visible = ![trip, other].some(t => t && next(t.from) === i);
+      });
+      for (const [t, b] of [[other, otherBoat], [trip, boat]]) {
+        if (!t) continue;
+        const { route, mesh } = ports[t.from], u = t.t * t.t * (3 - 2 * t.t);
+        route.getPointAt(u, at); route.getTangentAt(u, dir);
+        Object.assign(b, { x: at.x, z: at.z, yaw: Math.atan2(dir.x, dir.z) });
+        mesh.position.copy(at); mesh.rotation.y = b.yaw; mesh.visible = true;
+      }
     }
+    function sail(from) { trip = { from, t: 0 }; draw(); }
     // moves the ship; returns the port reached, or null while still at sea
     function step(dt) {
       trip.t = Math.min(1, trip.t + dt / SECONDS);
-      const port = ports[trip.from], u = trip.t * trip.t * (3 - 2 * trip.t);
-      port.route.getPointAt(u, at); port.route.getTangentAt(u, dir);
-      Object.assign(boat, { x: at.x, z: at.z, yaw: Math.atan2(dir.x, dir.z) });
-      port.mesh.position.copy(at); port.mesh.rotation.y = boat.yaw;
-      if (trip.t < 1) return null;
-      const reached = ports[trip.to];
-      port.moor(); reached.moor(); trip = null;
+      const reached = trip.t < 1 ? null : ports[next(trip.from)];
+      if (reached) trip = null;
+      draw();
       return reached;
     }
-    return { ports, boat, sail, step, finish: () => trip && step(SECONDS), get sailing() { return !!trip; }, get destination() { return trip && trip.to; } };
+    return {
+      ports, boat, otherBoat, sail, step, finish: () => trip && step(SECONDS),
+      get sailing() { return !!trip; }, get trip() { return trip; }, get other() { return other; },
+      // the friend's trip as they tell it, or null when they are not sailing; true when it has just begun
+      follow(from, t) {
+        if (from === null) { if (other) { other = null; draw(); } return false; }
+        const fresh = !other || other.from !== from;
+        if (fresh) other = { from, t }; else other.t += (t - other.t) * (Math.abs(t - other.t) > .1 ? 1 : .2);
+        draw();
+        return fresh;
+      },
+      update(dt) { if (other) { other.t = Math.min(1, other.t + dt / SECONDS); draw(); } },
+    };
   }
 
   return { make, DECK };
