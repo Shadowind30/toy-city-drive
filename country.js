@@ -117,7 +117,7 @@ const COUNTRY = (() => {
         for (const [sx, sy, half] of near.get(a + ',' + b) || []) if (Math.hypot(x - sx, y - sy) <= half + room) return false;
       return true;
     };
-    const clear = (x, y, room) => !AIRPORTS.inside(x, y, 30) && !WEST.inside(x, y, 30) && !RIVER.near(x, y, room + 25) && offRoad(x, y, room)
+    const clear = (x, y, room) => !MOTO.inside(x, y, room + 30) && !AIRPORTS.inside(x, y, 30) && !WEST.inside(x, y, 30) && !RIVER.near(x, y, room + 25) && offRoad(x, y, room)
       && lakes.every(l => Math.hypot((x - l.x) / (l.rx + room), (y - l.y) / (l.ry + room)) > 1);
     let seed = 41;
     const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -168,6 +168,7 @@ const COUNTRY = (() => {
     scatter(200, -300, -2850, 4850, -880, 70, plant);    scatter(60, 4900, -2900, 5700, 2700, 70, plant);    // towards the mountain
     // north
     scatter(60, 1600, -4350, 4550, -3200, 70, plant);    // the northern cape
+    scatter(70, 5250, -4800, 8450, -2950, 70, plant);    // round the motocross course
     scatter(30, 1300, 2700, 3550, 4150, 70, plant);      // the southern cape
 
     for (const [x, y] of [[3050,-80],[3220,-100],[3380,-60],[3100,330],[4100,-260],[4230,230]]) if (clear(x, y, 50)) house(x, y, 0xf0ebe0, 0xa85a48, 7, 5.5, 4);
