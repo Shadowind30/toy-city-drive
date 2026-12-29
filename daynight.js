@@ -56,7 +56,7 @@ const DAYNIGHT = (() => {
       lamp.intensity = car ? 4 * night : 0;
       if (car) {
         const fx = Math.sin(car.yaw), fz = Math.cos(car.yaw);
-        lamp.position.set(car.x + fx * 4, car.y + 4, car.z + fz * 4);
+        lamp.position.set(car.x + fx * 2.4, car.y + 2.6, car.z + fz * 2.4);
         lamp.target.position.set(car.x + fx * 26, car.y, car.z + fz * 26);
       }
     }

@@ -71,6 +71,9 @@
   const saved = parseFloat(store.get('time'));
   let hour = saved >= 0 && saved < 24 ? saved : 8, saveIn = 0;
 
+  // how big things are drawn next to the buildings, and how much slower the smaller cars go
+  const CAR = .6, MAN = .5, RAIL = .65, PLANE = .75, HELI = .7, LINER = .85, PACE = .75;
+
   // ---------- elevated roads ----------
   solids.push(...VIADUCT.build(scene, CARS.list.map(c => c.spot)));
   solids.push(...AIRPORTS.build(scene));
@@ -93,7 +96,7 @@
     });
   }
   // the lowest a helicopter can come down around a spot
-  const topAt = (x, z) => [[0, 0], [2.6, 0], [-2.6, 0], [0, 2.6], [0, -2.6]].reduce((h, [dx, dz]) =>
+  const topAt = (x, z) => [[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]].reduce((h, [dx, dz]) =>
     Math.max(h, ground(x + dx, z + dz), tops[Math.floor((z + dz - edge.z0) / CELL) * cols + Math.floor((x + dx - edge.x0) / CELL)] || 0), 0);
 
   // what something at height `from` stands on: the highway if it is on it, the ground if not
@@ -140,24 +143,24 @@
       part(new THREE.CylinderGeometry(.6, .45, 1.8, 10), 0x22222a, 0, 5.5, 2.2);
     } else part(new THREE.BoxGeometry(3.8, 2.8, 6.4), color, 0, 3.2, 0);
     for (const x of [-1.8, 1.8]) for (const z of [-2.3, 2.3]) part(new THREE.CylinderGeometry(.8, .8, .5, 12), 0x17171b, x, .8, z).rotation.z = Math.PI / 2;
-    scene.add(g);
+    g.scale.setScalar(RAIL); scene.add(g);
     return g;
   });
   let trainD = 0;
   const train = { x: 0, y: 0, z: 0, yaw: 0, v: 0, waiting: false };
   const trainCircles = [];
   const ahead = new THREE.Vector3(), back = new THREE.Vector3();
-  const GAP = 8, TAIL = GAP * (wagons.length - 1);
+  const GAP = 8 * RAIL, TAIL = GAP * (wagons.length - 1);
 
   const trackHeight = p => VIADUCT.railHeight(p.x * 10 + MAP.W / 2, p.z * 10 + MAP.H / 2);
 
   // is a car or Ethan on the line, from the distance `from` onwards in direction `dir`?
   function lineBlocked(from, dir, reach) {
     const others = fleet.concat(player === ethan ? [ethan] : []);
-    for (let d = 6; d <= reach; d += 2.5) {
+    for (let d = 4; d <= reach; d += 2) {
       trainAt(from + dir * d, ahead);
       const h = trackHeight(ahead);
-      if (others.some(o => Math.abs(o.y - h) < 4 && Math.hypot(o.x - ahead.x, o.z - ahead.z) < 5)) return true;
+      if (others.some(o => Math.abs(o.y - h) < 4 && Math.hypot(o.x - ahead.x, o.z - ahead.z) < 3.5)) return true;
     }
     return false;
   }
@@ -171,7 +174,7 @@
       train.v = Math.max(-10, Math.min(28, train.v));
     } else {
       // on its own it also waits for Ethan beside it, so that he can climb aboard
-      const near = player === ethan && trainCircles.some(c => Math.abs(c.y - ethan.y) < 4 && Math.hypot(ethan.x - c.x, ethan.z - c.z) < 8);
+      const near = player === ethan && trainCircles.some(c => Math.abs(c.y - ethan.y) < 4 && Math.hypot(ethan.x - c.x, ethan.z - c.z) < 6);
       train.v = near ? 0 : 13;
     }
     const dir = train.v < 0 ? -1 : 1;
@@ -182,12 +185,12 @@
     trainCircles.length = 0;
     wagons.forEach((w, i) => {
       const d = trainD - i * GAP;
-      trainAt(d + 2.5, ahead); trainAt(d - 2.5, back);
+      trainAt(d + 2.5 * RAIL, ahead); trainAt(d - 2.5 * RAIL, back);
       const up = trackHeight(ahead), low = trackHeight(back);
       w.position.addVectors(ahead, back).multiplyScalar(.5);
       w.position.y = (up + low) / 2;
-      w.rotation.set(-Math.atan((up - low) / 5), Math.atan2(ahead.x - back.x, ahead.z - back.z), 0, 'YXZ');
-      trainCircles.push({ x: ahead.x, y: up, z: ahead.z, r: 2 }, { x: back.x, y: low, z: back.z, r: 2 });
+      w.rotation.set(-Math.atan((up - low) / (5 * RAIL)), Math.atan2(ahead.x - back.x, ahead.z - back.z), 0, 'YXZ');
+      trainCircles.push({ x: ahead.x, y: up, z: ahead.z, r: 2 * RAIL }, { x: back.x, y: low, z: back.z, r: 2 * RAIL });
     });
     const engine = wagons[0];
     Object.assign(train, { x: engine.position.x, y: engine.position.y, z: engine.position.z, yaw: engine.rotation.y });
@@ -196,6 +199,7 @@
   // all ten cars sit on their spots; the chosen one is driven, the rest are parked
   const fleet = CARS.list.map(info => {
     const mesh = CARS.make(info);
+    mesh.scale.setScalar(CAR);
     scene.add(mesh);
     const [px, py, deg] = info.spot;
     const home = { x: MAP.wx(px), z: MAP.wz(py), yaw: Math.PI - deg * Math.PI / 180 };
@@ -206,11 +210,12 @@
     const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw);
     c.y = surface(c.x, c.z, c.y);
     const at = (x, z) => surface(x, z, c.y);
-    const front = at(c.x + fx * 3, c.z + fz * 3), rear = at(c.x - fx * 3, c.z - fz * 3);
-    const left = at(c.x + fz * 2, c.z - fx * 2), right = at(c.x - fz * 2, c.z + fx * 2);
-    c.slope = (front - rear) / 6;
+    const f = 3 * CAR, s = 2 * CAR;
+    const front = at(c.x + fx * f, c.z + fz * f), rear = at(c.x - fx * f, c.z - fz * f);
+    const left = at(c.x + fz * s, c.z - fx * s), right = at(c.x - fz * s, c.z + fx * s);
+    c.slope = (front - rear) / (2 * f);
     c.mesh.position.set(c.x, Math.max(c.y, (front + rear) / 2), c.z);
-    c.mesh.rotation.set(-Math.atan(c.slope), c.yaw, Math.atan((left - right) / 4), 'YXZ');
+    c.mesh.rotation.set(-Math.atan(c.slope), c.yaw, Math.atan((left - right) / (2 * s)), 'YXZ');
   };
   fleet.forEach(place);
 
@@ -221,6 +226,7 @@
   // ---------- planes and helicopters ----------
   const planes = [...AIRPORTS.planeHomes(), ...AIRPORTS.heliHomes()].map((home, i) => {
     const heli = i >= 2, mesh = (heli ? AIRPORTS.helicopter : AIRPORTS.plane)([0xd8483c, 0x3a7ac0, 0xf2b020, 0x3f9a70][i]);
+    mesh.scale.setScalar(heli ? HELI : PLANE);
     scene.add(mesh);
     mesh.position.set(home.x, 0, home.z); mesh.rotation.set(0, home.yaw, 0, 'YXZ');
     return { plane: true, heli, landed: true, info: { speed: heli ? 30 : 75 }, mesh, home, x: home.x, y: 0, z: home.z, yaw: home.yaw, v: 0, steer: 0 };
@@ -229,8 +235,8 @@
   const planeCircles = [];
   function markPlanes() {
     planeCircles.length = 0;
-    for (const q of planes) if (q.y - ground(q.x, q.z) < 4) planeCircles.push({ x: q.x, y: 0, z: q.z, r: 2.8, of: q });
-    if (liner.y < 4) for (const k of [-7, 0, 7]) planeCircles.push({ x: liner.x + Math.sin(liner.yaw) * k, y: 0, z: liner.z + Math.cos(liner.yaw) * k, r: 3, of: liner });
+    for (const q of planes) if (q.y - ground(q.x, q.z) < 4) planeCircles.push({ x: q.x, y: 0, z: q.z, r: 2.8 * PLANE, of: q });
+    if (liner.y < 4) for (const k of [-6, 0, 6]) planeCircles.push({ x: liner.x + Math.sin(liner.yaw) * k, y: 0, z: liner.z + Math.cos(liner.yaw) * k, r: 3 * LINER, of: liner });
   }
   const flying = () => player && player.plane && (player.heli ? !player.landed : player.y > ground(player.x, player.z) + .3);
   function park(q) {
@@ -240,6 +246,7 @@
   let told = false;
   // the scheduled flight between the two airports
   const liner = AIRPORTS.flights();
+  liner.mesh.scale.setScalar(LINER);
   scene.add(liner.mesh);
   function runFlights(dt) {
     const near = (x, z) => [player, ...fleet, ...planes].some(o => o && o !== liner && (o.y || 0) < 4 && Math.hypot(o.x - x, o.z - z) < 11);
@@ -381,16 +388,16 @@
         return (d && d.h - car.y > 4 && Math.abs(d.off) < d.half + 2) || VIADUCT.over(x, z) - car.y > 4;
       }));
       const inside = !winged && [-10, 0, 14, 26].some(d => covered(car.x + fx * d, car.z + fz * d, car.y));
-      const back = winged ? (who.heli ? 24 : 30) : inside ? 17 : walking ? 11 : under ? 15 : riding ? 24 : sailing ? 38 : lifted ? 34 : 20, ahead = walking ? 4 : 9;
+      const back = winged ? (who.heli ? 14 : 18) : inside ? 11 : walking ? 5.5 : under ? 9 : riding ? 16 : sailing ? 28 : lifted ? 24 : 11.5, ahead = walking ? 2.5 : 6;
       // dragging up and down raises or lowers the camera on an arc round what it follows
-      const height = winged ? 11 : inside ? 6.8 : under ? 6.5 : walking ? 9 : riding || sailing || lifted ? 22 : 15;
+      const height = winged ? 6.5 : inside ? 5 : under ? 4.5 : walking ? 4.2 : riding ? 13 : sailing || lifted ? 17 : 8;
       const far = Math.hypot(back, height), angle = Math.max(.08, Math.min(1.4, Math.atan2(height, back) + tilt));
       const ex = car.x - fx * far * Math.cos(angle);
       let ez = car.z - fz * far * Math.cos(angle);
       const deep = inside && MOUNTAIN.inTunnel(ex * 10 + MAP.W / 2, car.z * 10 + MAP.H / 2);
       if (deep) ez = Math.max(MAP.wz(MOUNTAIN.CY) - 3.5, Math.min(MAP.wz(MOUNTAIN.CY) + 3.5, ez));
-      const want = new THREE.Vector3(ex, deep ? Math.min(MOUNTAIN.ROOF - 1.2, car.y + far * Math.sin(angle)) : Math.max(car.y + far * Math.sin(angle), ground(ex, ez) + (tilt < 0 ? 2.5 : 6)), ez);
-      const at = new THREE.Vector3(car.x + fx * ahead, car.y + (walking ? 2.5 : 1), car.z + fz * ahead);
+      const want = new THREE.Vector3(ex, deep ? Math.min(MOUNTAIN.ROOF - 1.2, car.y + far * Math.sin(angle)) : Math.max(car.y + far * Math.sin(angle), ground(ex, ez) + (tilt < 0 ? 1.5 : 3)), ez);
+      const at = new THREE.Vector3(car.x + fx * ahead, car.y + (walking ? 1.3 : .8), car.z + fz * ahead);
       const k = snap ? 1 : 1 - Math.exp(-dt * (drag ? 16 : 6));
       eye.lerp(want, k); look.lerp(at, k); snap = false;
       chase.position.copy(eye); chase.lookAt(look);
@@ -398,7 +405,7 @@
     }
     const a = innerWidth / innerHeight;
     let x = car.x, z = car.z;
-    const short = (walking ? 48 : winged ? 150 : 90) * zooms[zoomBird];
+    const short = (walking ? 28 : winged ? 120 : 55) * zooms[zoomBird];
     const w = a < 1 ? short : short * a, h = w / a;
     // stop at the edge of the island
     const clamp = (v, lim) => lim <= 0 ? 0 : Math.max(-lim, Math.min(lim, v));
@@ -446,9 +453,9 @@
   }
 
   // the car is treated as two circles, front and back
-  const RAD = 2.3, ENDS = [2.4, -2.4];
+  const RAD = 2.3 * CAR, ENDS = [2.4 * CAR, -2.4 * CAR];
   function collide(car) {
-    let hit = fence(car, 2.4, 2.4);
+    let hit = fence(car, 2.4 * CAR, 2.4 * CAR);
     for (const end of ENDS) {
       const cx = car.x + Math.sin(car.yaw) * end, cz = car.z + Math.cos(car.yaw) * end;
       const push = (px, pz, min) => {
@@ -464,7 +471,7 @@
         else push(Math.max(s.x - s.hx, Math.min(cx, s.x + s.hx)), Math.max(s.z - s.hz, Math.min(cz, s.z + s.hz)), RAD);
       }
       for (const o of fleet) if (o !== car && Math.abs(o.y - car.y) < 4)
-        for (const oe of ENDS) push(o.x + Math.sin(o.yaw) * oe, o.z + Math.cos(o.yaw) * oe, RAD + 2.1);
+        for (const oe of ENDS) push(o.x + Math.sin(o.yaw) * oe, o.z + Math.cos(o.yaw) * oe, RAD + 2.1 * CAR);
     }
     car.x = Math.max(edge.x0 + 3, Math.min(edge.x1 - 3, car.x));
     car.z = Math.max(edge.z0 + 3, Math.min(edge.z1 - 3, car.z));
@@ -472,16 +479,16 @@
   }
 
   function drive(car, dt) {
-    const i = car.info, max = i.speed * (onRoad(car.x, car.z) || inTunnel(car.x, car.z, car.y) || onDeck(car.x, car.z, car.y) ? 1 : .5);
-    if (keys.up) car.v += i.accel * (car.v < 0 ? 2.5 : 1) * dt;
-    else if (keys.down) car.v -= i.accel * (car.v > 0 ? 2.5 : .7) * dt;
+    const i = car.info, max = i.speed * PACE * (onRoad(car.x, car.z) || inTunnel(car.x, car.z, car.y) || onDeck(car.x, car.z, car.y) ? 1 : .5);
+    if (keys.up) car.v += i.accel * PACE * (car.v < 0 ? 2.5 : 1) * dt;
+    else if (keys.down) car.v -= i.accel * PACE * (car.v > 0 ? 2.5 : .7) * dt;
     else car.v -= Math.sign(car.v) * Math.min(Math.abs(car.v), 14 * dt);
     if (car.v > max) car.v = Math.max(max, car.v - 50 * dt);
     car.v = Math.max(car.v, -max * .4);
     if (keys.up || keys.down || Math.abs(car.v) > .5) car.v -= (car.slope || 0) * 12 * dt;
     const want = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
     car.steer += (want - car.steer) * (1 - Math.exp(-dt * 12));
-    car.yaw += car.steer * i.turn * Math.max(-1, Math.min(1, car.v / 16)) * (1 - .3 * Math.abs(car.v) / i.speed) * dt;
+    car.yaw += car.steer * i.turn * Math.max(-1, Math.min(1, car.v / 11)) * (1 - .3 * Math.abs(car.v) / i.speed) * dt;
     const wasX = car.x, wasZ = car.z;
     car.x += Math.sin(car.yaw) * car.v * dt;
     car.z += Math.cos(car.yaw) * car.v * dt;
@@ -490,15 +497,15 @@
     car.touching = hit;
     if (hit) car.v *= Math.exp(-dt * 8);
     // no driving up or down the mountain banks
-    const fwd = car.v < 0 ? -3 : 3;
+    const fwd = car.v < 0 ? -2 : 2;
     const nx = car.x + Math.sin(car.yaw) * fwd, nz = car.z + Math.cos(car.yaw) * fwd;
     if (!inTunnel(nx, nz, car.y) && steep(nx, nz)) { car.x = wasX; car.z = wasZ; car.v = 0; }
     // the nose may not go into the sea
-    const nose = car.v < 0 ? -4 : 4;
+    const nose = car.v < 0 ? -4 * CAR : 4 * CAR;
     if (inSea(car.x + Math.sin(car.yaw) * nose, car.z + Math.cos(car.yaw) * nose)) { car.x = wasX; car.z = wasZ; car.v = 0; }
     place(car);
     const u = car.mesh.userData;
-    for (const w of u.wheels) w.rotation.x += car.v * dt / 1.05;
+    for (const w of u.wheels) w.rotation.x += car.v * dt / (1.05 * CAR);
     for (const p of u.front) p.rotation.y = car.steer * .45;
   }
 
@@ -507,9 +514,11 @@
   const ring = new THREE.Mesh(new THREE.RingGeometry(1.5, 2.1, 28), new THREE.MeshBasicMaterial({ color: 0xffcf33, side: THREE.DoubleSide }));
   ring.rotation.x = -Math.PI / 2; ring.position.y = .15; ethan.mesh.add(ring);
   ethan.mesh.visible = false; scene.add(ethan.mesh);
+  ethan.mesh.scale.setScalar(MAN);
+  ring.scale.setScalar(.8 / MAN);   // still easy to spot from above
   let lastCar = null;
 
-  const BODY = .9;
+  const BODY = .9 * MAN;
   // pushes a walker out of everything solid; says whether it touched anything
   function bump(o) {
     let hit = false;
@@ -518,7 +527,7 @@
       if (d >= min || d === 0) return;
       o.x += dx / d * (min - d); o.z += dz / d * (min - d); hit = true;
     };
-    if (fence(o, .8, .9)) hit = true;
+    if (fence(o, BODY, BODY)) hit = true;
     const aloft = (o.y > 4 && onDeck(o.x, o.z, o.y)) || covered(o.x, o.z, o.y);
     for (const s of solids.concat(trainCircles, planeCircles)) {
       if (s.y === undefined ? aloft : Math.abs(s.y - o.y) > 4) continue;
@@ -537,11 +546,11 @@
     const go = keys.up ? 1 : keys.down ? -.6 : 0, turn = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
     ethan.yaw += turn * 2.8 * dt;
     const wasX = ethan.x, wasZ = ethan.z;
-    ethan.x += Math.sin(ethan.yaw) * go * 10 * dt;
-    ethan.z += Math.cos(ethan.yaw) * go * 10 * dt;
+    ethan.x += Math.sin(ethan.yaw) * go * 5.5 * dt;
+    ethan.z += Math.cos(ethan.yaw) * go * 5.5 * dt;
     bump(ethan);
     if (inSea(ethan.x, ethan.z)) { ethan.x = wasX; ethan.z = wasZ; }
-    if (go) ethan.stride += dt * 10 * go;
+    if (go) ethan.stride += dt * 11 * go;
     ethan.swing += ((go ? Math.sin(ethan.stride) : 0) - ethan.swing) * (1 - Math.exp(-dt * 14));
     ETHAN.pose(ethan.mesh, ethan.swing);
     placeEthan();
@@ -549,7 +558,7 @@
 
   // the car or train Ethan is standing next to, if any
   function nearRide() {
-    let best = null, gap = RAD + BODY + 2.2;
+    let best = null, gap = RAD + BODY + 1.6;
     for (const c of fleet) if (Math.abs(c.y - ethan.y) < 4) for (const e of ENDS) {
       const d = Math.hypot(ethan.x - c.x - Math.sin(c.yaw) * e, ethan.z - c.z - Math.cos(c.yaw) * e);
       if (d < gap) { gap = d; best = c; }
@@ -560,7 +569,7 @@
       if (d < gap) { gap = d; best = train; }
     }
     for (const q of planes) {
-      const d = Math.hypot(ethan.x - q.x, ethan.z - q.z) - 2;
+      const d = Math.hypot(ethan.x - q.x, ethan.z - q.z) - 1.5;
       if (q.y - ground(q.x, q.z) < 4 && d < gap) { gap = d; best = q; }
     }
     return best;
@@ -570,7 +579,8 @@
   function stepOut(car) {
     const f = [Math.sin(car.yaw), Math.cos(car.yaw)], left = [f[1], -f[0]];
     const sides = [[left, 4], [left.map(v => -v), 4], [f.map(v => -v), 7.5], [f, 7.5], [left, 7], [left.map(v => -v), 7]];
-    const spots = sides.map(([d, n]) => ({ x: car.x + d[0] * n, y: car.y, z: car.z + d[1] * n }));
+    const k = car.plane ? PLANE : car === train ? RAIL : CAR;
+    const spots = sides.map(([d, n]) => ({ x: car.x + d[0] * n * k, y: car.y, z: car.z + d[1] * n * k }));
     const free = spots.find(s => !inSea(s.x, s.z) && !bump({ ...s }));
     const spot = free || spots[0];
     if (!free) bump(spot);
@@ -672,7 +682,7 @@
   }
   function leaveCable(to) {
     Object.assign(ethan, cable.spots[to], { y: 0, stride: 0, swing: 0 });
-    ethan.x += 3.5; bump(ethan); // beside, not inside, anything parked there
+    ethan.x += 2.4; bump(ethan); // beside, not inside, anything parked there
     ETHAN.pose(ethan.mesh, 0); placeEthan(); ethan.mesh.visible = true;
     $('reset').hidden = false; snap = true; SFX.chime();
   }

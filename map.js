@@ -167,12 +167,13 @@ const MAP = (() => {
     const circle = (px, py, r) => solids.push({ x: wx(px), z: wz(py), r });
 
     function house(px, py, wall, roof, w = 6, d = 5, h = 4, turn = 0) {
+      h *= 1.3;
       const g = new THREE.Group(); g.position.set(wx(px), CITY.height(px, py), wz(py)); g.rotation.y = turn; scene.add(g);
       add(box(w, h, d), wall, 0, h / 2, 0, g);
       const shape = new THREE.Shape([new THREE.Vector2(-w / 2 - .5, 0), new THREE.Vector2(w / 2 + .5, 0), new THREE.Vector2(0, h * .7)]);
       const geo = new THREE.ExtrudeGeometry(shape, { depth: d + .8, bevelEnabled: false });
       add(geo, roof, 0, h, -(d + .8) / 2, g);
-      add(box(1.3, 2.2, .2), 0x6a3b2a, 0, 1.1, d / 2, g);
+      add(box(1.5, 3, .2), 0x6a3b2a, 0, 1.5, d / 2, g);
       for (const x of [-w / 3, w / 3]) add(box(1, 1, .2), 0xdff0ff, x, h * .65, d / 2, g);
       const quarter = Math.abs(Math.sin(turn)) > .7;
       solids.push({ x: g.position.x, z: g.position.z, hx: (quarter ? d : w) / 2, hz: (quarter ? w : d) / 2 });

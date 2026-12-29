@@ -83,3 +83,6 @@ Android / desktop Chrome: browser menu → Install app (or Add to Home screen). 
 `sw.js` lists the files saved for offline play; add new files there.
 
 When changing `style.css`, `map.js`, `cars.js` or `game.js`, raise the `?v=` number in `index.html`, so browsers do not mix old and new files.
+
+**Publishing a change:** raise the number in both `index.html` (every `?v=`) and `version.json`. Open copies of the game
+notice and offer **Update**.

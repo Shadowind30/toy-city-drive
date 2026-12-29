@@ -86,12 +86,12 @@ const CRANES = (() => {
     function step(dt) {
       const { c } = ride, t = ride.t += dt;
       let y = 0, angle = c.toPier;
-      if (t < 1.8) { c.angle = turn(ride.from, c.toPier, t / 1.2); c.height = mix(ride.height, DOWN + 2.5, (t - .6) / 1.2); }
+      if (t < 1.8) { c.angle = turn(ride.from, c.toPier, t / 1.2); c.height = mix(ride.height, DOWN + .7, (t - .6) / 1.2); }
       else {
         if (t < 3.6) y = mix(0, UP - 2, (t - 1.8) / 1.8);
         else if (t < 9) { y = UP - 2; angle = c.toPier + Math.PI * 2 * ease((t - 3.6) / 5.4); }
         else y = mix(UP - 2, 0, (t - 9) / 1.8);
-        c.angle = angle; c.height = y + DOWN + 2.5;
+        c.angle = angle; c.height = y + DOWN + .7;
       }
       pose(c);
       Object.assign(rider, at({ x: c.x, z: c.z, angle }), { y, yaw: ride.yaw, spin: angle - c.toPier });

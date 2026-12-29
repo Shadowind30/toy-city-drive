@@ -2,6 +2,7 @@
 const I18N = (() => {
   const texts = {
     en: {
+      newVersion: 'New version available', update: 'Update',
       pick: 'Pick your car', cars: '🚗 Cars', map: '🗺 Map', bird: '🎥 Bird view', three: '🎥 3D view',
       getOff: '🚶 Get off', getOn: '🚗 Get on {name}', getOnTrain: '🚂 Get on the train', blocked: 'Something is on the track.', sail: '⛴ Sail to {name}', plane: 'Plane', heli: 'Helicopter', getOnHeli: '🚁 Get on the helicopter', departing: '✈ A flight is about to leave.', liftFirst: 'Lift off with ⤒ first.',
       howToHover: '⤒ ⤓ go up and down, ▲ ▼ forwards and back. Land on open ground to get off.', getOnPlane: '✈ Get on the plane', climb: 'Climb', dive: 'Descend',
@@ -15,6 +16,7 @@ const I18N = (() => {
       noGl: 'This browser could not start 3D graphics (WebGL).',
     },
     es: {
+      newVersion: 'Hay una versión nueva', update: 'Actualizar',
       pick: 'Elige tu carro', cars: '🚗 Carros', map: '🗺 Mapa', bird: '🎥 Vista aérea', three: '🎥 Vista 3D',
       getOff: '🚶 Bajar', getOn: '🚗 Subir: {name}', getOnTrain: '🚂 Subir al tren', blocked: 'Hay algo en la vía.', sail: '⛴ Navegar a {name}', plane: 'Avión', heli: 'Helicóptero', getOnHeli: '🚁 Subir al helicóptero', departing: '✈ Un vuelo está por salir.', liftFirst: 'Primero despega con ⤒.',
       howToHover: '⤒ ⤓ para subir y bajar, ▲ ▼ para avanzar y retroceder. Aterriza en terreno libre para bajarte.', getOnPlane: '✈ Subir al avión', climb: 'Subir', dive: 'Bajar',
