@@ -93,3 +93,6 @@ button{font:inherit;font-weight:800;border:0;cursor:pointer;color:#23304a;backgr
 #cars button{position:relative}
 #cars button.shared::after{content:'👥';position:absolute;top:6px;right:8px;font-size:18px}
 @media (max-width:480px){#people{gap:7px}#people button{padding:4px 2px 8px}#people span{font-size:12px}}
+#duelRivals{display:flex;gap:8px;margin-top:10px}
+#duelRivals[hidden]{display:none}
+#duelRivals button{flex:1;min-height:44px;font-size:14px;padding:0 6px}

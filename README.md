@@ -75,6 +75,7 @@ and the ferry calls at the eastern shore.
 
 **Racing a friend:** while playing together, both park at the meeting point (🚦 on the map), the round yard on the city side of the
 mountain. Either one then starts a race of one or three laps: both cars go to the grid, both screens count down, and the first home wins.
+Up to three of the computer's cars can join in, at three levels; playing alone, they are the opponents.
 Every race has its own scatter of oil, on which a car slides, and rocks, which stop it dead before they break away.
 
 **Cranes:** every dock has one, busy shifting a container. Stop on the yellow ring on the pier and tap **Crane ride**
@@ -97,7 +98,7 @@ Android / desktop Chrome: browser menu → Install app (or Add to Home screen). 
 
 ## Files
 
-`map.js` the original rug, `city.js` the districts around it, `country.js` the countryside, `ferry.js` the coastline, docks and ferries, `net.js` the connection between two devices, `nav.js` minimap and routes, `sfx.js` sounds, `airports.js` the airports and plane model, `mountain.js` the mountain and its race course, `westside.js` the western districts and cable car, `river.js` the river and bridges, `cranes.js` the dock cranes, `viaduct.js` the elevated highway and rail, `cars.js` the ten cars and four motorbikes, `pets.js` the pets, `crossings.js` the barriers at the level crossings, `hazards.js` the oil and rocks of a race, `ethan.js` the walking characters, `daynight.js` the clock and lighting, `game.js` driving, cameras and menus.
+`map.js` the original rug, `city.js` the districts around it, `country.js` the countryside, `ferry.js` the coastline, docks and ferries, `net.js` the connection between two devices, `nav.js` minimap and routes, `sfx.js` sounds, `airports.js` the airports and plane model, `mountain.js` the mountain and its race course, `westside.js` the western districts and cable car, `river.js` the river and bridges, `cranes.js` the dock cranes, `viaduct.js` the elevated highway and rail, `cars.js` the ten cars and four motorbikes, `pets.js` the pets, `crossings.js` the barriers at the level crossings, `rivals.js` the computer's drivers, `hazards.js` the oil and rocks of a race, `ethan.js` the walking characters, `daynight.js` the clock and lighting, `game.js` driving, cameras and menus.
 3D rendering by [three.js](https://threejs.org) r160 (MIT), vendored in `vendor/` along with PeerJS and qrcode-generator (both MIT).
 
 `sw.js` lists the files saved for offline play; add new files there.

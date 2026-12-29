@@ -2,11 +2,12 @@
 const I18N = (() => {
   const texts = {
     en: {
-      duelPlace: '🏁 Race meeting point', duelAlone: 'You need a second player: tap Cars, then Play together.', duelOnFoot: 'Get in a car to race.', duelWait: '✅ You\n⏳ Waiting for {name} to park here…', duelReady: '✅ You   ✅ {name}', duelLap1: '1 lap', duelLaps: '{n} laps', duelQuit: '✖ Leave the race',
+      duelPlace: '🏁 Race meeting point', duelAlone: 'Race the computer. To race a friend, tap Cars, then Play together.', duelOnFoot: 'Get in a car to race.', duelWait: '✅ You\n⏳ Waiting for {name} to park here…', duelReady: '✅ You   ✅ {name}', duelLap1: '1 lap', duelLaps: '{n} laps', duelQuit: '✖ Leave the race',
       duelSet: 'Ready…', duelGo: 'GO!', duelHud: '{place}  Lap {lap}/{laps}', first: '🥇 1st', second: '🥈 2nd', you: 'You', youWin: '🏆 You win!', theyWin: '🏁 {name} wins!', stillRacing: 'still racing…', leftRace: 'left the race', theyDone: '{name} has finished! Keep going.', theyCalled: '{name} is at the race meeting point 🚦',
       lapReady: 'Cross the line', lapRecord: 'Best {time}', lapDone: '🏁 Lap: {time}', lapBest: '🏆 New best lap: {time}!',
       whoPet: 'Bring a pet, if you like', petNone: 'No pet',
       getOnBike: '🏍 Get on {name}', rideWith: '👥 Ride with {name}', passengerCar: '{name} is driving. Enjoy the ride!', yourTurn: 'You are driving now!',
+      rivals: '🤖 CPU cars: {n}', level0: 'Easy', level1: 'Medium', level2: 'Hard', place3: '🥉 3rd', place4: '4th', place5: '5th',
       newVersion: 'New version available', update: 'Update',
       together: '👥 Play together', roomHost: 'Host a game', roomJoin: 'Join', roomLeave: 'Leave', roomInput: 'Room code',
       roomHow: 'For two devices on the same Wi-Fi. One hosts, the other types the code.', opening: 'Opening a room…', waiting: 'Type this code on the other device, or scan it with its camera. You can start playing meanwhile.', joining: 'Joining {code}…',
@@ -25,11 +26,12 @@ const I18N = (() => {
       noGl: 'This browser could not start 3D graphics (WebGL).',
     },
     es: {
-      duelPlace: '🏁 Punto de encuentro de carreras', duelAlone: 'Falta un segundo jugador: toca Carros y luego Jugar juntos.', duelOnFoot: 'Súbete a un carro para competir.', duelWait: '✅ Tú\n⏳ Esperando a que {name} se estacione aquí…', duelReady: '✅ Tú   ✅ {name}', duelLap1: '1 vuelta', duelLaps: '{n} vueltas', duelQuit: '✖ Salir de la carrera',
+      duelPlace: '🏁 Punto de encuentro de carreras', duelAlone: 'Compite contra la computadora. Para competir con un amigo, toca Carros y luego Jugar juntos.', duelOnFoot: 'Súbete a un carro para competir.', duelWait: '✅ Tú\n⏳ Esperando a que {name} se estacione aquí…', duelReady: '✅ Tú   ✅ {name}', duelLap1: '1 vuelta', duelLaps: '{n} vueltas', duelQuit: '✖ Salir de la carrera',
       duelSet: 'Listos…', duelGo: '¡YA!', duelHud: '{place}  Vuelta {lap}/{laps}', first: '🥇 1.º', second: '🥈 2.º', you: 'Tú', youWin: '🏆 ¡Ganaste!', theyWin: '🏁 ¡Ganó {name}!', stillRacing: 'aún en carrera…', leftRace: 'salió de la carrera', theyDone: '¡{name} ya llegó! Sigue hasta la meta.', theyCalled: '{name} está en el punto de encuentro de carreras 🚦',
       lapReady: 'Cruza la meta', lapRecord: 'Mejor {time}', lapDone: '🏁 Vuelta: {time}', lapBest: '🏆 ¡Nueva mejor vuelta: {time}!',
       whoPet: 'Lleva una mascota, si quieres', petNone: 'Sin mascota',
       getOnBike: '🏍 Subir: {name}', rideWith: '👥 Ir con {name}', passengerCar: '{name} conduce. ¡Disfruta el paseo!', yourTurn: '¡Ahora conduces tú!',
+      rivals: '🤖 Autos CPU: {n}', level0: 'Fácil', level1: 'Medio', level2: 'Difícil', place3: '🥉 3.º', place4: '4.º', place5: '5.º',
       newVersion: 'Hay una versión nueva', update: 'Actualizar',
       together: '👥 Jugar juntos', roomHost: 'Crear partida', roomJoin: 'Unirse', roomLeave: 'Salir', roomInput: 'Código de la sala',
       roomHow: 'Para dos dispositivos en el mismo Wi-Fi. Uno crea la partida y el otro escribe el código.', opening: 'Abriendo una sala…', waiting: 'Escribe este código en el otro dispositivo o escanéalo con su cámara. Mientras tanto puedes empezar a jugar.', joining: 'Entrando a {code}…',

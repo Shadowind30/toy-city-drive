@@ -514,7 +514,7 @@
           const was = hit;
           push(o.x + Math.sin(o.yaw) * oe, o.z + Math.cos(o.yaw) * oe, wide(car) + wide(o) - .2 * CAR);
           // rubbing against a friend who is on the move is no crash
-          if (hit && !was && o === friend.ride && Math.abs(o.v) > 4 && car.v > 0) { hit = false; car.rubbing = true; }
+          if (hit && !was && (o === friend.ride || o.rival) && Math.abs(o.v) > 4 && car.v > 0) { hit = false; car.rubbing = true; }
         }
     }
     car.x = Math.max(edge.x0 + 3, Math.min(edge.x1 - 3, car.x));
@@ -616,24 +616,36 @@
   }
 
   // ---------- racing a friend ----------
-  // Both park at the meeting point, either one starts, and the host counts down for the two of them.
+  // Both park at the meeting point, either one starts, and the host counts down for the two of them. The computer's
+  // cars can join in, or be the only opponents of someone playing alone.
   // Each device follows its own car round and tells the other its time; the shorter one wins.
   const COUNTDOWN = 4;
-  const duel = { phase: 'idle', id: 0, laps: 1, go: 0, total: 0, along: 0, at: 0, mine: 0, theirs: 0, gone: false, name: '', shown: true, called: 0, said: '' };
+  const duel = { phase: 'idle', id: 0, laps: 1, go: 0, total: 0, along: 0, at: 0, mine: 0, theirs: 0, gone: false, name: '', shown: true, called: 0, said: '', versus: false, tidy: false };
+  // the host has the say in what both share; so does whoever races without a friend
+  const leads = () => !duel.versus || duel.gone || NET.hosting;
+  const cpu = RIVALS.make({ hazards, place, CAR, struck: n => { if (duel.versus) NET.send({ t: 'race', s: 'rock', id: duel.id, n }); } });
+  let rivals = store.get('rivals') === null ? 2 : Math.max(0, Math.min(3, +store.get('rivals') || 0)), level = [0, 1, 2].includes(+store.get('level')) && store.get('level') !== null ? +store.get('level') : 1, cpuIn = 0;
   const racing = () => duel.phase === 'count' || duel.phase === 'run';
   const atMeet = o => !!o && Math.hypot(o.x - MAP.wx(MOUNTAIN.meet.x), o.z - MAP.wz(MOUNTAIN.meet.y)) < MOUNTAIN.meet.r / 10;
   const bothReady = () => NET.on && !NET.quiet && !racing() && fleet.includes(player) && atMeet(player) && fleet.includes(friend.ride) && atMeet(friend.ride);
   const friendName = () => ETHAN.people[friend.who] ? ETHAN.people[friend.who].name : '…';
 
-  function startDuel(id, laps, left) {
-    Object.assign(duel, { phase: 'count', id, laps, go: performance.now() + left * 1000, total: 0, at: -1, mine: 0, theirs: 0, gone: false, name: friendName(), shown: false, said: '', repeat: 0 });
+  const alone = () => !NET.on && !racing() && fleet.includes(player) && atMeet(player);
+  function startDuel(id, laps, left, cars = [], lv = 1) {
+    cpu.clear();
+    Object.assign(duel, { phase: 'count', id, laps, go: performance.now() + left * 1000, total: 0, at: -1, mine: 0, theirs: 0, gone: false, ours: false, name: friendName(), shown: false, said: '', repeat: 0, versus: NET.on, tidy: false });
     $('result').hidden = true; closeChart(); clearKeys(); stopLap();
     // nothing left standing on the track
     for (const q of fleet) if (q !== player && q !== friend.ride && MOUNTAIN.lap(q.x * 10 + MAP.W / 2, q.z * 10 + MAP.H / 2) !== null) putAt(q, [q.home.x, 0, q.home.z, q.home.yaw]);
     // the number of the race decides what lies on the course
     hazards.lay(id);
     // side by side behind the line, the host on the left
-    toTrack(-.0035, NET.hosting ? 30 : -30);
+    toTrack(-.0035, leads() ? 30 : -30);
+    // the computer's cars behind them, or one alongside someone alone
+    const grid = [[-.0085, 0], [-.0085, 55], [-.0085, -55]];
+    if (!duel.versus) grid.unshift([-.0035, -30]);
+    cpu.start(cars.map(n => fleet[n]).filter(q => q && q !== player && q !== friend.ride), lv, grid);
+    duel.cars = cars; duel.level = lv;
     duel.along = MOUNTAIN.lap(player.x * 10 + MAP.W / 2, player.z * 10 + MAP.H / 2);
     duel.total = duel.along - 1;
   }
@@ -642,31 +654,44 @@
     Object.assign(player, { x: MAP.wx(p.x), z: MAP.wz(p.y), y: p.h, yaw: p.yaw, v: 0, steer: 0, slick: 0, skew: 0 });
     place(player); snap = true;
   }
-  function askDuel(laps) {
-    if (!bothReady()) return;
-    if (NET.hosting) startDuel(1 + Math.floor(Math.random() * 1e9), laps, COUNTDOWN);
-    else NET.send({ t: 'race', s: 'ask', laps });
+  function askDuel(laps, count = rivals, lv = level) {
+    const solo = alone();
+    if (!solo && !bothReady()) return;
+    if (!solo && !NET.hosting) return NET.send({ t: 'race', s: 'ask', laps, cpu: count, level: lv });
+    // any cars that nobody is using, but no bikes, which would have no rider
+    const free = fleet.filter(q => !q.info.bike && q !== player && q !== friend.ride).map(q => fleet.indexOf(q)).sort(() => Math.random() - .5);
+    startDuel(1 + Math.floor(Math.random() * 1e9), laps, COUNTDOWN, free.slice(0, solo ? Math.max(1, count) : count), lv);
+  }
+  // nobody is racing any more
+  function tidyUp() { cpu.clear(); hazards.clear(); duel.tidy = false; }
+  // this player has seen enough; the computer's cars go on for as long as the friend is still racing them
+  function leaveResult() {
+    if (duel.phase !== 'done') return;
+    duel.phase = 'idle';
+    if (duel.versus && NET.hosting && !duel.theirs && !duel.gone && cpu.list.length) duel.tidy = true; else tidyUp();
   }
   // gives the race up; the other one is told
   function quitDuel() {
     if (!racing()) return;
-    duel.phase = 'idle'; hazards.clear();
-    NET.send({ t: 'race', s: 'quit', id: duel.id });
+    duel.phase = 'idle'; tidyUp();
+    if (duel.versus) NET.send({ t: 'race', s: 'quit', id: duel.id });
     showDuel();
   }
   function hearDuel(m) {
     const laps = m.laps === 3 ? 3 : 1;
-    if (m.s === 'ask') { if (NET.hosting) askDuel(laps); return; }
+    if (m.s === 'ask') { if (NET.hosting) askDuel(laps, [0, 1, 2, 3].includes(m.cpu) ? m.cpu : 0, [0, 1, 2].includes(m.level) ? m.level : 1); return; }
     if (!Number.isInteger(m.id)) return;
     if (m.s === 'go' && !NET.hosting && Number.isFinite(m.left) && m.left <= COUNTDOWN) {
       // the host repeats it: the word that took the least time on its way is the truest
       if (m.id === duel.id) { if (duel.phase === 'count') duel.go = Math.min(duel.go, performance.now() + m.left * 1000); }
-      else if (fleet.includes(player) && !racing()) startDuel(m.id, laps, m.left);
+      else if (fleet.includes(player) && !racing()) startDuel(m.id, laps, m.left, Array.isArray(m.cars) ? [...new Set(m.cars)].filter(n => Number.isInteger(n) && fleet[n]).slice(0, 3) : [], m.level);
       else { duel.id = m.id; NET.send({ t: 'race', s: 'quit', id: m.id }); }
       return;
     }
     if (m.id !== duel.id) return;
     if (m.s === 'rock') return hazards.hit(m.n);
+    if (m.s === 'cpu') { if (!leads()) cpu.hear(m.all); return; }
+    if (m.s === 'yours') { duel.ours = true; return; }   // the host has gone; the computer's cars are run here now
     if (m.s === 'end' && Number.isFinite(m.time) && m.time > 0 && !duel.theirs) {
       duel.theirs = m.time;
       if (duel.phase === 'run') hint(I18N.t('theyDone', { name: duel.name }));
@@ -675,27 +700,47 @@
     if (duel.phase === 'done') showResult();
   }
   function friendQuit() {
-    if (duel.theirs || duel.phase === 'idle') return;
+    if (duel.theirs) return;
     duel.gone = true;
-    // alone on the track: the race is won
-    if (racing()) { duel.phase = 'done'; duel.endedAt = 0; }
+    if (duel.phase === 'idle') return;
+    // alone on the track: the race is won, unless the computer is still in it
+    if (racing() && !cpu.list.length) { duel.phase = 'done'; duel.endedAt = 0; }
   }
   function showResult() {
     if (!duel.shown) return;
     const time = v => v ? clockText(v) : '';
-    const won = !duel.theirs || (duel.mine && (duel.mine < duel.theirs || (duel.mine === duel.theirs && NET.hosting)));
-    const lines = [[I18N.t('you'), time(duel.mine)], [duel.name, duel.theirs ? time(duel.theirs) : I18N.t(duel.gone ? 'leftRace' : 'stillRacing')]];
-    if (!won) lines.reverse();
-    $('resultTitle').textContent = I18N.t(won ? 'youWin' : 'theyWin', { name: duel.name });
-    $('resultTimes').textContent = lines.map(([who, what], n) => `${'🥇🥈'.slice(n * 2, n * 2 + 2)} ${who}  ${what}`).join('\n');
+    // who, their time, what to say without one, and who comes first should two be equal
+    const lines = [[I18N.t('you'), duel.mine, '', leads() ? 0 : 1]];
+    if (duel.versus) lines.push([duel.name, duel.theirs, I18N.t(duel.gone ? 'leftRace' : 'stillRacing'), leads() ? 1 : 0]);
+    for (const c of cpu.list) lines.push(['🤖 ' + c.car.info.name, c.time, I18N.t('stillRacing'), 2]);
+    lines.sort((a, b) => (a[1] || 1e9) - (b[1] || 1e9) || a[3] - b[3]);
+    const won = lines[0][0] === I18N.t('you') || !lines[0][1];
+    if (won) lines.sort((a, b) => (b[0] === I18N.t('you')) - (a[0] === I18N.t('you')));
+    write('resultTitle', I18N.t(won ? 'youWin' : 'theyWin', { name: lines[0][0] }));
+    write('resultTimes', lines.map(([who, t, or], n) => `${['🥇', '🥈', '🥉'][n] || n + 1 + '.'} ${who}  ${t ? time(t) : or}`).join('\n'));
     return won;
   }
-  function runDuel() {
+  function runRivals(dt, now) {
+    if (friend.ride && friend.ride.rival) cpu.drop(friend.ride);
+    if (player && player.rival) cpu.drop(player);
+    if (!cpu.list.length || duel.phase === 'count') return;
+    if (leads() || duel.ours) {
+      // the players as the computer's drivers see them
+      const people = [player, friend.ride].filter(q => q && fleet.includes(q)).map(q => { const l = MOUNTAIN.lane(q.x * 10 + MAP.W / 2, q.z * 10 + MAP.H / 2); return l && { ...l, v: q.v }; }).filter(Boolean);
+      const totals = [duel.phase === 'run' && duel.total, duel.versus && !duel.gone && !duel.theirs && duel.at > -.5 && duel.at].filter(v => v !== false);
+      cpu.step(dt, people, totals.length ? Math.max(...totals) : null);
+      for (const c of cpu.list) if (!c.time && c.total >= duel.laps) { c.time = (now - duel.go) / 1000; c.ended = now; if (duel.phase === 'run') hint(I18N.t('theyDone', { name: c.car.info.name })); }
+      if (duel.versus && !duel.gone && now > cpuIn) { cpuIn = now + 90; NET.send({ t: 'race', s: 'cpu', id: duel.id, all: cpu.tell() }); }
+    } else cpu.follow(dt);
+    if (duel.phase === 'done') showResult();
+    if (duel.tidy && (duel.theirs || duel.gone)) tidyUp();
+  }
+  function runDuel(dt) {
     const now = performance.now();
     if (racing() && !fleet.includes(player)) quitDuel();
     if (duel.phase === 'count') {
       const left = (duel.go - now) / 1000;
-      if (NET.hosting && now > duel.repeat) { duel.repeat = now + 200; NET.send({ t: 'race', s: 'go', id: duel.id, laps: duel.laps, left: +left.toFixed(4) }); }
+      if (duel.versus && NET.hosting && now > duel.repeat) { duel.repeat = now + 200; NET.send({ t: 'race', s: 'go', id: duel.id, laps: duel.laps, cars: duel.cars, level: duel.level, left: +left.toFixed(4) }); }
       if (left <= 0) duel.phase = 'run';
     }
     if (duel.phase === 'run') {
@@ -708,11 +753,12 @@
       }
       if (duel.total >= duel.laps) {
         duel.mine = (now - duel.go) / 1000; duel.phase = 'done'; duel.endedAt = now;
-        NET.send({ t: 'race', s: 'end', id: duel.id, time: duel.mine });
+        if (duel.versus) NET.send({ t: 'race', s: 'end', id: duel.id, time: duel.mine });
       }
     }
+    runRivals(dt, now);
     // a moment's wait, in case the other one's time is still on its way
-    if (duel.phase === 'done' && !duel.shown && (duel.theirs || duel.gone || now - duel.endedAt > 700)) {
+    if (duel.phase === 'done' && !duel.shown && (!duel.versus || duel.theirs || duel.gone || now - duel.endedAt > 700)) {
       duel.shown = true; $('result').hidden = false;
       if (showResult()) SFX.fanfare(); else SFX.chime();
     }
@@ -731,17 +777,20 @@
     $('count').hidden = !word; write('count', word);
     $('duelQuit').hidden = !racing();
     if (racing()) {
-      const ahead = !duel.theirs && (duel.total > duel.at || (duel.total === duel.at && NET.hosting));
+      const friendly = duel.versus && (duel.theirs || (!duel.gone && (duel.at > duel.total || (duel.at === duel.total && !NET.hosting)))) ? 1 : 0;
+      const nth = 1 + friendly + cpu.list.filter(c => c.time || c.total > duel.total).length;
       $('lap').hidden = false;
-      write('lap', I18N.t('duelHud', { place: duel.phase === 'count' ? '🏁' : I18N.t(ahead ? 'first' : 'second'), lap: Math.max(1, Math.min(duel.laps, Math.floor(duel.total) + 1)), laps: duel.laps }) + '\n' + clockText(Math.max(0, -left)));
+      write('lap', I18N.t('duelHud', { place: duel.phase === 'count' ? '🏁' : I18N.t(['first', 'second', 'place3', 'place4', 'place5'][nth - 1]), lap: Math.max(1, Math.min(duel.laps, Math.floor(duel.total) + 1)), laps: duel.laps }) + '\n' + clockText(Math.max(0, -left)));
     }
     // who is here, at the meeting point
     const here = !!player && !racing() && $('result').hidden && !pillion && atMeet(player) && (player === ethan || fleet.includes(player));
     $('duel').hidden = !here;
     if (here) {
-      const ready = bothReady(), name = friendName();
-      write('duelSays', I18N.t('duelPlace') + '\n' + (!NET.on ? I18N.t('duelAlone') : player === ethan ? I18N.t('duelOnFoot') : I18N.t(ready ? 'duelReady' : 'duelWait', { name })));
-      $('duelStart').hidden = !ready;
+      const ready = bothReady() || alone(), name = friendName();
+      write('duelSays', I18N.t('duelPlace') + '\n' + (player === ethan ? I18N.t('duelOnFoot') : !NET.on ? I18N.t('duelAlone') : I18N.t(ready ? 'duelReady' : 'duelWait', { name })));
+      $('duelStart').hidden = $('duelRivals').hidden = !ready;
+      write('rivalCount', I18N.t('rivals', { n: NET.on ? rivals : Math.max(1, rivals) })); write('rivalLevel', I18N.t('level' + level));
+      $('rivalLevel').disabled = NET.on && !rivals;
     }
     // a word to the one who is elsewhere
     const called = NET.on && !racing() && fleet.includes(friend.ride) && atMeet(friend.ride);
@@ -749,10 +798,12 @@
     duel.called = called;
   }
   $('race1').textContent = I18N.t('duelLap1'); $('race3').textContent = I18N.t('duelLaps', { n: 3 });
+  $('rivalCount').onclick = () => { rivals = ((NET.on ? rivals : Math.max(1, rivals)) + 1) % 4 || (NET.on ? 0 : 1); store.set('rivals', rivals); showDuel(); };
+  $('rivalLevel').onclick = () => { level = (level + 1) % 3; store.set('level', level); showDuel(); };
   $('race1').onclick = () => askDuel(1);
   $('race3').onclick = () => askDuel(3);
   $('duelQuit').onclick = quitDuel;
-  $('resultOk').onclick = () => { $('result').hidden = true; duel.phase = 'idle'; hazards.clear(); };
+  $('resultOk').onclick = () => { $('result').hidden = true; leaveResult(); };
 
   // ---------- on foot ----------
   // ---------- riding along ----------
@@ -1393,7 +1444,10 @@
     if (shared) board(fleet[n]);
   }
   function choose() {
-    quitDuel(); $('result').hidden = true; if (duel.phase === 'done') duel.phase = 'idle'; hazards.clear();
+    quitDuel(); $('result').hidden = true; leaveResult();
+    // nothing runs behind the menu, so the friend's device takes over the computer's cars
+    if (duel.tidy) NET.send({ t: 'race', s: 'yours', id: duel.id });
+    tidyUp();
     if (player && cranes.riding) { cranes.finish(); putDown(); }
     if (player && cable.riding) leaveCable(cable.finish());
     if (player && ferry.sailing) land(ferry.finish());
@@ -1546,7 +1600,7 @@
         timeLap(player, dt);
       }
       if (!fleet.includes(player) && !$('lap').hidden) { stopLap(); showLap(false); }
-      runDuel(); hazards.update(dt);
+      runDuel(dt); hazards.update(dt);
       updateDoor();
       seatPeople(); movePets(dt);
       tellFriend(dt);
@@ -1568,5 +1622,5 @@
   // keeps the game installable and playable offline (not possible from a file:// page)
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
-  window.toycity = { crossings, get pillion() { return pillion; }, hazards, keys, pet, friendPet, duel, race, friend, cable, chart, get camera() { return { swing, tilt, panX, panZ }; }, liner, topAt, scene, planes, surface, cranes, setTarget, get path() { return path; }, ferry, get trainD() { return trainD; }, get conductor() { return conductor; }, setTrain: f => { trainD = f * trackLength; }, train, get player() { return player; }, inSea, ground, wagons, get hour() { return hour; }, setTime: h => { hour = h; }, fleet, ethan, solids, onRoad };
+  window.toycity = { cpu, crossings, get pillion() { return pillion; }, hazards, keys, pet, friendPet, duel, race, friend, cable, chart, get camera() { return { swing, tilt, panX, panZ }; }, liner, topAt, scene, planes, surface, cranes, setTarget, get path() { return path; }, ferry, get trainD() { return trainD; }, get conductor() { return conductor; }, setTrain: f => { trainD = f * trackLength; }, train, get player() { return player; }, inSea, ground, wagons, get hour() { return hour; }, setTime: h => { hour = h; }, fleet, ethan, solids, onRoad };
 })();

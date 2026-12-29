@@ -8,7 +8,7 @@ const ETHAN = (() => {
       spare: { shirt: 0x2f6fd0, pants: 0xd9c79a, slippers: 0x8a4a2a } },
     { name: 'Yaya', tall: 1, plush: true, fur: 0x4b4560, cream: 0xf6efe0, dress: 0x1f1c2e, trim: 0xb79be8, dots: '#e9dcff',
       spare: { fur: 0x9a93a6, dress: 0x6b2347, trim: 0xf7b6cf, dots: '#ffe3ee' } },
-    { name: 'Gerliviry', tall: 1.1, skin: 0x4a2c1d, lip: 0x7a4038, hair: 0x120d0c, shirt: 0xf07a1c, pants: 0x17171a, summer: true, hoodie: true, crocs: 0xf4f2ec,
+    { name: 'Gerliviry', tall: 1.1, skin: 0x4a2c1d, lip: 0x7a4038, hair: 0x21130d, buzz: true, shirt: 0xf07a1c, pants: 0x17171a, summer: true, hoodie: true, crocs: 0xf4f2ec,
       spare: { shirt: 0x1f9a94, pants: 0x4a4f5c, crocs: 0xf2c230 } },
   ];
 
@@ -152,9 +152,12 @@ const ETHAN = (() => {
       return arm;
     });
 
-    if (who.hoodie) {   // the hood lying on the back, a pouch in front and two strings
-      const hood = put(new THREE.TorusGeometry(.4, .17, 10, 20), shirt, 0, 3.5, -.1); hood.rotation.x = Math.PI / 2 - .3; hood.scale.set(1.05, .95, 1);
-      put(ball(.42), shirt, 0, 3.32, -.42).scale.set(1, .85, .55);
+    if (who.hoodie) {   // the hood up over the head and open round the face, a pouch in front and two strings
+      const cloth = new THREE.MeshLambertMaterial({ color: who.shirt, side: THREE.DoubleSide });
+      const hood = put(new THREE.SphereGeometry(.83, 26, 18, 0, Math.PI * 2, 0, Math.PI * .63), cloth, 0, 4.2, -.02);
+      hood.rotation.x = -Math.PI / 2 + .12; hood.scale.set(.97, 1.04, 1.06);
+      const rim = put(new THREE.TorusGeometry(.735, .075, 10, 32), cloth, 0, 4.16, .34); rim.rotation.x = -.12; rim.scale.set(.98, 1.07, 1);
+      put(cyl(.5, .6, .4), shirt, 0, 3.42, -.04).scale.z = .75;
       put(box(.72, .42, .12), shirt, 0, 2.35, .36); for (const s of [-1, 1]) { const slit = put(box(.03, .34, .02), dark, s * .33, 2.37, .425); slit.rotation.z = s * .25; put(cyl(.022, .022, .42), white, s * .13, 3.14, .385); }
       put(cyl(.58, .57, .14), shirt, 0, 2.02, 0).scale.z = .67;
     }
@@ -167,6 +170,12 @@ const ETHAN = (() => {
     }
     put(ball(.09), skin, 0, 3.97, .63);
     put(box(.26, .065, .06), lip, 0, 3.8, .575);
+    if (who.buzz) {   // shaved right down: no more than a shadow, with a straight line over the forehead
+      const crown = new THREE.SphereGeometry(.673, 30, 18, 0, Math.PI * 2, 0, Math.PI * .5); crown.rotateX(-.5);
+      put(crown, hair, 0, 4.12, 0).scale.set(.95, 1.05, .95);   // the shape of the head itself
+      g.userData = { legs, arms };
+      return g;
+    }
     // short curls: a cap tipped back off the forehead, then small bumps over it
     const cap = put(new THREE.SphereGeometry(.69, 18, 10, 0, Math.PI * 2, 0, Math.PI * .5), hair, 0, 4.17, -.03);
     cap.rotation.x = -.45;

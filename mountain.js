@@ -84,6 +84,19 @@ const MOUNTAIN = (() => {
     return { x: p.x + Math.cos(p.yaw) * off, y: p.y - Math.sin(p.yaw) * off, h: p.h, yaw: p.yaw };
   };
 
+  // the same, but exactly there and not at the nearest sample; with how sharply the track bends
+  const path = (along, off = 0) => {
+    const at = along * COUNT, i = Math.floor(at), k = at - i, a = track[((i % COUNT) + COUNT) % COUNT], b = track[(((i + 1) % COUNT) + COUNT) % COUNT];
+    const yaw = a.yaw + Math.atan2(Math.sin(b.yaw - a.yaw), Math.cos(b.yaw - a.yaw)) * k;
+    return { x: a.x + (b.x - a.x) * k + Math.cos(yaw) * off, y: a.y + (b.y - a.y) * k - Math.sin(yaw) * off, h: a.h + (b.h - a.h) * k, yaw, bend: a.bend + (b.bend - a.bend) * k };
+  };
+  // where on the circuit a point is: how far round, and how far to the left of its middle; null off it
+  function lane(x, y) {
+    const r = road(x, y);
+    if (!r || r.along === null || r.out > 0) return null;
+    return { along: r.along, off: (x - r.p.x) * Math.cos(r.p.yaw) - (y - r.p.y) * Math.sin(r.p.yaw) };
+  }
+
   // ---------- the meeting point ----------
   // a round yard outside the ring road, on the side of the city, where two players meet before a race
   const OUT = 156 * Math.PI / 180, from = r => [CX + Math.cos(OUT) * r, CY + Math.sin(OUT) * r];
@@ -331,5 +344,5 @@ const MOUNTAIN = (() => {
     for (const a of [.4, 1.3, 3.6, 5.5]) { const x = CX + Math.cos(a) * (FOOT + 320), y = CY + Math.sin(a) * (FOOT + 320); house(x, y, 0x8a5b43, 0xa85a48, 7, 6, 4); }
   }
 
-  return { CX, CY, FOOT, HIGH, ROOF, HALF, MOUTH, roads, tunnel, height, cliff, ROAD, barrier, lap, spot, meet, inTunnel, covered, carve, paint, paintTrack, build };
+  return { CX, CY, FOOT, HIGH, ROOF, HALF, MOUTH, roads, tunnel, height, cliff, ROAD, LAP: LENGTH / 10, barrier, lap, lane, path, spot, meet, inTunnel, covered, carve, paint, paintTrack, build };
 })();
