@@ -86,3 +86,7 @@ button{font:inherit;font-weight:800;border:0;cursor:pointer;color:#23304a;backgr
 #resultTitle{font-size:28px;font-weight:900}
 #resultTimes{margin:12px 0 16px;font-size:18px;line-height:1.7;white-space:pre-line;font-variant-numeric:tabular-nums}
 #result button{min-height:48px;padding:0 36px;background:#ffcf33;font-size:16px}
+#pets{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;max-width:480px;margin:0 auto 18px}
+#pets button{touch-action:manipulation;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px 4px 8px;font-size:13px;min-width:0}
+#pets button[aria-pressed=true]{outline:4px solid #ffcf33}
+#pets img{width:100%;max-width:110px;aspect-ratio:4/3}

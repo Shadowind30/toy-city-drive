@@ -1090,7 +1090,7 @@
   // ---------- playing together ----------
   // The friend's car or plane is the very same one that stands in this city, moved by what they send.
   // On foot it is a character of their own; in the train or a cabin only the name tag shows.
-  const friend = { here: false, walking: false, ride: null, carried: '', x: 0, y: 0, z: 0, yaw: 0, to: null, who: -1, bodies: [false, true].map(spare => ETHAN.people.map(who => {
+  const friend = { here: false, walking: false, ride: null, carried: '', pet: -1, x: 0, y: 0, z: 0, yaw: 0, to: null, who: -1, bodies: [false, true].map(spare => ETHAN.people.map(who => {
     const m = ETHAN.make(who, spare); m.scale.setScalar(MAN * who.tall); m.visible = false; scene.add(m); return m;
   })), tags: ETHAN.people.map(who => {
     const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 256; c.height = 80;
@@ -1132,11 +1132,11 @@
     // what runs on its own: the host keeps the time, the cable car, the cranes and the airliner, and the train is told by whoever runs it
     if (NET.hosting || conductor) NET.send({ t: 'lines', ...(NET.hosting && { cable: +cable.clock.toFixed(3), hour: +hour.toFixed(5), cranes: cranes.clocks, liner: liner.state }), ...(conductor && { train: [+trainD.toFixed(3), +train.v.toFixed(3), +train.waiting] }) });
     const who = picked;
-    if (!player) return NET.send({ t: 'at', w: who, n: -2 });
+    if (!player) return NET.send({ t: 'at', w: who, b: petPicked, n: -2 });
     const carried = cable.riding ? cable.rider : player === train ? train : null, m = now ? now.mesh : ethan.mesh;
     const p = carried ? [carried.x, carried.y, carried.z, 0, carried.yaw, 0] : [m.position.x, m.position.y, m.position.z, m.rotation.x, m.rotation.y, m.rotation.z];
     const still = carried || ferry.sailing || cranes.riding;
-    NET.send({ t: 'at', w: who, n: now ? vehicles.indexOf(now) : -1, p: p.map(v => +v.toFixed(3)), c: cable.riding ? 'c' : player === train ? 't' : '',
+    NET.send({ t: 'at', w: who, b: petPicked, n: now ? vehicles.indexOf(now) : -1, p: p.map(v => +v.toFixed(3)), c: cable.riding ? 'c' : player === train ? 't' : '',
       ...(duel.phase === 'run' && { r: +duel.total.toFixed(4) }), ...(ferry.trip && { sail: [ferry.trip.from, +ferry.trip.t.toFixed(4)] }), ...(cranes.ride && { lift: [cranes.ride.i, +cranes.ride.t.toFixed(3), +cranes.ride.yaw.toFixed(3)] }),
       // height it stands at, speed, steering, stride
       s: [now ? now.y : p[1], still || !now ? 0 : now.v, now ? now.steer : 0, carried ? 0 : ethan.swing].map(v => +v.toFixed(3)) });
@@ -1183,7 +1183,7 @@
     }
     const wore = friend.who, fresh = !friend.here || friend.ride !== ride;
     const carried = here && !ride && (m.c === 't' || m.c === 'c') ? m.c : '';
-    Object.assign(friend, { here, walking: here && !ride && !carried, ride, carried, who: m.w });
+    Object.assign(friend, { here, walking: here && !ride && !carried, ride, carried, who: m.w, pet: PETS.list[m.b] ? m.b : -1 });
     if (here) {
       friend.to = { x: m.p[0], y: m.p[1], z: m.p[2], rx: m.p[3], yaw: m.p[4], rz: m.p[5], base: m.s[0], v: m.s[1], steer: m.s[2], swing: m.s[3] };
       if (fresh) friend.jump = true;
@@ -1227,6 +1227,36 @@
       else u.prop.rotation.z += (8 + Math.abs(to.v)) * dt;
     } else ETHAN.pose(m, to.swing);
     friend.tags[friend.who].position.set(p.x, p.y + (q ? q.plane ? 6 : 4.5 : 3.6), p.z);
+  }
+
+  // ---------- pets ----------
+  // each device moves both pets by itself; all the other one needs to be told is which one came along
+  const petWorld = { push: bump, wet: inSea, height: surface };
+  const pet = PETS.companion(scene, petWorld), friendPet = PETS.companion(scene, petWorld);
+  let petPicked = PETS.list[store.get('pet')] ? +store.get('pet') : -1, markPets = () => {};
+  function pickPet(n) { petPicked = n; store.set('pet', n); markPets(); }
+  const roofs = new Map();
+  // on the roof of a car, behind the cockpit of a plane, on a skid of the helicopter
+  function petSeat(q) {
+    if (!roofs.has(q)) roofs.set(q, q.heli ? [2.1, .28, .6] : q.plane ? [0, 2.95, -1.1] : PETS.roof(q.mesh));
+    return { mesh: q.mesh, at: roofs.get(q) };
+  }
+  // of someone on foot: next to them on a ship's deck, in their arms on a crane's hook
+  const besides = m => ({ mesh: m, at: [2.6, 0, -.6] }), carriedIn = m => ({ mesh: m, at: [0, 1.9, 1.3] });
+  const onWagon = n => ({ mesh: wagons[n], at: [0, 4.6, 0] });
+  function movePets(dt) {
+    const twin = NET.on && friend.here && friend.pet === petPicked;
+    let mine = null, theirs = null;
+    if (player && !cable.riding) {   // in the cabin it is out of sight, like its owner
+      const seat = player === train ? onWagon(1) : player !== ethan ? petSeat(player) : ferry.sailing ? besides(ethan.mesh) : cranes.riding ? carriedIn(ethan.mesh) : null;
+      mine = { x: player.x, y: player.y, z: player.z, yaw: player.yaw, seat };
+    }
+    if (friend.here && friend.to && friend.carried !== 'c') {
+      const m = friendBody(), seat = friend.carried === 't' ? onWagon(2) : friend.ride ? petSeat(friend.ride) : ferry.other ? besides(m) : cranes.other ? carriedIn(m) : null;
+      theirs = { x: friend.x, y: friend.y, z: friend.z, yaw: friend.yaw, seat };
+    }
+    pet.update(dt, petPicked, twin && !NET.hosting, mine);
+    friendPet.update(dt, friend.here ? friend.pet : -1, twin && NET.hosting, theirs);
   }
 
   // the room on the first screen
@@ -1354,6 +1384,20 @@
       b.append(img, name); b.onclick = () => dress(n); $('people').append(b);
     });
     mark();
+    // the pets, and going without one
+    cam.position.set(2.6, 2.6, 5.4); cam.lookAt(0, 1, .1);
+    for (let n = -1; n < PETS.list.length; n++) {
+      const b = document.createElement('button'), name = document.createElement('span');
+      name.textContent = n < 0 ? I18N.t('petNone') : PETS.list[n].name;
+      if (n >= 0) {
+        const m = PETS.make(n), img = new Image();
+        s.add(m); r.render(s, cam); s.remove(m);
+        img.src = r.domElement.toDataURL(); img.alt = ''; b.append(img);
+      }
+      b.append(name); b.onclick = () => pickPet(n); $('pets').append(b);
+    }
+    markPets = () => [...$('pets').children].forEach((b, n) => b.setAttribute('aria-pressed', n - 1 === petPicked));
+    markPets();
     r.dispose(); r.forceContextLoss();
   }
   choose();
@@ -1418,6 +1462,7 @@
       if (!fleet.includes(player) && !$('lap').hidden) { stopLap(); showLap(false); }
       runDuel();
       updateDoor();
+      movePets(dt);
       tellFriend(dt);
       recentre(dt);
       navigate(followed, dt);
@@ -1426,6 +1471,7 @@
       if (marker.visible) marker.position.set(followed.x, 1, followed.z);
       if (!chart.open) renderer.render(scene, aim(followed, dt));
     } else {
+      movePets(dt);
       tellFriend(dt);
       spin += dt * .08;
       chase.position.set(midX + Math.sin(spin) * 260, 170, midZ + Math.cos(spin) * 260); chase.lookAt(midX, 0, midZ);
@@ -1436,5 +1482,5 @@
   // keeps the game installable and playable offline (not possible from a file:// page)
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
-  window.toycity = { duel, race, friend, cable, chart, get camera() { return { swing, tilt, panX, panZ }; }, liner, topAt, scene, planes, surface, cranes, setTarget, get path() { return path; }, ferry, get trainD() { return trainD; }, get conductor() { return conductor; }, setTrain: f => { trainD = f * trackLength; }, train, get player() { return player; }, inSea, ground, wagons, get hour() { return hour; }, setTime: h => { hour = h; }, fleet, ethan, solids, onRoad };
+  window.toycity = { pet, friendPet, duel, race, friend, cable, chart, get camera() { return { swing, tilt, panX, panZ }; }, liner, topAt, scene, planes, surface, cranes, setTarget, get path() { return path; }, ferry, get trainD() { return trainD; }, get conductor() { return conductor; }, setTrain: f => { trainD = f * trackLength; }, train, get player() { return player; }, inSea, ground, wagons, get hour() { return hour; }, setTime: h => { hour = h; }, fleet, ethan, solids, onRoad };
 })();

@@ -1,0 +1,146 @@
+// The pets: Fifi and Lele, two dogs, and Miscko, a cat. Any of them can come along. All face +z, feet at 0.
+// This file also moves them: beside whoever walks, and up on whatever they ride.
+const PETS = (() => {
+  // `spare` is the coat of the second one when both players bring the same pet
+  const list = [
+    { name: 'Fifi', dog: true, bow: 0xf26fa5, coat: 0xf3dfbf, light: 0xfffaf0, extra: 0xd9b27c, collar: 0xf26fa5, spare: { coat: 0xb9b4c4, light: 0xf4f2f8, extra: 0x8b849c, bow: 0xa06ae0, collar: 0xa06ae0 } },
+    { name: 'Lele', dog: true, patch: true, coat: 0xfaf6ee, light: 0xa8672f, extra: 0x8a5228, collar: 0x2f7fe0, spare: { light: 0x4a4a52, extra: 0x34343c, collar: 0x4aa868 } },
+    { name: 'Miscko', coat: 0xfbf8f2, light: 0xffffff, extra: 0x2a2830, spot: 0x96602f, collar: 0xd8483c, spare: { extra: 0x7d8594, collar: 0xf2b020 } },
+  ];
+
+  function make(n, spare = false) {
+    const kind = list[n], look = spare ? { ...kind, ...kind.spare } : kind;
+    const g = new THREE.Group(), mat = c => new THREE.MeshLambertMaterial({ color: c });
+    const coat = mat(look.coat), light = mat(look.light), extra = mat(look.extra), collar = mat(look.collar), dark = mat(0x1c1820), white = mat(0xffffff), pink = mat(0xf08fb0);
+    const put = (geo, m, x, y, z, parent = g) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; parent.add(o); return o; };
+    const ball = r => new THREE.SphereGeometry(r, 14, 10), cyl = (a, b, h) => new THREE.CylinderGeometry(a, b, h, 12), cone = (r, h) => new THREE.ConeGeometry(r, h, 10);
+    const pivot = (x, y, z, parent = g) => { const p = new THREE.Group(); p.position.set(x, y, z); parent.add(p); return p; };
+    const eyes = (head, x, y, z, r = .1) => { for (const s of [-1, 1]) { put(ball(r), dark, s * x, y, z, head); put(ball(r * .4), white, s * x + .03, y + r * .45, z + r * .75, head); } };
+    let legs = [], head, tail;
+    const paws = (x, z, h, r) => { legs = [[-x, z], [x, z], [-x, -z], [x, -z]].map(([px, pz]) => {
+      const leg = pivot(px, h, pz);
+      put(cyl(r, r * .9, h), coat, 0, -h / 2, 0, leg); put(ball(r * 1.15), light, 0, -h + r * .7, r * .3, leg).scale.y = .65;
+      return leg;
+    }); };
+
+    if (kind.dog) {
+      paws(.3, .55, .75, .15);
+      put(ball(.6), coat, 0, 1.05, 0).scale.set(.8, .75, 1.4); put(ball(.4), light, 0, .92, .5).scale.set(.95, .9, .8);
+      head = pivot(0, 1.75, .85);
+      put(ball(.48), coat, 0, 0, 0, head); put(ball(.27), light, 0, -.13, .4, head).scale.set(1, .8, 1.15); put(ball(.1), dark, 0, -.02, .7, head);
+      put(ball(.1), pink, 0, -.3, .58, head).scale.set(.9, .4, 1.2);
+      eyes(head, .2, .12, .4);
+      for (const s of [-1, 1]) { const ear = put(ball(.24), extra, s * .45, .02, -.05, head); ear.scale.set(.45, 1.35, .85); ear.rotation.z = s * .25; }
+      if (look.patch) { put(ball(.4), light, .1, 1.17, -.32).scale.set(.95, .87, 1.1); put(ball(.27), light, .22, .16, .16, head); }   // Lele: brown on his back and round one eye
+      if (look.bow) {   // Fifi: a bow between the ears, fluffy ends to her ears
+        const m = mat(look.bow), bow = pivot(0, .5, .1, head);
+        for (const s of [-1, 1]) { const loop = put(cone(.19, .36), m, s * .19, 0, 0, bow); loop.rotation.z = s * Math.PI / 2; loop.scale.z = .6; put(ball(.17), extra, s * .55, -.3, -.05, head); }
+        put(ball(.1), m, 0, 0, .04, bow);
+      }
+      tail = pivot(0, 1.3, -.75); const t = put(cyl(.06, .12, .7), coat, 0, .25, -.15, tail); t.rotation.x = -.5; put(ball(.1), light, 0, .56, -.32, tail);
+    } else {
+      paws(.24, .48, .7, .12);
+      put(ball(.52), coat, 0, .98, 0).scale.set(.75, .74, 1.4); put(ball(.32), light, 0, .9, .45);
+      put(ball(.3), extra, .12, 1.13, -.4).scale.set(.95, .85, 1.1); put(ball(.2), mat(look.spot), -.22, 1.12, .12);   // black patches, and a single brown one
+      head = pivot(0, 1.62, .72);
+      put(ball(.46), coat, 0, 0, 0, head).scale.set(1.08, .92, .95); put(ball(.2), light, 0, -.14, .33, head).scale.set(1.3, .8, .8); put(ball(.055), pink, 0, -.05, .49, head);
+      put(ball(.27), extra, .23, .17, .1, head).scale.set(.95, 1, 1.05);   // one over an eye, up to the ear
+      eyes(head, .2, .08, .4);
+      for (const s of [-1, 1]) { put(new THREE.ConeGeometry(.19, .42, 4), s > 0 ? extra : coat, s * .28, .45, 0, head).rotation.z = -s * .2; put(new THREE.ConeGeometry(.1, .25, 4), pink, s * .28, .42, .09, head).rotation.z = -s * .2; }
+      tail = pivot(0, 1.15, -.65);
+      put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[0, 0, 0], [0, .15, -.4], [0, .7, -.55], [0, 1.05, -.35]].map(v => new THREE.Vector3(...v))), 12, .09, 8), coat, 0, 0, 0, tail); put(ball(.12), extra, 0, 1.05, -.35, tail);
+    }
+    const [cy, cz, cr] = kind.dog ? [1.4, .62, .34] : [1.32, .52, .29];
+    put(new THREE.TorusGeometry(cr, .07, 8, 20), collar, 0, cy, cz).rotation.x = Math.PI / 2 + .5;
+    put(ball(.09), mat(0xf4c84a), 0, cy - cr * .75, cz + cr * .95);   // its tag
+    g.userData = { legs, head, tail, dog: kind.dog };
+    return g;
+  }
+
+  const SIZE = .5, turn = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
+
+  // One pet with its owner. `world` says how high the ground is and pushes things out of walls.
+  function companion(scene, world) {
+    const bodies = {}, pos = new THREE.Vector3(), from = new THREE.Vector3(), goal = new THREE.Vector3(), way = new THREE.Vector3();
+    let body = null, on = null, hop = 1, shown = false, yaw = 0, stride = 0, swing = 0, clock = 0, trail = [], fresh = true;
+    function wear(n, spare) {
+      const key = n + (spare ? 's' : '');
+      const next = n < 0 ? null : bodies[key] || (bodies[key] = (() => { const m = make(n, spare); m.scale.setScalar(SIZE); m.visible = false; scene.add(m); return m; })());
+      if (next === body) return;
+      if (body) body.visible = false;
+      if (!body) fresh = true;
+      body = next;
+    }
+    // owner: null when there is nobody to be with, or { x, y, z, yaw, seat }, where seat is { mesh, at: [x, y, z] }
+    // in that mesh's own measure while something carries them
+    function update(dt, n, spare, owner) {
+      wear(n, spare);
+      if (!body) return;
+      if (!owner) { body.visible = false; fresh = true; on = null; return; }
+      clock += dt;
+      const seat = owner.seat || null, key = seat ? seat.mesh.uuid : null;
+      let moved = 0;
+      if (key !== on || fresh) { from.copy(pos); hop = 0; on = key; trail = []; }
+      if (seat) {
+        way.set(...seat.at).multiplyScalar(seat.mesh.scale.x).applyQuaternion(seat.mesh.quaternion);
+        goal.copy(seat.mesh.position).add(way);
+      } else {
+        // where the owner has walked, a step behind and a little to the side
+        const last = trail[trail.length - 1];
+        if (last && Math.hypot(owner.x - last.x, owner.z - last.z) > 8) trail = [];
+        if (!trail.length || Math.hypot(owner.x - last.x, owner.z - last.z) > .25) trail.push({ x: owner.x, y: owner.y, z: owner.z });
+        while (trail.length > 1 && Math.hypot(owner.x - trail[1].x, owner.z - trail[1].z) > .5) trail.shift();
+        const c = trail[0], heel = { x: c.x + Math.cos(owner.yaw) * 1.2, y: c.y, z: c.z - Math.sin(owner.yaw) * 1.2 };
+        world.push(heel);
+        const spot = world.wet(heel.x, heel.z) || Math.hypot(heel.x - owner.x, heel.z - owner.z) > 4 ? c : heel;
+        goal.set(spot.x, world.height(spot.x, spot.z, owner.y), spot.z);
+      }
+      if (hop < 1) {
+        // up on to it or down from it, in one jump; from far away, or out of nowhere, it is simply there
+        if (fresh || from.distanceTo(goal) > 25) hop = 1; else hop = Math.min(1, hop + dt / .5);
+        pos.lerpVectors(from, goal, hop); pos.y += Math.sin(hop * Math.PI) * (1.5 + Math.abs(goal.y - from.y) * .3);
+        if (hop < 1) yaw = turn(yaw, Math.hypot(goal.x - from.x, goal.z - from.z) > .3 ? Math.atan2(goal.x - from.x, goal.z - from.z) : owner.yaw, 1 - Math.exp(-dt * 14));
+        else if (fresh) yaw = owner.yaw;
+      } else if (seat) pos.copy(goal);
+      else {
+        const dx = goal.x - pos.x, dz = goal.z - pos.z, d = Math.hypot(dx, dz);
+        if (d > 15) { pos.copy(goal); yaw = owner.yaw; }
+        else {
+          moved = d > .15 ? Math.min(d, Math.min(10, d * 9) * dt) : 0;
+          if (d > 0) { pos.x += dx / d * moved; pos.z += dz / d * moved; }
+          pos.y = world.height(pos.x, pos.z, owner.y);
+          // looks where it is going, and otherwise the way its owner does
+          yaw = turn(yaw, moved > dt * .8 ? Math.atan2(dx, dz) : owner.yaw, 1 - Math.exp(-dt * 10));
+        }
+      }
+      fresh = false;
+      body.position.copy(pos);
+      if (seat && hop === 1) { body.quaternion.copy(seat.mesh.quaternion); yaw = seat.mesh.rotation.y; } else body.rotation.set(0, yaw, 0);
+      const { legs, head, tail, dog } = body.userData, speed = dt ? moved / dt : 0, going = Math.min(1, speed / 3);
+      stride += moved * 4.5; swing += (going - swing) * (1 - Math.exp(-dt * 12));
+      legs.forEach((l, i) => { l.rotation.x = hop < 1 ? (i < 2 ? -.8 : .8) : Math.sin(stride + (i === 0 || i === 3 ? 0 : Math.PI)) * .65 * swing; });
+      tail.rotation.y = Math.sin(clock * (dog ? 13 : 3)) * (dog ? .6 : .3);
+      head.rotation.y = Math.sin(clock * .9) * .3 * (1 - swing); head.rotation.x = Math.sin(clock * 2.1) * .05;
+      body.visible = true;
+    }
+    return { update, get body() { return body; }, get pos() { return pos; }, get seated() { return !!on && hop === 1; }, get hopping() { return hop < 1; } };
+  }
+
+  // the highest flat place along the middle of a car, in the car's own measure
+  function roof(mesh) {
+    const was = [mesh.position.clone(), mesh.quaternion.clone(), mesh.scale.clone()], ray = new THREE.Raycaster();
+    mesh.position.set(0, 0, 0); mesh.quaternion.identity(); mesh.scale.set(1, 1, 1); mesh.updateMatrixWorld(true);
+    const high = [];
+    for (let z = -2.4; z <= 2.4; z += .3) high.push([z, Math.max(...[-.35, 0, .35].map(x => { ray.set(new THREE.Vector3(x, 20, z), new THREE.Vector3(0, -1, 0)); const hit = ray.intersectObject(mesh, true)[0]; return hit ? hit.point.y : 0; }))]);
+    mesh.position.copy(was[0]); mesh.quaternion.copy(was[1]); mesh.scale.copy(was[2]); mesh.updateMatrixWorld(true);
+    let best = null;
+    for (let i = 2; i < high.length - 2; i++) {
+      const five = high.slice(i - 2, i + 3).map(h => h[1]), top = Math.max(...five), rough = top - Math.min(...five);
+      const score = top - rough * 2 - Math.abs(high[i][0] + .4) * .1;
+      if (!best || score > best.score) best = { score, at: [0, top, high[i][0]] };
+    }
+    return best.at;
+  }
+
+  return { list, make, companion, roof };
+})();

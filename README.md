@@ -62,6 +62,9 @@ all on one timetable. Stand or stop at a station; the button lights up while a c
 **The river:** winds from the snow airport down to the south coast, splits round an island and takes in a stream from the lake.
 Cross it by the bridges, wherever a road or the railway meets it.
 
+**Pets:** on the first screen you can also pick Fifi or Lele, the dogs, or Miscko the cat, or go without. It walks beside you and
+hops up on whatever you get into; a friend you play with sees it too.
+
 **The race course:** the whole mountain east of the countryside is a circuit, from the grandstands at its foot up through the
 hairpins to the summit and down again. Follow the arrows; crossing the finish line starts the clock, and your best lap is remembered.
 Lanes at both ends of the finishing straight join the ring road round the foot. A tunnel runs straight through underneath,
@@ -90,7 +93,7 @@ Android / desktop Chrome: browser menu → Install app (or Add to Home screen). 
 
 ## Files
 
-`map.js` the original rug, `city.js` the districts around it, `country.js` the countryside, `ferry.js` the coastline, docks and ferries, `net.js` the connection between two devices, `nav.js` minimap and routes, `sfx.js` sounds, `airports.js` the airports and plane model, `mountain.js` the mountain and its race course, `westside.js` the western districts and cable car, `river.js` the river and bridges, `cranes.js` the dock cranes, `viaduct.js` the elevated highway and rail, `cars.js` the ten cars, `ethan.js` the walking characters, `daynight.js` the clock and lighting, `game.js` driving, cameras and menus.
+`map.js` the original rug, `city.js` the districts around it, `country.js` the countryside, `ferry.js` the coastline, docks and ferries, `net.js` the connection between two devices, `nav.js` minimap and routes, `sfx.js` sounds, `airports.js` the airports and plane model, `mountain.js` the mountain and its race course, `westside.js` the western districts and cable car, `river.js` the river and bridges, `cranes.js` the dock cranes, `viaduct.js` the elevated highway and rail, `cars.js` the ten cars, `pets.js` the pets, `ethan.js` the walking characters, `daynight.js` the clock and lighting, `game.js` driving, cameras and menus.
 3D rendering by [three.js](https://threejs.org) r160 (MIT), vendored in `vendor/` along with PeerJS and qrcode-generator (both MIT).
 
 `sw.js` lists the files saved for offline play; add new files there.
