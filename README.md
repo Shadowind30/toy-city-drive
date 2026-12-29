@@ -62,6 +62,10 @@ A two-way cable car runs South Shore, West End, North Heights, Central, East Vil
 all on one timetable. Stand or stop at a station; the button lights up while a cabin is standing there, and tapping it
 (`T` onwards, `Y` back) puts you in that cabin as far as the next station. You ride on foot, without the car.
 
+**The digging ground:** a fenced building ground beside the harbour road (🚧 on the map), the only place where the soil can be dug.
+Walk in through the gap in the fence and get on the excavator: ◀ ▶ turn it on the spot, **Dig** (`X`) fills the bucket and **Tip it out**
+empties it where you point. The machine cannot leave its fence and is not on the first screen. Friends see every hole; **Level the ground** starts again.
+
 **The river:** winds from the snow airport down to the south coast, splits round an island and takes in a stream from the lake.
 Cross it by the bridges, wherever a road or the railway meets it.
 
@@ -107,7 +111,7 @@ Android / desktop Chrome: browser menu → Install app (or Add to Home screen). 
 
 ## Files
 
-`map.js` the original rug, `city.js` the districts around it, `country.js` the countryside, `volcano.js` the volcanic land, `ferry.js` the coastline, docks and ferries, `net.js` the connection between the devices, `nav.js` minimap and routes, `sfx.js` sounds, `airports.js` the airports and plane model, `mountain.js` the mountain and its race course, `westside.js` the western districts and cable car, `river.js` the river and bridges, `cranes.js` the dock cranes, `viaduct.js` the elevated highway and rail, `cars.js` the ten cars and four motorbikes, `pets.js` the pets, `crossings.js` the barriers at the level crossings, `rivals.js` the computer's drivers, `hazards.js` the oil and rocks of a race, `ethan.js` the walking characters, `daynight.js` the clock and lighting, `game.js` driving, cameras and menus.
+`map.js` the original rug, `city.js` the districts around it, `country.js` the countryside, `volcano.js` the volcanic land, `digger.js` the digging ground and its excavator, `ferry.js` the coastline, docks and ferries, `net.js` the connection between the devices, `nav.js` minimap and routes, `sfx.js` sounds, `airports.js` the airports and plane model, `mountain.js` the mountain and its race course, `westside.js` the western districts and cable car, `river.js` the river and bridges, `cranes.js` the dock cranes, `viaduct.js` the elevated highway and rail, `cars.js` the ten cars and four motorbikes, `pets.js` the pets, `crossings.js` the barriers at the level crossings, `rivals.js` the computer's drivers, `hazards.js` the oil and rocks of a race, `ethan.js` the walking characters, `daynight.js` the clock and lighting, `game.js` driving, cameras and menus.
 3D rendering by [three.js](https://threejs.org) r160 (MIT), vendored in `vendor/` along with PeerJS and qrcode-generator (both MIT).
 
 `sw.js` lists the files saved for offline play; add new files there.

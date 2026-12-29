@@ -58,6 +58,7 @@ const SFX = (() => {
     crane() { for (let i = 0; i < 9; i++) tone(70 + (i % 2) * 8, 1.1, { type: 'sawtooth', vol: .1, when: i * 1.15 }); noise(.15, 600, .4, 1.7); },
     chuff(vol) { noise(.12, 700, .18 * vol); },
     rumble(vol) { noise(1.9, 55, .8 * vol); noise(1.3, 110, .35 * vol, .15); },
+    scoop(way) { tone(way < 0 ? 95 : 130, .5, { type: 'sawtooth', vol: .07 }); noise(.45, 420, .3, .35); noise(.35, 220, .35, .6); },
     crumble() { noise(.35, 420, .55); noise(.5, 160, .5, .06); for (const when of [.1, .2, .33]) noise(.06, 900, .25, when); },
     skid() { noise(.7, 1900, .22); noise(.5, 2600, .12, .1); },
     bell(vol) { tone(1050, .22, { type: 'triangle', vol: .16 * vol, to: 1030 }); },
