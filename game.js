@@ -662,6 +662,7 @@
       const b = $(id), to = stop + dir;
       b.hidden = stop < 0 || to < 0 || to >= cable.spots.length;
       if (b.hidden) continue;
+      b.disabled = !cable.waiting(stop, dir);   // only a cabin standing there can be boarded
       const text = I18N.t('cable', { name: I18N.stations[to] });
       if (b.textContent !== text) b.textContent = text;
     }
@@ -670,7 +671,7 @@
   function rideCable(dir) {
     updateCable();
     const from = stop, to = stop + dir;
-    if (stop < 0 || to < 0 || to >= cable.spots.length) return;
+    if (stop < 0 || to < 0 || to >= cable.spots.length || !cable.waiting(from, dir)) return;
     clearKeys();
     if (player !== ethan) {
       player.v = 0; player.steer = 0; lastCar = player;
@@ -975,11 +976,12 @@
     runFlights(dt);
     markPlanes();
     if (player) {
-      if (chart.open) {
-        // you are reading the map: whatever you drive holds still
-      } else if (cable.riding) {
-        const to = cable.step(dt);
+      if (cable.riding) {
+        // the line never stops, not even while the map is open
+        const to = cable.step();
         if (to !== null) leaveCable(to);
+      } else if (chart.open) {
+        // you are reading the map: whatever you drive holds still
       } else if (cranes.riding) {
         const done = cranes.step(dt);
         if (done) putDown(); else hang();

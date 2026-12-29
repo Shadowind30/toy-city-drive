@@ -53,6 +53,7 @@ button{font:inherit;font-weight:800;border:0;cursor:pointer;color:#23304a;backgr
 #hint{z-index:6}
 #cable{bottom:calc(170px + env(safe-area-inset-bottom));background:#c9f0a8}
 #cableBack{bottom:calc(228px + env(safe-area-inset-bottom));background:#c9f0a8}
+#cable:disabled,#cableBack:disabled{opacity:.5}
 #update{position:fixed;z-index:20;left:50%;transform:translateX(-50%);top:calc(236px + env(safe-area-inset-top));display:flex;align-items:center;gap:12px;padding:8px 8px 8px 16px;border-radius:999px;background:#14233a;color:#fff;font-size:14px;white-space:nowrap;box-shadow:0 4px 14px #0006}
 #update[hidden]{display:none}
 #update button{min-height:44px;padding:0 18px;border:0;border-radius:999px;background:#ffcf33;color:#14233a;font-weight:800;font-size:14px}

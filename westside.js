@@ -111,16 +111,18 @@ const WEST = (() => {
     }
   }
 
+  // the cable climbs away from one station and comes down to the next
+  const height = (t, length) => {
+    const e = Math.max(0, Math.min(1, Math.min(t, 1 - t) * length / RISE));
+    return LOW + (HIGH - LOW) * e * e * (3 - 2 * e);
+  };
   // the middle of the line between two stations: where it is a fraction t of the way along
   function span(i) {
     const [ax, ay] = stations[i], [bx, by] = stations[i + 1];
     const a = { x: MAP.wx(ax), z: MAP.wz(ay) }, b = { x: MAP.wx(bx), z: MAP.wz(by) };
     const length = Math.hypot(b.x - a.x, b.z - a.z), yaw = Math.atan2(b.x - a.x, b.z - a.z);
-    const at = t => {
-      const e = Math.max(0, Math.min(1, Math.min(t, 1 - t) * length / RISE));
-      return { x: a.x + (b.x - a.x) * t, y: LOW + (HIGH - LOW) * e * e * (3 - 2 * e), z: a.z + (b.z - a.z) * t, yaw };
-    };
-    return { length, at };
+    const at = t => ({ x: a.x + (b.x - a.x) * t, y: height(t, length), z: a.z + (b.z - a.z) * t, yaw });
+    return { length, yaw, at };
   }
 
   function cabin(color) {
@@ -137,16 +139,32 @@ const WEST = (() => {
   // draws the two cables and their pylons, and sets the cabins going
   function cable(scene, clear) {
     const spans = stations.slice(1).map((_, i) => span(i)), still = new THREE.Group(), solids = [];
-    // each direction keeps to its own right
-    const lane = (p, dir) => ({ x: p.x + Math.cos(p.yaw) * SIDE * dir, y: p.y, z: p.z - Math.sin(p.yaw) * SIDE * dir, yaw: dir > 0 ? p.yaw : p.yaw + Math.PI });
-    for (const s of spans) {
-      const n = Math.ceil(s.length / 6);
-      for (let i = 0; i < n; i++) for (const dir of [1, -1]) {
-        const a = lane(s.at(i / n), dir), b = lane(s.at((i + 1) / n), dir), run = Math.hypot(b.x - a.x, b.z - a.z);
+    // Each direction keeps to its own right. Where the line bends, a lane turns its corner level with the station,
+    // so the two stay the same distance apart all the way and never cross.
+    const corner = (n, dir) => {
+      const p = n ? spans[n - 1].at(1) : spans[0].at(0), a = (spans[n - 1] || spans[n]).yaw, b = (spans[n] || spans[n - 1]).yaw;
+      const nx = Math.cos(a) + Math.cos(b), nz = -Math.sin(a) - Math.sin(b), k = 2 * SIDE * dir / (nx * nx + nz * nz);
+      return { x: p.x + nx * k, z: p.z + nz * k };
+    };
+    // one direction of one span, with where it is a fraction t of the way along
+    const leg = (i, dir) => {
+      const from = dir > 0 ? i : i + 1, a = corner(from, dir), b = corner(from + dir, dir);
+      const length = Math.hypot(b.x - a.x, b.z - a.z), yaw = Math.atan2(b.x - a.x, b.z - a.z);
+      return { from, dir, length, at: t => ({ x: a.x + (b.x - a.x) * t, y: height(t, length), z: a.z + (b.z - a.z) * t, yaw }) };
+    };
+    // one round trip: out to the far end, then back again
+    const legs = [...spans.map((_, i) => leg(i, 1)), ...spans.map((_, i) => leg(i, -1)).reverse()];
+    for (const l of legs) {
+      const n = Math.ceil(l.length / 6);
+      for (let i = 0; i < n; i++) {
+        const a = l.at(i / n), b = l.at((i + 1) / n), run = Math.hypot(b.x - a.x, b.z - a.z);
         const m = part(still, new THREE.BoxGeometry(.22, .22, Math.hypot(run, b.y - a.y)), 0x222229, (a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
-        m.rotation.set(-Math.atan2(b.y - a.y, run), s.at(0).yaw, 0, 'YXZ');
+        m.rotation.set(-Math.atan2(b.y - a.y, run), a.yaw, 0, 'YXZ');
       }
-      for (let d = RISE; d < s.length - RISE + 1; d += 55) {
+    }
+    for (const s of spans) {
+      // both cables are at full height by the first mast, even the one on the inside of a bend
+      for (let d = RISE + 8; d < s.length - RISE - 7; d += 55) {
         const p = s.at(d / s.length);
         if (!clear(p.x, p.z)) continue;
         // a mast between the two cables, with an arm out to each
@@ -156,40 +174,82 @@ const WEST = (() => {
       }
     }
     MAP.merge(still, scene);
-    // cabins that go up and down the line on their own, and one that carries the passenger
-    const total = spans.reduce((t, s) => t + s.length, 0);
-    const where = d => {
-      d = ((d % (2 * total)) + 2 * total) % (2 * total);
-      const dir = d < total ? 1 : -1;
-      let along = dir > 0 ? d : 2 * total - d, i = 0;
-      while (i < spans.length - 1 && along > spans[i].length) along -= spans[i++].length;
-      return lane(spans[i].at(along / spans[i].length), dir);
-    };
-    const put = (mesh, p) => { mesh.position.set(p.x, p.y - HANG, p.z); mesh.rotation.y = p.yaw; };
-    const others = Array.from({ length: 24 }, (_, i) => { const m = cabin(i % 2 ? 0xf2b020 : 0x3a7ac0); scene.add(m); return { mesh: m, at: i * total / 12 }; });
-    const mine = cabin(0xd8483c); mine.visible = false; scene.add(mine);
-    const rider = { x: 0, y: 0, z: 0, yaw: 0 };
-    let ride = null;
-    function step(dt) {
-      const s = spans[ride.dir > 0 ? ride.from : ride.from - 1];
-      ride.d += 40 * dt;
-      const t = Math.min(1, ride.d / s.length), p = lane(s.at(ride.dir > 0 ? t : 1 - t), ride.dir);
-      put(mine, p);
-      Object.assign(rider, { x: p.x, y: p.y - HANG, z: p.z, yaw: p.yaw });
-      if (ride.d < s.length) return null;
-      const to = ride.from + ride.dir;
-      ride = null; mine.visible = false;
-      return to;
+
+    // Every cabin runs off the one clock: round and round the line, evenly spaced, stopping at each station.
+    // Nothing else moves a cabin, so they can never drift apart or overtake, ridden or not.
+    const SPEED = 24, ACCEL = 2, SWING = 1.5, DWELL = 5, CABINS = 16;
+    let period = 0;
+    for (const l of legs) {
+      l.run = l.length / SPEED + ACCEL;   // seconds under way, speeding up and slowing down included
+      l.start = period;
+      period += SWING + DWELL + l.run;
     }
+    // how far along its leg a cabin is, t seconds after pulling out
+    const gone = (l, t) => t < ACCEL ? SPEED * t * t / (2 * ACCEL)
+      : t > l.run - ACCEL ? l.length - SPEED * (l.run - t) ** 2 / (2 * ACCEL) : SPEED * (t - ACCEL / 2);
+    // where a cabin is at a moment of its round trip, and whether it is standing at a station
+    function where(time) {
+      const t = ((time % period) + period) % period;
+      let n = legs.length - 1;
+      while (legs[n].start > t) n--;
+      const l = legs[n], u = t - l.start;
+      if (u < SWING) {   // just in: it turns to face the way it leaves
+        const a = legs[(n + legs.length - 1) % legs.length].at(1), b = l.at(0), e = u / SWING, k = e * e * (3 - 2 * e);
+        const turn = Math.atan2(Math.sin(b.yaw - a.yaw), Math.cos(b.yaw - a.yaw));
+        return { leg: n, stopped: false, x: a.x + (b.x - a.x) * k, y: a.y, z: a.z + (b.z - a.z) * k, yaw: a.yaw + turn * k };
+      }
+      const stopped = u < SWING + DWELL;
+      return { leg: n, stopped, ...l.at(stopped ? 0 : gone(l, u - SWING - DWELL) / l.length) };
+    }
+
+    const cabins = Array.from({ length: CABINS }, (_, i) => {
+      const mesh = cabin([0xf2b020, 0x3a7ac0, 0xd8483c, 0x4a9a60][i % 4]);
+      scene.add(mesh);
+      return { mesh, offset: i * period / CABINS };
+    });
+    const rider = { x: 0, y: 0, z: 0, yaw: 0 };
+    let clock = 0, ride = null;
+    function place() {
+      for (const c of cabins) {
+        const p = c.now = where(clock + c.offset);
+        c.mesh.position.set(p.x, p.y - HANG, p.z); c.mesh.rotation.y = p.yaw;
+      }
+      if (!ride) return;
+      const p = ride.cabin.now;
+      Object.assign(rider, { x: p.x, y: p.y - HANG, z: p.z, yaw: p.yaw });
+      // the ride is over once the cabin stands at the next station
+      if (p.stopped && p.leg !== ride.leg) ride.over = true;
+    }
+    // the cabin standing at a station and about to leave that way, if there is one
+    const standing = (from, dir) => {
+      const leg = dir > 0 ? from : 2 * spans.length - from;
+      return cabins.find(c => c.now.stopped && c.now.leg === leg);
+    };
+    place();
     return {
-      solids, rider,
+      solids, rider, cabins,
       spots: stations.map(([x, y]) => ({ x: MAP.wx(x), z: MAP.wz(y) })),
       // dir is 1 towards the far end of the line and -1 back again
-      ride(from, dir) { ride = { from, dir, d: 0 }; mine.visible = true; step(0); },
-      step,
-      finish: () => ride && step(1e4),
+      waiting: (from, dir) => !!standing(from, dir),
+      // gets into the cabin that is standing there; false if there is none
+      ride(from, dir) {
+        const c = standing(from, dir);
+        if (!c) return false;
+        ride = { cabin: c, leg: c.now.leg, to: from + dir, over: false };
+        place();
+        return true;
+      },
+      // the station reached, once the ride is over
+      step() { return ride && ride.over ? this.finish() : null; },
+      // gets out at the station being made for, without touching the cabins
+      finish() {
+        if (!ride) return null;
+        const to = ride.to;
+        ride = null;
+        return to;
+      },
       get riding() { return !!ride; },
-      update(dt) { for (const c of others) { c.at += 7 * dt; put(c.mesh, where(c.at)); } },
+      update(dt) { clock += dt; place(); },
     };
   }
 
