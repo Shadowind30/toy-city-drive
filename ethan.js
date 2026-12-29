@@ -1,8 +1,11 @@
 // The walking characters, Rethan and Rustin. Rethan is about 4.6 units tall; both face +z.
 const ETHAN = (() => {
+  // `spare` is what the second one wears when both players pick the same character
   const people = [
-    { name: 'Rethan', tall: 1, skin: 0x8a5136, lip: 0x6e3328, hair: 0x24140f, shirt: 0x33208a, stripe: '#1fb0e0', pants: 0x86bde6, crown: true },
-    { name: 'Rustin', tall: 1.1, skin: 0xf0c4a2, lip: 0xc0705f, hair: 0x5c3520, shirt: 0x44474d, pants: 0x17171a, summer: true, slippers: 0x2b2d33 },
+    { name: 'Rethan', tall: 1, skin: 0x8a5136, lip: 0x6e3328, hair: 0x24140f, shirt: 0x33208a, stripe: '#1fb0e0', pants: 0x86bde6, crown: true,
+      spare: { shirt: 0xb3261e, stripe: '#ffc94a', pants: 0x59616e } },
+    { name: 'Rustin', tall: 1.1, skin: 0xf0c4a2, lip: 0xc0705f, hair: 0x5c3520, shirt: 0x44474d, pants: 0x17171a, summer: true, slippers: 0x2b2d33,
+      spare: { shirt: 0x2f6fd0, pants: 0xd9c79a, slippers: 0x8a4a2a } },
   ];
 
   // horizontal stripes, listed from the top: 'P' plain shirt, 'S' a thin-striped band
@@ -21,7 +24,8 @@ const ETHAN = (() => {
     return new THREE.MeshLambertMaterial({ map: t });
   }
 
-  function make(who = people[0]) {
+  function make(who = people[0], spare = false) {
+    if (spare) who = { ...who, ...who.spare };
     const g = new THREE.Group();
     const mat = c => new THREE.MeshLambertMaterial({ color: c });
     const skin = mat(who.skin), hair = mat(who.hair), shirt = mat(who.shirt), pants = mat(who.pants),

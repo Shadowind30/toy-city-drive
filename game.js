@@ -7,7 +7,7 @@
 
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true }); }
-  catch { document.querySelector('#select p').textContent = I18N.t('noGl'); return; }
+  catch { document.querySelector('#select > p').textContent = I18N.t('noGl'); return; }
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
 
@@ -156,7 +156,7 @@
 
   // is a car or Rethan on the line, from the distance `from` onwards in direction `dir`?
   function lineBlocked(from, dir, reach) {
-    const others = fleet.concat(player === ethan ? [ethan] : []);
+    const others = fleet.concat(player === ethan ? [ethan] : [], friend.walking ? [friend] : []);
     for (let d = 4; d <= reach; d += 2) {
       trainAt(from + dir * d, ahead);
       const h = trackHeight(ahead);
@@ -237,6 +237,7 @@
     planeCircles.length = 0;
     for (const q of planes) if (q.y - ground(q.x, q.z) < 4) planeCircles.push({ x: q.x, y: 0, z: q.z, r: 2.8 * PLANE, of: q });
     if (liner.y < 4) for (const k of [-6, 0, 6]) planeCircles.push({ x: liner.x + Math.sin(liner.yaw) * k, y: 0, z: liner.z + Math.cos(liner.yaw) * k, r: 3 * LINER, of: liner });
+    if (friend.walking) planeCircles.push({ x: friend.x, y: friend.y, z: friend.z, r: BODY, of: friend });
   }
   const flying = () => player && player.plane && (player.heli ? !player.landed : player.y > ground(player.x, player.z) + .3);
   function park(q) {
@@ -511,14 +512,21 @@
 
   // ---------- on foot ----------
   // whoever walks: Rethan or Rustin, as picked on the first screen. `ethan` stands for either of them.
-  const walkers = ETHAN.people.map(ETHAN.make);
-  const ethan = { mesh: walkers[0], x: 0, y: 0, z: 0, yaw: 0, stride: 0, swing: 0 };
+  const walkers = [false, true].map(spare => ETHAN.people.map(who => ETHAN.make(who, spare)));   // in their own clothes, and in the spare ones
+  let picked = 0;
+  const ethan = { mesh: walkers[0][0], x: 0, y: 0, z: 0, yaw: 0, stride: 0, swing: 0 };
   const ring = new THREE.Mesh(new THREE.RingGeometry(1.5, 2.1, 28), new THREE.MeshBasicMaterial({ color: 0xffcf33, side: THREE.DoubleSide }));
   ring.rotation.x = -Math.PI / 2; ring.position.y = .15;
-  walkers.forEach((m, n) => { m.visible = false; m.scale.setScalar(MAN * ETHAN.people[n].tall); scene.add(m); });
-  function setWalker(n) {
-    ethan.mesh.visible = false;
-    ethan.mesh = walkers[n]; ethan.mesh.add(ring);
+  for (const set of walkers) set.forEach((m, n) => { m.visible = false; m.scale.setScalar(MAN * ETHAN.people[n].tall); scene.add(m); });
+  function setWalker(n, spare = false) {
+    const was = ethan.mesh, now = walkers[+spare][n];
+    picked = n;
+    if (was !== now) {
+      now.visible = was.visible; was.visible = false;
+      now.position.copy(was.position); now.rotation.copy(was.rotation);
+      ethan.mesh = now;
+    }
+    now.add(ring);
     ring.scale.setScalar(.8 / ethan.mesh.scale.x);   // still easy to spot from above
     store.set('walker', n);
   }
@@ -566,7 +574,7 @@
   // the car or train Rethan is standing next to, if any
   function nearRide() {
     let best = null, gap = RAD + BODY + 1.6;
-    for (const c of fleet) if (Math.abs(c.y - ethan.y) < 4) for (const e of ENDS) {
+    for (const c of fleet) if (c !== friend.ride && Math.abs(c.y - ethan.y) < 4) for (const e of ENDS) {
       const d = Math.hypot(ethan.x - c.x - Math.sin(c.yaw) * e, ethan.z - c.z - Math.cos(c.yaw) * e);
       if (d < gap) { gap = d; best = c; }
     }
@@ -576,6 +584,7 @@
       if (d < gap) { gap = d; best = train; }
     }
     for (const q of planes) {
+      if (q === friend.ride) continue;
       const d = Math.hypot(ethan.x - q.x, ethan.z - q.z) - 1.5;
       if (q.y - ground(q.x, q.z) < 4 && d < gap) { gap = d; best = q; }
     }
@@ -765,7 +774,7 @@
     drawMini = .1;
     const [cx, cy] = rug(who.x, who.z), mini = $('mini');
     if (chart.open) drawChart(who);
-    else NAV.draw(mini, { cx, cy, k: mini.width / spans[zoomMini], who, path, target });
+    else NAV.draw(mini, { cx, cy, k: mini.width / spans[zoomMini], who, path, target, friend: friend.here && friend });
   }
   // the + and - on the driving screen: the bird view while in it, otherwise the minimap
   function zoomBy(step) {
@@ -778,7 +787,7 @@
   $('clear').onclick = $('chartClear').onclick = () => setTarget(null);
   $('mute').onclick = () => { SFX.toggle(); $('mute').textContent = SFX.muted ? '🔇' : '🔊'; };
   $('mute').textContent = SFX.muted ? '🔇' : '🔊';
-  $('horn').onclick = () => { if (player === train) SFX.whistle(); else if (player && player !== ethan) SFX.horn(); };
+  $('horn').onclick = () => { if (player === train) SFX.whistle(); else if (player && player !== ethan) { SFX.horn(); NET.send({ t: 'horn' }); } };
 
   // ---------- the map screen: a flat map to look around and pick a destination on ----------
   const chart = { open: false, cx: 0, cy: 0, k: .1 }, sheet = $('chart'), paper = $('chartPaper');
@@ -800,7 +809,7 @@
   function drawChart(who) {
     const w = Math.round(innerWidth * dpr()), h = Math.round(innerHeight * dpr());
     if (paper.width !== w || paper.height !== h) { paper.width = w; paper.height = h; }
-    NAV.draw(paper, { cx: chart.cx, cy: chart.cy, k: chart.k * dpr(), who, path, target, places, dot: dpr() });
+    NAV.draw(paper, { cx: chart.cx, cy: chart.cy, k: chart.k * dpr(), who, path, target, friend: friend.here && friend, places, dot: dpr() });
   }
   function centre() { [chart.cx, chart.cy] = rug(followed().x, followed().z); settle(); }
   function openChart() {
@@ -871,6 +880,149 @@
     }
   }
 
+  // ---------- playing together ----------
+  // The friend's car or plane is the very same one that stands in this city, moved by what they send.
+  // On foot, and on the train and the cable car, it is a character of their own.
+  const friend = { here: false, walking: false, ride: null, x: 0, y: 0, z: 0, yaw: 0, to: null, who: -1, bodies: [false, true].map(spare => ETHAN.people.map(who => {
+    const m = ETHAN.make(who, spare); m.scale.setScalar(MAN * who.tall); m.visible = false; scene.add(m); return m;
+  })), tags: ETHAN.people.map(who => {
+    const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 256; c.height = 80;
+    g.fillStyle = '#35d0ff'; g.beginPath(); g.roundRect ? g.roundRect(8, 8, 240, 64, 32) : g.rect(8, 8, 240, 64); g.fill();
+    g.fillStyle = '#14233a'; g.font = '800 40px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(who.name, 128, 42);
+    const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace;
+    // the same size however far away, and seen through buildings
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, sizeAttenuation: false, depthTest: false, transparent: true }));
+    s.scale.set(.16, .05, 1); s.renderOrder = 10; s.visible = false; scene.add(s); return s;
+  }) };
+  // both picked the same character: the guest is the one who changes clothes, on both screens
+  const twins = () => NET.on && friend.who === picked;
+  const friendBody = () => friend.bodies[+(twins() && NET.hosting)][friend.who];
+  let mark = () => {};
+  function dress(n = picked) {
+    picked = n; setWalker(n, twins() && !NET.hosting); mark();
+  }
+  const vehicles = [...fleet, ...planes];
+  const poseOf = o => [o.x, o.y, o.z, o.yaw].map(v => +v.toFixed(3));
+  // what arrives comes from outside, so only sound numbers get through
+  const sound = (list, n) => Array.isArray(list) && list.length === n && list.every(v => Number.isFinite(v) && Math.abs(v) < 5000);
+  const vehicle = n => Number.isInteger(n) ? vehicles[n] : undefined;
+  function putAt(q, [x, y, z, yaw]) {
+    Object.assign(q, { x, y, z, yaw, v: 0, steer: 0 });
+    if (!q.plane) return place(q);
+    q.landed = true;
+    q.mesh.position.set(x, y, z); q.mesh.rotation.set(0, yaw, 0, 'YXZ');
+  }
+
+  let mine = null, sendIn = 0;
+  function tellFriend(dt) {
+    const now = vehicles.includes(player) ? player : null;
+    // whatever was left behind stays exactly where it was left
+    if (mine && mine !== now && mine !== friend.ride) NET.send({ t: 'park', n: vehicles.indexOf(mine), p: poseOf(mine) });
+    if (mine !== now) sendIn = 0;
+    mine = now;
+    if (!NET.on || (sendIn -= dt) > 0) return;
+    sendIn = 1 / 15;
+    const who = picked;
+    if (!player) return NET.send({ t: 'at', w: who, n: -2 });
+    const carried = cable.riding ? cable.rider : player === train ? train : null, m = now ? now.mesh : ethan.mesh;
+    const p = carried ? [carried.x, carried.y, carried.z, 0, carried.yaw, 0] : [m.position.x, m.position.y, m.position.z, m.rotation.x, m.rotation.y, m.rotation.z];
+    const still = carried || ferry.sailing || cranes.riding;
+    NET.send({ t: 'at', w: who, n: now ? vehicles.indexOf(now) : -1, p: p.map(v => +v.toFixed(3)),
+      // height it stands at, speed, steering, stride
+      s: [now ? now.y : p[1], still || !now ? 0 : now.v, now ? now.steer : 0, carried ? 0 : ethan.swing].map(v => +v.toFixed(3)) });
+  }
+
+  function friendGone() {
+    // their car stays where it was last seen
+    if (friend.ride && friend.ride !== player) putAt(friend.ride, friend.ride.plane ? [friend.ride.home.x, 0, friend.ride.home.z, friend.ride.home.yaw] : poseOf(friend.ride));
+    Object.assign(friend, { here: false, walking: false, ride: null, to: null, who: -1 });
+    dress(); showFriend();
+  }
+  function showFriend() {
+    for (const m of friend.bodies.flat()) m.visible = friend.walking && m === friendBody();
+    friend.tags.forEach((m, n) => { m.visible = friend.here && n === friend.who; });
+    [...$('cars').children].forEach((b, n) => { b.disabled = n < fleet.length && fleet[n] === friend.ride; });
+  }
+  function hearFriend(m) {
+    if (m.t === 'horn') { if (friend.here && player && Math.hypot(player.x - friend.x, player.z - friend.z) < 90) SFX.horn(); return; }
+    if (m.t === 'park') { const q = vehicle(m.n); if (q && q !== player && sound(m.p, 4)) putAt(q, m.p); return; }
+    if (m.t === 'city') {   // where the host's cars and planes stand
+      if (!NET.hosting && Array.isArray(m.all)) m.all.forEach((p, n) => { const q = vehicle(n); if (q && q !== player && sound(p, 4)) putAt(q, p); });
+      return;
+    }
+    if (m.t !== 'at' || !ETHAN.people[m.w]) return;
+    const here = m.n !== -2;
+    if (here && !(sound(m.p, 6) && sound(m.s, 4))) return;
+    let ride = here && vehicle(m.n) || null;
+    // both got into the same one at the same moment: the host keeps it
+    if (ride && ride === player) {
+      if (NET.hosting) return;
+      player = null; choose(); say('carTaken');
+    }
+    const wore = friend.who, fresh = !friend.here || friend.ride !== ride;
+    Object.assign(friend, { here, walking: here && !ride, ride, who: m.w });
+    if (here) {
+      friend.to = { x: m.p[0], y: m.p[1], z: m.p[2], rx: m.p[3], yaw: m.p[4], rz: m.p[5], base: m.s[0], v: m.s[1], steer: m.s[2], swing: m.s[3] };
+      if (fresh) friend.jump = true;
+    }
+    if (friend.who !== wore) dress();
+    showFriend();
+  }
+  const nearer = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
+  function moveFriend(dt) {
+    const to = friend.to;
+    if (!friend.here || !to) return;
+    const q = friend.ride, m = q ? q.mesh : friendBody();
+    // carry on along the last known course until the next word, unless none comes
+    if (!NET.quiet) { to.x += Math.sin(to.yaw) * to.v * dt; to.z += Math.cos(to.yaw) * to.v * dt; }
+    if (m !== friend.shown) { friend.shown = m; friend.jump = true; }
+    const k = friend.jump || Math.hypot(to.x - m.position.x, to.z - m.position.z) > 40 ? 1 : 1 - Math.exp(-dt * 12);
+    friend.jump = false;
+    const p = m.position, r = m.rotation;
+    p.set(p.x + (to.x - p.x) * k, p.y + (to.y - p.y) * k, p.z + (to.z - p.z) * k);
+    r.set(nearer(r.x, to.rx, k), nearer(r.y, to.yaw, k), nearer(r.z, to.rz, k), 'YXZ');
+    Object.assign(friend, { x: p.x, y: p.y, z: p.z, yaw: r.y });
+    if (q) {
+      Object.assign(q, { x: p.x, y: to.base, z: p.z, yaw: r.y, v: to.v, steer: to.steer });
+      const u = q.mesh.userData;
+      if (!q.plane) {
+        for (const w of u.wheels) w.rotation.x += to.v * dt / (1.05 * CAR);
+        for (const f of u.front) f.rotation.y = to.steer * .45;
+      } else if (q.heli) { if (to.y > ground(p.x, p.z) + .3) { u.prop.rotation.y += 22 * dt; u.tail.rotation.x += 30 * dt; } }
+      else u.prop.rotation.z += (8 + Math.abs(to.v)) * dt;
+    } else ETHAN.pose(m, to.swing);
+    friend.tags[friend.who].position.set(p.x, p.y + (q ? q.plane ? 6 : 4.5 : 3.6), p.z);
+  }
+
+  // the room on the first screen
+  let trouble = '', wasQuiet = false;
+  const say = key => { trouble = key; showRoom(); hint(I18N.t(key)); };
+  function showRoom() {
+    const s = NET.status, off = s === 'off';
+    $('roomSays').textContent = [trouble && I18N.t(trouble, { n: NET.LENGTH }), off ? !trouble && I18N.t('roomHow') : I18N.t(s === 'on' ? 'friendOn' : s, { code: NET.code })].filter(Boolean).join(' ');
+    $('roomStart').hidden = !off; $('roomLeave').hidden = off;
+    $('roomOpen').hidden = s !== 'waiting';
+    if (s === 'waiting' && $('roomCode').textContent !== NET.code) { $('roomCode').textContent = NET.code; $('roomQr').src = NET.qr(); }
+  }
+  function openRoom(show) { $('room').hidden = !show; $('together').setAttribute('aria-expanded', show); showRoom(); }
+  NET.onchange = why => { trouble = why; showRoom(); };
+  NET.onopen = () => {
+    hint(I18N.t('friendIn')); SFX.chime();
+    if (NET.hosting) NET.send({ t: 'city', all: vehicles.map(poseOf) });
+    sendIn = 0;
+  };
+  NET.onclose = () => { friendGone(); hint(I18N.t('friendLost')); };
+  NET.onmessage = hearFriend;
+  $('together').onclick = () => openRoom($('room').hidden);
+  $('roomHost').onclick = () => NET.host();
+  $('roomLeave').onclick = () => NET.leave();
+  $('roomInput').maxLength = NET.LENGTH;
+  function joinRoom() {
+    const code = NET.clean($('roomInput').value);
+    if (code.length === NET.LENGTH) { $('roomInput').blur(); NET.join(code); } else { trouble = 'shortCode'; showRoom(); }
+  }
+  $('roomForm').onsubmit = e => { e.preventDefault(); joinRoom(); };
+
   // ---------- screens ----------
   let player = null;
 
@@ -886,8 +1038,9 @@
     snap = true;
   }
   function start(n) {
+    if (n < fleet.length && fleet[n] === friend.ride) return;
     if (n < fleet.length) player = fleet[n];
-    else { player = planes[n === fleet.length ? 0 : 2]; park(player); told = false; hint(I18N.t(player.heli ? 'howToHover' : 'howToFly')); }
+    else { player = planes.slice(n === fleet.length ? 0 : 2).find(q => q !== friend.ride); park(player); told = false; hint(I18N.t(player.heli ? 'howToHover' : 'howToFly')); }
     $('flight').hidden = !player.plane; ethan.mesh.visible = false; store.set('car', n); $('reset').hidden = false; clearKeys(); snap = true;
     $('select').hidden = true; $('hud').hidden = false; labels();
   }
@@ -949,17 +1102,29 @@
     });
     // the characters, all from the same distance so that the taller one looks it
     cam.position.set(2.5, 3.4, 11); cam.lookAt(0, 2.6, 0);
-    const mark = () => [...$('people').children].forEach((b, n) => b.setAttribute('aria-pressed', ethan.mesh === walkers[n]));
+    mark = () => [...$('people').children].forEach((b, n) => {
+      const on = n === picked, src = b.looks[+(on && ethan.mesh === walkers[1][n])];
+      b.setAttribute('aria-pressed', on);
+      if (b.firstChild.src !== src) b.firstChild.src = src;
+    });
     ETHAN.people.forEach((who, n) => {
-      const m = ETHAN.make(who); m.scale.setScalar(who.tall); s.add(m); r.render(s, cam); s.remove(m);
+      const looks = [false, true].map(spare => {
+        const m = ETHAN.make(who, spare); m.scale.setScalar(who.tall); s.add(m); r.render(s, cam); s.remove(m);
+        return r.domElement.toDataURL();
+      });
       const b = document.createElement('button'), img = new Image(), name = document.createElement('span');
-      img.src = r.domElement.toDataURL(); img.alt = ''; name.textContent = who.name;
-      b.append(img, name); b.onclick = () => { setWalker(n); mark(); }; $('people').append(b);
+      b.looks = looks; img.alt = ''; name.textContent = who.name;
+      b.append(img, name); b.onclick = () => dress(n); $('people').append(b);
     });
     mark();
     r.dispose(); r.forceContextLoss();
   }
   choose();
+  // opened from the other device's QR code
+  {
+    const room = NET.clean(new URLSearchParams(location.search).get('room') || '');
+    if (room) { history.replaceState(null, '', location.pathname); $('roomInput').value = room; openRoom(true); joinRoom(); }
+  }
 
   // behind the menu the camera circles the city
   let prev = performance.now(), spin = 0;
@@ -991,6 +1156,8 @@
     cranes.update(dt);
     cable.update(dt);
     runFlights(dt);
+    moveFriend(dt);
+    if (NET.quiet !== wasQuiet) { wasQuiet = NET.quiet; if (wasQuiet) hint(I18N.t('friendAway')); }
     markPlanes();
     if (player) {
       if (cable.riding) {
@@ -1007,6 +1174,7 @@
         if (port) land(port); else aboard();
       } else if (player === ethan) walk(dt); else if (player.heli) hover(player, dt); else if (player.plane) fly(player, dt); else if (player !== train) drive(player, dt);
       updateDoor();
+      tellFriend(dt);
       recentre(dt);
       navigate(followed, dt);
       ring.visible = view === 'bird';
@@ -1014,6 +1182,7 @@
       if (marker.visible) marker.position.set(followed.x, 1, followed.z);
       if (!chart.open) renderer.render(scene, aim(followed, dt));
     } else {
+      tellFriend(dt);
       spin += dt * .08;
       chase.position.set(midX + Math.sin(spin) * 260, 170, midZ + Math.cos(spin) * 260); chase.lookAt(midX, 0, midZ);
       renderer.render(scene, chase);
@@ -1023,5 +1192,5 @@
   // keeps the game installable and playable offline (not possible from a file:// page)
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
-  window.toycity = { cable, chart, get camera() { return { swing, tilt, panX, panZ }; }, liner, topAt, scene, planes, surface, cranes, setTarget, get path() { return path; }, ferry, setTrain: f => { trainD = f * trackLength; }, train, get player() { return player; }, inSea, ground, wagons, setTime: h => { hour = h; }, fleet, ethan, solids, onRoad };
+  window.toycity = { friend, cable, chart, get camera() { return { swing, tilt, panX, panZ }; }, liner, topAt, scene, planes, surface, cranes, setTarget, get path() { return path; }, ferry, setTrain: f => { trainD = f * trackLength; }, train, get player() { return player; }, inSea, ground, wagons, setTime: h => { hour = h; }, fleet, ethan, solids, onRoad };
 })();

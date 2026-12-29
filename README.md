@@ -47,6 +47,12 @@ take off, steer with ◀ ▶ and come down with ⤓ (`Shift`) over either airpor
 
 **Helicopters:** ⤒ ⤓ go straight up and down, ▲ ▼ forwards and backwards, ◀ ▶ turn. Land on any open ground.
 
+**Playing together:** two devices on the same Wi-Fi can share the city. Tap **Play together** on the first screen; one hosts and
+the other types the room code or scans the QR code. Each player's car, plane or character shows up on the other screen, and
+as a blue arrow on the map. If both pick the same character, the guest wears other colours. The train, cable car, ferries,
+cranes, airliner and clock still run separately on each device.
+The devices are introduced by the free [PeerJS](https://peerjs.com) service, which needs internet; the game itself goes directly between them.
+
 **Neighbourhoods and cable car:** homes in North Heights, South Shore, East Village and the mixed western blocks.
 A two-way cable car runs South Shore, West End, North Heights, Central, East Village. Its cabins stop at every station,
 all on one timetable. Stand or stop at a station; the button lights up while a cabin is standing there, and tapping it
@@ -78,8 +84,8 @@ Android / desktop Chrome: browser menu → Install app (or Add to Home screen). 
 
 ## Files
 
-`map.js` the original rug, `city.js` the districts around it, `country.js` the countryside, `ferry.js` the coastline, docks and ferries, `nav.js` minimap and routes, `sfx.js` sounds, `airports.js` the airports and plane model, `mountain.js` the mountain and its roads, `westside.js` the western districts and cable car, `river.js` the river and bridges, `cranes.js` the dock cranes, `viaduct.js` the elevated highway and rail, `cars.js` the ten cars, `ethan.js` the walking characters, `daynight.js` the clock and lighting, `game.js` driving, cameras and menus.
-3D rendering by [three.js](https://threejs.org) r160 (MIT), vendored in `vendor/`.
+`map.js` the original rug, `city.js` the districts around it, `country.js` the countryside, `ferry.js` the coastline, docks and ferries, `net.js` the connection between two devices, `nav.js` minimap and routes, `sfx.js` sounds, `airports.js` the airports and plane model, `mountain.js` the mountain and its roads, `westside.js` the western districts and cable car, `river.js` the river and bridges, `cranes.js` the dock cranes, `viaduct.js` the elevated highway and rail, `cars.js` the ten cars, `ethan.js` the walking characters, `daynight.js` the clock and lighting, `game.js` driving, cameras and menus.
+3D rendering by [three.js](https://threejs.org) r160 (MIT), vendored in `vendor/` along with PeerJS and qrcode-generator (both MIT).
 
 `sw.js` lists the files saved for offline play; add new files there.
 

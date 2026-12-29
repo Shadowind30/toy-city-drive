@@ -92,7 +92,7 @@ const NAV = (() => {
     return picture;
   }
   // draws the island with rug pixel (cx, cy) in the middle, k screen pixels to a rug pixel
-  function draw(canvas, { cx, cy, k, who, path, target, places = [], dot = 1 }) {
+  function draw(canvas, { cx, cy, k, who, path, target, friend, places = [], dot = 1 }) {
     const b = CITY.bounds, g = canvas.getContext('2d'), w = canvas.width, h = canvas.height;
     const sx = x => w / 2 + (x - cx) * k, sy = y => h / 2 + (y - cy) * k;
     g.fillStyle = '#a9cbe0'; g.fillRect(0, 0, w, h);
@@ -107,12 +107,17 @@ const NAV = (() => {
       g.fillStyle = '#14233a'; g.fillText(icon, sx(x), sy(y) + dot);
     }
     if (target) { g.beginPath(); g.arc(sx(target[0]), sy(target[1]), 7 * dot, 0, 7); g.fillStyle = '#e0218a'; g.fill(); }
-    // the player: an arrow pointing where they face
-    g.save();
-    g.translate(sx(who.x * 10 + MAP.W / 2), sy(who.z * 10 + MAP.H / 2)); g.rotate(Math.PI - who.yaw); g.scale(dot, dot);
-    g.beginPath(); g.moveTo(0, -11); g.lineTo(8, 9); g.lineTo(0, 4); g.lineTo(-8, 9); g.closePath();
-    g.fillStyle = '#ffcf33'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#14233a'; g.stroke();
-    g.restore();
+    // the players: arrows pointing where they face, the friend's held at the edge when further away
+    const arrow = (o, color, x, y) => {
+      g.save();
+      g.translate(x, y); g.rotate(Math.PI - o.yaw); g.scale(dot, dot);
+      g.beginPath(); g.moveTo(0, -11); g.lineTo(8, 9); g.lineTo(0, 4); g.lineTo(-8, 9); g.closePath();
+      g.fillStyle = color; g.fill(); g.lineWidth = 2; g.strokeStyle = '#14233a'; g.stroke();
+      g.restore();
+    };
+    const px = o => sx(o.x * 10 + MAP.W / 2), py = o => sy(o.z * 10 + MAP.H / 2), rim = 16 * dot;
+    if (friend) arrow(friend, '#35d0ff', Math.max(rim, Math.min(w - rim, px(friend))), Math.max(rim, Math.min(h - rim, py(friend))));
+    arrow(who, '#ffcf33', px(who), py(who));
   }
 
   return { route, draw };

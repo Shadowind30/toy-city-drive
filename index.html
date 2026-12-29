@@ -12,13 +12,29 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=31">
+<link rel="stylesheet" href="style.css?v=32">
 </head>
 <body>
 <canvas id="view" data-i18n-label="view" aria-label="Toy city seen from the game camera"></canvas>
 
 <div id="select">
   <h1>TOY CITY DRIVE</h1>
+  <button id="together" data-i18n="together" aria-expanded="false">👥 Play together</button>
+  <div id="room" hidden>
+    <p id="roomSays" role="status"></p>
+    <div id="roomStart">
+      <button id="roomHost" data-i18n="roomHost">Host a game</button>
+      <form id="roomForm">
+        <input id="roomInput" data-i18n-label="roomInput" aria-label="Room code" autocomplete="off" autocapitalize="characters" spellcheck="false">
+        <button data-i18n="roomJoin">Join</button>
+      </form>
+    </div>
+    <div id="roomOpen" hidden>
+      <strong id="roomCode"></strong>
+      <img id="roomQr" alt="">
+    </div>
+    <button id="roomLeave" data-i18n="roomLeave" hidden>Leave</button>
+  </div>
   <p data-i18n="who">Pick your character</p>
   <div id="people"></div>
   <p data-i18n="pick">Pick your car</p>
@@ -72,23 +88,24 @@
 </div>
 
 <script src="vendor/three.min.js"></script>
-<script src="city.js?v=31"></script>
-<script src="mountain.js?v=31"></script>
-<script src="country.js?v=31"></script>
-<script src="ferry.js?v=31"></script>
-<script src="cranes.js?v=31"></script>
-<script src="viaduct.js?v=31"></script>
-<script src="airports.js?v=31"></script>
-<script src="westside.js?v=31"></script>
-<script src="river.js?v=31"></script>
-<script src="map.js?v=31"></script>
-<script src="cars.js?v=31"></script>
-<script src="sfx.js?v=31"></script>
-<script src="nav.js?v=31"></script>
-<script src="i18n.js?v=31"></script>
-<script src="ethan.js?v=31"></script>
-<script src="daynight.js?v=31"></script>
-<script src="game.js?v=31"></script>
-<script src="version.js?v=31"></script>
+<script src="city.js?v=32"></script>
+<script src="mountain.js?v=32"></script>
+<script src="country.js?v=32"></script>
+<script src="ferry.js?v=32"></script>
+<script src="cranes.js?v=32"></script>
+<script src="viaduct.js?v=32"></script>
+<script src="airports.js?v=32"></script>
+<script src="westside.js?v=32"></script>
+<script src="river.js?v=32"></script>
+<script src="map.js?v=32"></script>
+<script src="cars.js?v=32"></script>
+<script src="sfx.js?v=32"></script>
+<script src="net.js?v=32"></script>
+<script src="nav.js?v=32"></script>
+<script src="i18n.js?v=32"></script>
+<script src="ethan.js?v=32"></script>
+<script src="daynight.js?v=32"></script>
+<script src="game.js?v=32"></script>
+<script src="version.js?v=32"></script>
 </body>
 </html>
