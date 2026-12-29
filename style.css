@@ -119,3 +119,6 @@ button{font:inherit;font-weight:800;border:0;cursor:pointer;color:#23304a;backgr
   #duel{bottom:calc(80px + env(safe-area-inset-bottom))}
   #hint{top:calc(60px + env(safe-area-inset-top));left:calc(262px + env(safe-area-inset-left));right:calc(112px + env(safe-area-inset-right))}
 }
+@media (max-height:560px) and (min-width:740px){
+  #dig{left:calc(50% + 66px);transform:none;bottom:calc(18px + env(safe-area-inset-bottom))}
+}
