@@ -94,8 +94,8 @@ const VOLCANO = (() => {
     const vx = 9330, vy = 5180;
     add(cyl(4.2, 4.6, 5, 18), 0xe9e4d8, wx(vx), 2.5, wz(vy)); add(new THREE.SphereGeometry(4.3, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), 0x8fa3b8, wx(vx), 5, wz(vy));
     const slit = add(box(3.4, 1.1, 1.1), 0x2b3a52, wx(vx) - 3, 7.2, wz(vy)); slit.rotation.z = -.5; add(box(.2, 2.4, 1.4), 0x5b4636, wx(vx) - 4.4, 1.2, wz(vy)); circle(vx, vy, 5);
-    for (let i = 0; i <= 8; i++) add(box(.3, 1.3, .3), 0x8a5b43, wx(9170 + i * 25), .65, wz(4870)); add(box(20.4, .25, .25), 0x8a5b43, wx(9270), 1.25, wz(4870));
-    solids.push({ x: wx(9270), z: wz(4870), hx: 10.2, hz: .3 });
+    for (let i = 0; i <= 8; i++) add(box(.3, 1.3, .3), 0x8a5b43, wx(9170 + i * 25), .65, wz(4855)); add(box(20.4, .25, .25), 0x8a5b43, wx(9270), 1.25, wz(4855));
+    solids.push({ x: wx(9270), z: wz(4855), hx: 10.2, hz: .3 });
     for (const s of [-1, 1]) add(box(.3, 3.4, .3), 0x5b4636, wx(9330) + s * 1.8, 1.7, wz(4905)); add(box(5, 2.4, .2), 0xf4f2ea, wx(9330), 3.2, wz(4905));
     add(cone(1.1, 1.5, 12), 0x5a5255, wx(9330), 3.1, wz(4905) + .2).scale.z = .1; add(cone(.45, .62, 12), 0xff5a1f, wx(9330), 3.55, wz(4905) + .26).scale.z = .1; circle(9330, 4905, 1);
   }

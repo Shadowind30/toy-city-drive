@@ -70,9 +70,10 @@ const COUNTRY = (() => {
 
   const oval = (ctx, l, grow, color) => { ctx.beginPath(); ctx.ellipse(l.x, l.y, l.rx + grow, l.ry + grow, 0, 0, 7); ctx.fillStyle = color; ctx.fill(); };
 
-  function paint(ctx) {
+  let soil;
+  function blend(bb) {
     // the blended ground is worked out coarsely and stretched smooth
-    const bb = CITY.bounds, step = 20, soil = document.createElement('canvas');
+    const step = 20, soil = document.createElement('canvas');
     soil.width = (bb.x1 - bb.x0) / step; soil.height = (bb.y1 - bb.y0) / step;
     const g = soil.getContext('2d'), img = g.createImageData(soil.width, soil.height);
     for (let j = 0; j < soil.height; j++) for (let i = 0; i < soil.width; i++) {
@@ -80,6 +81,11 @@ const COUNTRY = (() => {
       img.data.set([c[0], c[1], c[2], 255], (j * soil.width + i) * 4);
     }
     g.putImageData(img, 0, 0);
+    return soil;
+  }
+  function paint(ctx) {
+    const bb = CITY.bounds;
+    soil ||= blend(bb);
     ctx.drawImage(soil, bb.x0, bb.y0, bb.x1 - bb.x0, bb.y1 - bb.y0);
     // patchwork fields
     [['#c9c46a',3050,450],['#8db45e',3400,500],['#d8b45c',3050,720],['#7fae66',4150,800],['#c9c46a',4480,780],['#8db45e',3000,-750],['#d8b45c',4150,-800]]
@@ -103,7 +109,15 @@ const COUNTRY = (() => {
         for (let j = 0; j <= n; j++) samples.push([ax + (bx - ax) * j / n, ay + (by - ay) * j / n, r.w / 2]);
       }
     }
-    const clear = (x, y, room) => !AIRPORTS.inside(x, y, 30) && !WEST.inside(x, y, 30) && !RIVER.near(x, y, room + 25) && samples.every(([sx, sy, half]) => Math.hypot(x - sx, y - sy) > half + room)
+    const CELL = 300, near = new Map();
+    for (const q of samples) { const key = Math.floor(q[0] / CELL) + ',' + Math.floor(q[1] / CELL); (near.get(key) || near.set(key, []).get(key)).push(q); }
+    const offRoad = (x, y, room) => {
+      const reach = Math.ceil((room + 160) / CELL), i = Math.floor(x / CELL), j = Math.floor(y / CELL);
+      for (let a = i - reach; a <= i + reach; a++) for (let b = j - reach; b <= j + reach; b++)
+        for (const [sx, sy, half] of near.get(a + ',' + b) || []) if (Math.hypot(x - sx, y - sy) <= half + room) return false;
+      return true;
+    };
+    const clear = (x, y, room) => !AIRPORTS.inside(x, y, 30) && !WEST.inside(x, y, 30) && !RIVER.near(x, y, room + 25) && offRoad(x, y, room)
       && lakes.every(l => Math.hypot((x - l.x) / (l.rx + room), (y - l.y) / (l.ry + room)) > 1);
     let seed = 41;
     const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -173,7 +187,7 @@ const COUNTRY = (() => {
     k.animate(dt => { sails.rotation.z += dt * .7; });
 
     // ----- desert -----
-    for (const [x, y, s] of [[4700,2350,1.3],[3950,1200,.8]]) { add(new THREE.ConeGeometry(13 * s, 14 * s, 4), 0xd8ab62, wx(x), 7 * s, wz(y)).rotation.y = Math.PI / 4; circle(x, y, 9 * s); }
+    for (const [x, y, s] of [[4960,1980,1.3],[3950,1200,.8]]) { add(new THREE.ConeGeometry(13 * s, 14 * s, 4), 0xd8ab62, wx(x), 7 * s, wz(y)).rotation.y = Math.PI / 4; circle(x, y, 9 * s); }
     for (const [x, y] of [[4540,1330],[4620,1490],[4780,1210],[4830,1440]]) { // palms round the oasis
       add(cyl(.4, .7, 8), 0x8a6a40, wx(x), 4, wz(y));
       for (let i = 0; i < 6; i++) { const leaf = add(box(5, .2, 1.2), 0x3f8a48, wx(x) + Math.cos(i) * 2.2, 8, wz(y) - Math.sin(i) * 2.2); leaf.rotation.set(0, i, -.3, 'YXZ'); }
@@ -194,7 +208,7 @@ const COUNTRY = (() => {
       circle(x, y, 5.5);
     }
     for (const [x, y] of [[3050,-1600],[3250,-2150],[900,-2300],[1450,-1480]]) if (clear(x, y, 50)) house(x, y, 0x8a5b43, 0xf4f7fc, 8, 6, 4.2);
-    for (const [x, y, r, h] of [[600,-2850,30,34],[1450,-2800,18,26],[3600,-2650,42,52],[4400,-2400,30,38],[4600,-2850,36,44]]) { // peaks
+    for (const [x, y, r, h] of [[600,-2900,30,34],[1450,-2800,18,26],[3600,-2650,42,52],[4400,-2400,30,38],[4600,-2850,36,44]]) { // peaks
       add(cone(r, h, 9), 0x8a94a8, wx(x), h / 2, wz(y)); add(cone(r * .42, h * .42, 9), 0xf6f9fd, wx(x), h * .8, wz(y));
       circle(x, y, r * .85);
     }

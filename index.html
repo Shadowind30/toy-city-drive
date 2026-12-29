@@ -12,12 +12,39 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=48">
+<link rel="stylesheet" href="style.css?v=49">
 </head>
 <body>
 <canvas id="view" data-i18n-label="view" aria-label="Toy city seen from the game camera"></canvas>
 
-<div id="select">
+<div id="loading" role="status">
+  <h1>TOY CITY DRIVE</h1>
+  <div id="loadRoad"><i><b>🚗</b></i></div>
+  <div id="loadBar"><i></i></div>
+  <p id="loadText"></p>
+  <button id="loadAgain" hidden></button>
+</div>
+<script>
+  // Covers everything until the city can be played in; says so if it cannot be loaded.
+  (() => {
+    const $ = id => document.getElementById(id), es = /^es\b/i.test((navigator.languages && navigator.languages[0]) || navigator.language || '');
+    let done = 0, over = false;
+    $('loadText').textContent = es ? 'Construyendo la ciudad…' : 'Building the city…';
+    const bar = part => { $('loadBar').firstElementChild.style.transform = 'scaleX(' + part + ')'; };
+    const failed = text => {
+      if (over) return;
+      over = true; $('loading').classList.add('failed');
+      $('loadText').textContent = text || (es ? 'No se pudo cargar el juego. Revisa tu conexión.' : 'The game could not be loaded. Check your connection.');
+      $('loadAgain').textContent = es ? 'Intentar de nuevo' : 'Try again'; $('loadAgain').hidden = false;
+    };
+    $('loadAgain').onclick = () => location.reload();
+    document.addEventListener('load', e => { if (e.target.tagName === 'SCRIPT') bar(Math.min(.9, ++done / 26)); }, true);
+    addEventListener('error', e => { if (e.target === window || e.target.tagName === 'SCRIPT') failed(); }, true);
+    window.LOADING = { failed, ready() { if (over) return; over = true; bar(1); $('loading').hidden = true; } };
+  })();
+</script>
+
+<div id="select" hidden>
   <button id="close">▶ Play</button>
   <h1>TOY CITY DRIVE</h1>
   <button id="together" data-i18n="together" aria-expanded="false">👥 Play together</button>
@@ -105,29 +132,29 @@
 </div>
 
 <script src="vendor/three.min.js"></script>
-<script src="city.js?v=48"></script>
-<script src="mountain.js?v=48"></script>
-<script src="country.js?v=48"></script>
-<script src="ferry.js?v=48"></script>
-<script src="volcano.js?v=48"></script>
-<script src="cranes.js?v=48"></script>
-<script src="viaduct.js?v=48"></script>
-<script src="airports.js?v=48"></script>
-<script src="westside.js?v=48"></script>
-<script src="river.js?v=48"></script>
-<script src="map.js?v=48"></script>
-<script src="cars.js?v=48"></script>
-<script src="sfx.js?v=48"></script>
-<script src="net.js?v=48"></script>
-<script src="nav.js?v=48"></script>
-<script src="i18n.js?v=48"></script>
-<script src="ethan.js?v=48"></script>
-<script src="pets.js?v=48"></script>
-<script src="hazards.js?v=48"></script>
-<script src="crossings.js?v=48"></script>
-<script src="rivals.js?v=48"></script>
-<script src="daynight.js?v=48"></script>
-<script src="game.js?v=48"></script>
-<script src="version.js?v=48"></script>
+<script src="city.js?v=49"></script>
+<script src="mountain.js?v=49"></script>
+<script src="country.js?v=49"></script>
+<script src="ferry.js?v=49"></script>
+<script src="volcano.js?v=49"></script>
+<script src="cranes.js?v=49"></script>
+<script src="viaduct.js?v=49"></script>
+<script src="airports.js?v=49"></script>
+<script src="westside.js?v=49"></script>
+<script src="river.js?v=49"></script>
+<script src="map.js?v=49"></script>
+<script src="cars.js?v=49"></script>
+<script src="sfx.js?v=49"></script>
+<script src="net.js?v=49"></script>
+<script src="nav.js?v=49"></script>
+<script src="i18n.js?v=49"></script>
+<script src="ethan.js?v=49"></script>
+<script src="pets.js?v=49"></script>
+<script src="hazards.js?v=49"></script>
+<script src="crossings.js?v=49"></script>
+<script src="rivals.js?v=49"></script>
+<script src="daynight.js?v=49"></script>
+<script src="game.js?v=49"></script>
+<script src="version.js?v=49"></script>
 </body>
 </html>

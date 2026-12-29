@@ -264,6 +264,7 @@ const MOUNTAIN = (() => {
       if (Math.abs(bend) < 1 / 330) continue;
       const q = beside(i, -Math.sign(bend) * (EDGE + 22)), y = H(q.x, q.y);
       put(box(.4, 1.9, 4.6), 0x23232e, q, y + 2.6);
+      for (const s of [-1.7, 1.7]) put(box(.25, 3, .25), 0x55586a, { x: q.x + Math.sin(q.yaw) * s * 10, y: q.y + Math.cos(q.yaw) * s * 10 }, y + .9, q.yaw);
       for (const s of [-1.3, 0, 1.3]) for (const half of [-1, 1]) {
         const m = put(box(.5, .95, .5), 0xffcf33, { x: q.x + Math.sin(q.yaw) * s * 10, y: q.y + Math.cos(q.yaw) * s * 10 }, y + 2.6 + half * .36, q.yaw);
         m.rotation.set(half * .75, q.yaw, 0, 'YXZ');
@@ -273,7 +274,7 @@ const MOUNTAIN = (() => {
     const start = beside(0, 0), top0 = start.h + 9;
     for (const side of [-1, 1]) put(box(1, 10, 1), 0x33333d, beside(0, side * (EDGE + 14)), start.h + 4.5);
     for (let n = -7; n < 7; n++) for (const row of [0, 1]) put(box(2.15, 1, .8), (n + row) % 2 ? 0x17171b : 0xf4f2ea, beside(0, (n + .5) * 21.3), top0 + row);
-    for (let n = -2; n <= 2; n++) put(ball(.5), 0xd8483c, beside(-1, n * 18), top0 - 1);
+    for (let n = -2; n <= 2; n++) put(ball(.5), 0xd8483c, beside(0, n * 18), top0 - .8);
     const crowd = [0xd8483c, 0xf2b020, 0x3a7ac0, 0xf4f2ea, 0x4a9a68, 0x9a5ac0];
     for (const [from, side] of [[-45, 1], [-18, 1], [12, 1], [-30, -1], [6, -1]]) for (let step = 0; step < 4; step++) {
       const q = beside(from, side * (EDGE + 45 + step * 16)), y = Math.max(start.h + 1.2 + step * 1.3, H(q.x, q.y) + 1);   // set into the hillside where there is one

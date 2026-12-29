@@ -29,6 +29,8 @@ const CROSSINGS = (() => {
     const put = (g, geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; g.add(o); return o; };
     const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
     const posts = [];
+    const rails = MAP.railCurve().getSpacedPoints(2400).map(v => [MAP.wx(v.x), MAP.wz(v.z)]);
+    const onRail = (x, z) => rails.some(([a, b]) => Math.hypot(a - x, b - z) < 2.4);
     for (const c of meets) {
       c.sides = [1, -1].map(s => {
         // whoever comes from this side drives along (fx, fz), over the track
@@ -37,9 +39,9 @@ const CROSSINGS = (() => {
           const ox = -fz * hand, oz = fx * hand;       // from the middle of the road to this post
           const spot = ([away, wider]) => [c.x - fx * away + ox * (c.half + .9 + wider), c.z - fz * away + oz * (c.half + .9 + wider)];
           // a little further back or out where the usual place is in the way of another road
-          const tries = []; for (let wider = 0; wider <= 4; wider++) for (let back = 0; back <= 6; back++) tries.push([4.6 / c.skew + back, wider]);
+          const tries = []; for (let wider = 0; wider <= 5; wider++) for (let back = 0; back <= 9; back++) tries.push([4.6 / c.skew + back, wider]);
           tries.sort((a, b) => a[0] + a[1] * 1.5 - b[0] - b[1] * 1.5);
-          const at = tries.find(t => !onRoad(...spot(t))) || tries[0], [px, pz] = spot(at), y = ground(px, pz);
+          const at = tries.find(t => !onRoad(...spot(t)) && !onRail(...spot(t))) || tries.find(t => !onRoad(...spot(t))) || tries[0], [px, pz] = spot(at), y = ground(px, pz);
           const g = new THREE.Group(); g.position.set(px, y, pz); g.rotation.y = Math.atan2(-fx, -fz); scene.add(g);
           put(g, new THREE.CylinderGeometry(.16, .2, 4.4, 10), white, 0, 2.2, 0);
           put(g, box(.8, 1, .7), dark, 0, .5, 0);

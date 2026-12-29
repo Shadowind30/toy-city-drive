@@ -7,7 +7,7 @@
 
   let renderer;
   try { renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true }); }
-  catch { document.querySelector('#select > p').textContent = I18N.t('noGl'); return; }
+  catch { LOADING.failed(I18N.t('noGl')); return; }
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.shadowMap.enabled = true;
 
@@ -1711,7 +1711,7 @@
   }
 
   // behind the menu the camera circles the city
-  let prev = performance.now(), spin = 0;
+  let prev = performance.now(), spin = 0, frames = 0;
   renderer.setAnimationLoop(now => {
     const real = Math.max(0, Math.min(1, (now - prev) / 1000)), dt = Math.min(.05, real); prev = now;
     // the clock follows real time even when frames are slow
@@ -1784,6 +1784,8 @@
       chase.position.set(midX + Math.sin(spin) * 260, 170, MAP.wz(-100) + Math.cos(spin) * 260); chase.lookAt(midX, 0, MAP.wz(-100));
       renderer.render(scene, chase);
     }
+    // the first picture takes the longest; once a second one is there, everything answers
+    if (frames < 2 && ++frames === 2) LOADING.ready();
   });
 
   // keeps the game installable and playable offline (not possible from a file:// page)

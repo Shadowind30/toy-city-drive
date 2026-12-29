@@ -98,12 +98,6 @@ const MAP = (() => {
     ctx.beginPath(); ctx.moveTo(808, 1632); ctx.lineTo(808, 1810); ctx.stroke();
     ctx.beginPath(); ctx.arc(808, 1721, 45, 0, 7); ctx.stroke();
     ctx.strokeRect(652, 1680, 45, 85); ctx.strokeRect(919, 1680, 45, 85);
-
-    // tulips
-    for (const [x, y] of [[40,1610],[130,1625],[200,1600],[230,1665],[110,1710],[365,1800],[50,1540],[1765,1735],[1895,1770],[1940,1865],[1710,1860],[1700,465],[1740,440],[1860,450],[1910,440],[1885,490],[1760,505],[1890,545],[940,880],[975,910]]) {
-      for (let i = 0; i < 3; i++) disc(ctx, x + (i - 1) * 11, y - (i % 2) * 8, 11, '#d8584a');
-      ctx.fillStyle = '#3f7a50'; ctx.fillRect(x - 3, y + 8, 6, 20);
-    }
   }
 
   // the train follows the same curve that the track is painted from
@@ -300,6 +294,16 @@ const MAP = (() => {
     for (const [x, y] of [[405,1440],[465,1435],[550,1405]]) flag(x, y);
     pine(580, 1025); pine(628, 1005, 1.2); pine(668, 1052, .9);
 
+    // tulips
+    for (const [x, y] of [[40,1610],[130,1625],[200,1600],[230,1665],[110,1710],[365,1800],[50,1540],[1765,1735],[1895,1770],[1940,1865],[1710,1860],[1700,465],[1740,440],[1860,450],[1910,440],[1885,490],[1760,505],[1890,545],[940,880],[975,910]]) for (let i = 0; i < 6; i++) {
+      const a = i * 2.4 + x, r = 4 + i * 4, px = x + Math.cos(a) * r, py = y + Math.sin(a) * r, base = CITY.height(px, py);
+      if (!open(px, py, 8)) continue;
+      const h = 1 + (i * 7 + x) % 5 * .08;
+      add(cyl(.05, .06, h, 5), 0x3f7a50, wx(px), base + h / 2, wz(py));
+      add(new THREE.SphereGeometry(.26, 7, 5), [0xd8584a, 0xe8703c, 0xf2b84a][(x + i) % 3], wx(px), base + h + .12, wz(py)).scale.y = 1.35;
+      for (const s of [-1, 1]) add(cone(.09, .7, 4), 0x4f8f58, wx(px) + s * .16, base + .34, wz(py)).rotation.z = -s * .35;
+    }
+
     // football goals
     for (const px of [615, 1010]) {
       const gx = wx(px), gz = wz(1722);
@@ -327,9 +331,8 @@ const MAP = (() => {
     mouth.rotation.y = -Math.PI / 4; mouth.scale.y = 1.15;
     add(new THREE.TorusGeometry(5.8, .9, 8, 20, Math.PI), 0x66636f, wx(1777), 0, wz(123)).rotation.y = -Math.PI / 4;
     circle(1777, 123, 4);
-    pine(1850, 20, 1); // a bare dome reads as a ball from above
-    scene.children.slice(-3).forEach(m => m.position.y += 9.5);
-    solids.pop();
+    // a pine on top, as a bare dome reads as a ball from above
+    add(cyl(.3, .4, 1.4), 0x6a4a36, wx(1850), 10.7, wz(20)); add(cone(1.8, 4), 0x2f6b5c, wx(1850), 13, wz(20)); add(cone(1.3, 3), 0x377867, wx(1850), 14.6, wz(20));
 
     // the far side of the tunnel
     add(new THREE.TorusGeometry(5.8, .9, 8, 20, Math.PI), 0x66636f, wx(1762), 0, wz(-42)).rotation.y = 1;
