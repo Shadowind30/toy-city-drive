@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=53">
+<link rel="stylesheet" href="style.css?v=54">
 </head>
 <body>
 <canvas id="view" data-i18n-label="view" aria-label="Toy city seen from the game camera"></canvas>
@@ -38,7 +38,7 @@
       $('loadAgain').textContent = es ? 'Intentar de nuevo' : 'Try again'; $('loadAgain').hidden = false;
     };
     $('loadAgain').onclick = () => location.reload();
-    document.addEventListener('load', e => { if (e.target.tagName === 'SCRIPT') bar(Math.min(.9, ++done / 29)); }, true);
+    document.addEventListener('load', e => { if (e.target.tagName === 'SCRIPT') bar(Math.min(.9, ++done / 30)); }, true);
     addEventListener('error', e => { if (e.target === window || e.target.tagName === 'SCRIPT') failed(); }, true);
     window.LOADING = { failed, ready() { if (over) return; over = true; bar(1); $('loading').hidden = true; } };
   })();
@@ -107,6 +107,17 @@
     <b id="motoLap"></b><b id="motoTime"></b><p id="motoScore"></p>
     <button id="motoQuit" data-i18n="duelQuit">✖ Leave the race</button>
   </div>
+  <div id="pen" role="status" hidden>
+    <p id="penSays"></p>
+    <div id="penRivals"><button id="penLevel"></button></div>
+    <div id="penStart"><button id="pen3"></button><button id="pen5"></button></div>
+  </div>
+  <div id="penHud" hidden>
+    <b id="penRole"></b><b id="penTime"></b><p id="penScore"></p>
+    <button id="penQuit" data-i18n="starQuit">✖ Leave the game</button>
+  </div>
+  <div id="power" hidden><i></i><b id="powerNow"></b></div>
+  <button id="kick" data-i18n="kick" hidden>⚽ Hold to kick</button>
   <p id="count" role="status" hidden></p>
   <div id="result" role="status" hidden>
     <strong id="resultTitle"></strong>
@@ -152,32 +163,33 @@
 </div>
 
 <script src="vendor/three.min.js"></script>
-<script src="city.js?v=53"></script>
-<script src="mountain.js?v=53"></script>
-<script src="stars.js?v=53"></script>
-<script src="motocross.js?v=53"></script>
-<script src="country.js?v=53"></script>
-<script src="ferry.js?v=53"></script>
-<script src="volcano.js?v=53"></script>
-<script src="cranes.js?v=53"></script>
-<script src="viaduct.js?v=53"></script>
-<script src="airports.js?v=53"></script>
-<script src="westside.js?v=53"></script>
-<script src="river.js?v=53"></script>
-<script src="map.js?v=53"></script>
-<script src="digger.js?v=53"></script>
-<script src="cars.js?v=53"></script>
-<script src="sfx.js?v=53"></script>
-<script src="net.js?v=53"></script>
-<script src="nav.js?v=53"></script>
-<script src="i18n.js?v=53"></script>
-<script src="ethan.js?v=53"></script>
-<script src="pets.js?v=53"></script>
-<script src="hazards.js?v=53"></script>
-<script src="crossings.js?v=53"></script>
-<script src="rivals.js?v=53"></script>
-<script src="daynight.js?v=53"></script>
-<script src="game.js?v=53"></script>
-<script src="version.js?v=53"></script>
+<script src="city.js?v=54"></script>
+<script src="mountain.js?v=54"></script>
+<script src="stars.js?v=54"></script>
+<script src="motocross.js?v=54"></script>
+<script src="country.js?v=54"></script>
+<script src="ferry.js?v=54"></script>
+<script src="volcano.js?v=54"></script>
+<script src="cranes.js?v=54"></script>
+<script src="viaduct.js?v=54"></script>
+<script src="airports.js?v=54"></script>
+<script src="westside.js?v=54"></script>
+<script src="river.js?v=54"></script>
+<script src="football.js?v=54"></script>
+<script src="map.js?v=54"></script>
+<script src="digger.js?v=54"></script>
+<script src="cars.js?v=54"></script>
+<script src="sfx.js?v=54"></script>
+<script src="net.js?v=54"></script>
+<script src="nav.js?v=54"></script>
+<script src="i18n.js?v=54"></script>
+<script src="ethan.js?v=54"></script>
+<script src="pets.js?v=54"></script>
+<script src="hazards.js?v=54"></script>
+<script src="crossings.js?v=54"></script>
+<script src="rivals.js?v=54"></script>
+<script src="daynight.js?v=54"></script>
+<script src="game.js?v=54"></script>
+<script src="version.js?v=54"></script>
 </body>
 </html>

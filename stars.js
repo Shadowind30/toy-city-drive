@@ -59,7 +59,7 @@ const STARS = (() => {
         const far = from.map(m => (m.get(n) ?? Infinity) / 10), max = Math.max(...far, 0), min = Math.min(...far, 1e9);
         if (max === Infinity) continue;
         const again = st.star ? Math.max(0, 200 - Math.hypot(n.x - st.star[0], n.y - st.star[1]) / 10) : 0;
-        const cost = (max - min) * 2.5 + Math.max(0, 180 - min) * 3 + Math.max(0, max - 750) + again + Math.random() * 50;
+        const cost = (max - min) * 2.5 + Math.max(0, 180 - min) * 6 + Math.max(0, max - 750) + again + Math.random() * 50;
         if (cost < least) { least = cost; best = n; }
       }
       return best ? [Math.round(best.x), Math.round(best.y)] : [900, 890];

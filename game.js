@@ -120,11 +120,11 @@
     if (d.h > 1.2 && Math.abs(d.h - o.y) < 2.5 && Math.abs(d.off) < d.half + 1.5) {
       const room = d.half - width;
       if (Math.abs(d.off) <= room) return false;
-      o.z -= d.off - Math.sign(d.off) * room;
+      const by = d.off - Math.sign(d.off) * room; o.x -= by * d.nx; o.z -= by * d.nz;
       return true;
     }
-    if (d.h - o.y >= 2.5 && d.h < 6.5 && Math.abs(d.off) < d.half + reach) {
-      o.z += Math.sign(d.off || 1) * (d.half + reach) - d.off;
+    if (d.h - o.y >= 2.5 && d.h < 4.2 && Math.abs(d.off) < d.half + reach) {
+      const by = Math.sign(d.off || 1) * (d.half + reach) - d.off; o.x += by * d.nx; o.z += by * d.nz;
       return true;
     }
     return false;
@@ -434,6 +434,7 @@
 
   // the camera sits closer to Rethan than to a car
   function aim(who, dt) {
+    if (soccer.playing) { snap = true; return soccer.camera(chase); }
     const car = who, walking = who === ethan, riding = who === train, sailing = who === boat || who === cable.rider, lifted = who === rider, flying = isLiner(who), winged = !!who.plane || flying;
     if (snap) swing = tilt = panX = panZ = 0;
     if (view === 'chase') {
@@ -879,7 +880,36 @@
     anyoneNear: (q, d) => [player, ...crew.filter(f => f.here)].some(o => o && Math.hypot(o.x - q.x, o.z - q.z) < d),
     parked: q => { if (NET.on) NET.send({ t: 'park', n: vehicles.indexOf(q), p: poseOf(q) }); },
   });
-  const inGame = () => starChase.playing || moto.playing;
+  const inGame = () => starChase.playing || moto.playing || soccer.playing;
+
+  // ---------- penalties ----------
+  let kickHeld = false, kicker = null;
+  const onPitch = o => Math.hypot(o.x - MAP.wx(FOOTBALL.MEET.x), o.z - MAP.wz(FOOTBALL.MEET.y)) < FOOTBALL.MEET.r;
+  const soccer = FOOTBALL.make({
+    scene, get crew() { return crew; }, t: I18N.t, hint: s => hint(s), sfx: SFX, name: f => nameOf(f), write: (id, text) => write(id, text),
+    player: () => player, walker: () => ethan, me: () => NET.me, online: () => NET.on, leads, send: (m, seat) => NET.send(m, seat),
+    yard: () => [...(player === ethan && !pillion && !cable.riding && !ferry.sailing && !cranes.riding && onPitch(ethan) ? [NET.me] : []), ...crew.filter(f => f.here && !NET.quietOf(f.seat) && !f.ride && !f.carried && !f.aboard && onPitch(f)).map(f => f.seat)],
+    linked: () => crew.filter(f => f.linked), busy: () => racing() || starChase.playing || moto.playing, mayStart: () => $('result').hidden && !pillion,
+    ready() { $('result').hidden = true; closeChart(); clearKeys(); kickHeld = false; snap = true; },
+    held: () => kickHeld, hold(on) { kickHeld = on; }, near: (x, z) => !!player && Math.hypot(player.x - x, player.z - z) < 60,
+    hide(id, on) { if ($(id).hidden !== on) $(id).hidden = on; },
+    count(word) { $('count').className = 'word'; $('count').hidden = false; write('count', word); },
+    bar(v) { $('powerNow').style.left = v * 100 + '%'; },
+    result(title, lines) { write('resultTitle', title); write('resultTimes', lines); $('result').hidden = false; },
+    body: i => walker('pen' + i, [1, 3, 0, 1][i], 3), myBody: () => ethan.mesh,
+    pose(m, swing, reach) { ETHAN.pose(m, swing); if (reach) for (const a of m.userData.arms) a.rotation.x = -2.7; },
+    place(p) {
+      Object.assign(ethan, { x: p.x, y: 0, z: p.z, yaw: p.yaw, swing: 0 }); placeEthan();
+      ethan.mesh.position.y = p.y; ethan.mesh.rotation.set(0, p.yaw, 0, 'YXZ'); if (p.roll) ethan.mesh.rotateZ(p.roll * (Math.cos(p.yaw - Math.PI / 2) > 0 ? -1 : 1));
+    },
+  });
+  for (const n of [3, 5]) { $('pen' + n).textContent = I18N.t('penRounds', { n }); $('pen' + n).onclick = () => soccer.ask(n); }
+  $('penLevel').onclick = () => soccer.cycle(); $('penQuit').onclick = () => soccer.quit();
+  $('kick').addEventListener('pointerdown', e => { e.preventDefault(); kicker = e.pointerId; kickHeld = true; });
+  for (const kind of ['pointerup', 'pointercancel']) addEventListener(kind, e => { if (e.pointerId === kicker) { kicker = null; kickHeld = false; } });
+  addEventListener('keydown', e => { if (e.code === 'Space' && soccer.playing) { e.preventDefault(); if (!e.repeat) kickHeld = true; } });
+  addEventListener('keyup', e => { if (e.code === 'Space' && kickHeld) { e.preventDefault(); kickHeld = false; } });
+  addEventListener('blur', () => { kicker = null; kickHeld = false; });
   for (const n of [3, 5]) { $('moto' + n).textContent = I18N.t('duelLaps', { n }); $('moto' + n).onclick = () => moto.ask(n); }
   $('motoCount').onclick = () => moto.cycle('count'); $('motoLevel').onclick = () => moto.cycle('level');
   $('motoQuit').onclick = () => moto.quit();
@@ -1311,7 +1341,7 @@
     ...AIRPORTS.list.map(a => [(a.area[0] + a.area[2]) / 2, (a.area[1] + a.area[3]) / 2, '✈']),
     ...AIRPORTS.desks.map(q => [...rug(q.x, q.z), '🎫']),
     ...ferry.ports.map(q => [...rug(q.x, q.z), '⚓']),
-    [MOUNTAIN.CX, MOUNTAIN.CY + 2230, '🏁'], [MOUNTAIN.meet.x, MOUNTAIN.meet.y, '🚦'], [STARS.MEET.x, STARS.MEET.y, '⭐'], [MOTO.AREA.x1 + 60, MOTO.AREA.y0 + MOTO.GATE * 10, '🏍'], [...VOLCANO.view, '🌋'],
+    [MOUNTAIN.CX, MOUNTAIN.CY + 2230, '🏁'], [MOUNTAIN.meet.x, MOUNTAIN.meet.y, '🚦'], [STARS.MEET.x, STARS.MEET.y, '⭐'], [MOTO.AREA.x1 + 60, MOTO.AREA.y0 + MOTO.GATE * 10, '🏍'], [FOOTBALL.MEET.x, FOOTBALL.MEET.y, '⚽'], [...VOLCANO.view, '🌋'],
     [(DIGGER.AREA.x0 + DIGGER.AREA.x1) / 2, (DIGGER.AREA.y0 + DIGGER.AREA.y1) / 2, '🚧'],
     ...WEST.stations.map(([x, y]) => [x, y, '🚡']),
   ];
@@ -1498,6 +1528,7 @@
     if (m.t === 'dig') { if (f.ride === digger && sound(m.d, 3) && Math.abs(m.d[2]) === 1 && site.canDig(m.d[0], m.d[1])) { site.begin(...m.d); if (player && Math.hypot(player.x - m.d[0], player.z - m.d[1]) < 60) SFX.scoop(m.d[2]); } return; }
     if (m.t === 'level') { if (f.ride === digger) site.level(); return; }
     if (m.t === 'soil') { if (from === 0) site.state = m.s; return; }
+    if (m.t === 'pen') return soccer.hear(m, from);
     if (m.t === 'moto') return moto.hear(m, from);
     if (m.t === 'star') return starChase.hear(m, from);
     if (m.t === 'race') return hearDuel(m, from);
@@ -1637,7 +1668,7 @@
     if (NET.hosting) { NET.send({ t: 'city', all: vehicles.map(poseOf) }, seat); NET.send({ t: 'soil', s: site.state }, seat); }
     dress(); sendIn = 0;
   };
-  NET.onclose = seat => { const f = crew[seat], name = nameOf(f); foeQuit(seat); starChase.lost(seat); moto.lost(seat); friendGone(f); hint(I18N.t('friendLost', { name })); };
+  NET.onclose = seat => { const f = crew[seat], name = nameOf(f); foeQuit(seat); starChase.lost(seat); moto.lost(seat); soccer.lost(seat); friendGone(f); hint(I18N.t('friendLost', { name })); };
   NET.onmessage = hearFriend;
   $('together').onclick = () => openRoom($('room').hidden);
   $('roomHost').onclick = () => NET.host();
@@ -1698,7 +1729,7 @@
   $('close').onclick = closeMenu;
   function choose() {
     const riding = !!pillion;
-    quitDuel(); starChase.quit(); moto.quit(); $('result').hidden = true; leaveResult();
+    quitDuel(); starChase.quit(); moto.quit(); soccer.quit(); $('result').hidden = true; leaveResult();
     if (player && cranes.riding) { cranes.finish(); putDown(); }
     if (player && cable.riding) leaveCable(cable.finish());
     if (player && ferry.sailing) land(ferry.finish());
@@ -1847,13 +1878,13 @@
       } else if (ferry.sailing) {
         const port = ferry.step(dt);
         if (port) land(port); else standOnDeck();
-      } else if (player === ethan) walk(dt); else if (player.heli) hover(player, dt); else if (player.plane) fly(player, dt); else if (player === digger) site.drive(dt, keys, digStop); else if (player.moto) moto.drive(dt, keys); else if (player !== train) {
+      } else if (player === ethan) { if (soccer.playing) soccer.drive(dt, keys); else walk(dt); } else if (player.heli) hover(player, dt); else if (player.plane) fly(player, dt); else if (player === digger) site.drive(dt, keys, digStop); else if (player.moto) moto.drive(dt, keys); else if (player !== train) {
         // on the grid nobody moves until the count is over
         if (duel.phase !== 'count') drive(player, dt);
         timeLap(player, dt);
       }
       if (!fleet.includes(player) && !$('lap').hidden) { stopLap(); showLap(false); }
-      runDuel(dt); starChase.update(dt); moto.update(dt); hazards.update(dt);
+      runDuel(dt); starChase.update(dt); moto.update(dt); soccer.update(dt); hazards.update(dt);
       updateDoor();
       seatPeople(); movePets(dt);
       tellFriend(dt);
@@ -1864,7 +1895,7 @@
       if (marker.visible) marker.position.set(followed.x, 1, followed.z);
       if (!chart.open) renderer.render(scene, aim(followed, dt));
     } else {
-      runDuel(dt); starChase.update(dt); moto.update(dt); hazards.update(dt);   // the others may be racing
+      runDuel(dt); starChase.update(dt); moto.update(dt); soccer.update(dt); hazards.update(dt);   // the others may be racing
       seatPeople(); movePets(dt);
       tellFriend(dt);
       spin += dt * .08;
@@ -1878,5 +1909,5 @@
   // keeps the game installable and playable offline (not possible from a file:// page)
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
-  window.toycity = { volcano, site, moto, chase: starChase, get hour() { return hour; }, set hour(h) { hour = h; }, get ticket() { return ticket; }, cpu, crossings, get pillion() { return pillion; }, hazards, keys, pet, crew, get friend() { return crew.find(f => f.linked) || crew[1]; }, get friendPet() { return this.friend.companion; }, bodyOf, nameOf, lookOf, duel, race, cable, chart, get camera() { return { swing, tilt, panX, panZ }; }, liners, topAt, scene, planes, surface, cranes, setTarget, get path() { return path; }, ferry, get trainD() { return trainD; }, get conductor() { return conductor; }, setTrain: f => { trainD = f * trackLength; }, train, get player() { return player; }, inSea, ground, wagons, get hour() { return hour; }, setTime: h => { hour = h; }, fleet, ethan, solids, onRoad };
+  window.toycity = { volcano, site, moto, soccer, chase: starChase, get hour() { return hour; }, set hour(h) { hour = h; }, get ticket() { return ticket; }, cpu, crossings, get pillion() { return pillion; }, hazards, keys, pet, crew, get friend() { return crew.find(f => f.linked) || crew[1]; }, get friendPet() { return this.friend.companion; }, bodyOf, nameOf, lookOf, duel, race, cable, chart, get camera() { return { swing, tilt, panX, panZ }; }, liners, topAt, scene, planes, surface, cranes, setTarget, get path() { return path; }, ferry, get trainD() { return trainD; }, get conductor() { return conductor; }, setTrain: f => { trainD = f * trackLength; }, train, get player() { return player; }, inSea, ground, wagons, get hour() { return hour; }, setTime: h => { hour = h; }, fleet, ethan, solids, onRoad };
 })();

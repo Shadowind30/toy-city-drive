@@ -92,12 +92,7 @@ const MAP = (() => {
     for (let i = 0; i <= 5; i++) { const x = 1140 + i * 95, y = 1640 + i * 22; ctx.beginPath(); ctx.moveTo(x + 22, y - 75); ctx.lineTo(x - 12, y + 80); ctx.stroke(); }
     for (let x = 640; x <= 905; x += 53) { ctx.beginPath(); ctx.moveTo(x, 1500); ctx.lineTo(x, 1605); ctx.stroke(); }
 
-    // football pitch
-    poly(ctx, [[640,1615],[975,1615],[1032,1828],[590,1822]], '#4f9273');
-    ctx.strokeStyle = '#e8f2e8'; ctx.lineWidth = 6; ctx.strokeRect(652, 1632, 312, 178);
-    ctx.beginPath(); ctx.moveTo(808, 1632); ctx.lineTo(808, 1810); ctx.stroke();
-    ctx.beginPath(); ctx.arc(808, 1721, 45, 0, 7); ctx.stroke();
-    ctx.strokeRect(652, 1680, 45, 85); ctx.strokeRect(919, 1680, 45, 85);
+    FOOTBALL.paint(ctx);
   }
 
   // the train follows the same curve that the track is painted from
@@ -304,12 +299,7 @@ const MAP = (() => {
       for (const s of [-1, 1]) add(cone(.09, .7, 4), 0x4f8f58, wx(px) + s * .16, base + .34, wz(py)).rotation.z = -s * .35;
     }
 
-    // football goals
-    for (const px of [615, 1010]) {
-      const gx = wx(px), gz = wz(1722);
-      for (const dz of [-4.5, 4.5]) { add(cyl(.25, .25, 3.4, 6), 0xffffff, gx, 1.7, gz + dz); circle(px, 1722 + dz * 10, .4); }
-      add(box(.4, .4, 9.4), 0xffffff, gx, 3.4, gz);
-    }
+    FOOTBALL.build({ add, box, cyl, ball, solids, circle });
 
     // trees by the car park and in the park
     for (const [x, y] of [[1305,1478],[1395,1452],[1482,1500]]) tree(x, y, 4.3, 0x2f6b5c);
