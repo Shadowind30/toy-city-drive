@@ -281,7 +281,7 @@
   }
   let told = false;
   // the scheduled flight between the two airports
-  const liner = AIRPORTS.flights();
+  const liner = Object.assign(AIRPORTS.flights(), { info: { speed: 85 } });
   liner.mesh.scale.setScalar(LINER);
   scene.add(liner.mesh);
   function runFlights(dt) {
@@ -414,7 +414,7 @@
 
   // the camera sits closer to Rethan than to a car
   function aim(who, dt) {
-    const car = who, walking = who === ethan, riding = who === train, sailing = who === boat || who === cable.rider, lifted = who === rider, winged = !!who.plane;
+    const car = who, walking = who === ethan, riding = who === train, sailing = who === boat || who === cable.rider, lifted = who === rider, flying = who === liner, winged = !!who.plane || flying;
     if (snap) swing = tilt = panX = panZ = 0;
     if (view === 'chase') {
       const fx = Math.sin(car.yaw + swing), fz = Math.cos(car.yaw + swing);
@@ -425,9 +425,9 @@
         return (d && d.h - car.y > 4 && Math.abs(d.off) < d.half + 2) || VIADUCT.over(x, z) - car.y > 4;
       }));
       const inside = !winged && [-10, 0, 14, 26].some(d => covered(car.x + fx * d, car.z + fz * d, car.y));
-      const back = winged ? (who.heli ? 14 : 18) : inside ? 11 : walking ? 5.5 : under ? 9 : riding ? 16 : sailing ? 28 : lifted ? 24 : 11.5, ahead = walking ? 2.5 : 6;
+      const back = flying ? 34 : winged ? (who.heli ? 14 : 18) : inside ? 11 : walking ? 5.5 : under ? 9 : riding ? 16 : sailing ? 28 : lifted ? 24 : 11.5, ahead = walking ? 2.5 : 6;
       // dragging up and down raises or lowers the camera on an arc round what it follows
-      const height = winged ? 6.5 : inside ? 5 : under ? 4.5 : walking ? 4.2 : riding ? 13 : sailing || lifted ? 17 : 8;
+      const height = flying ? 13 : winged ? 6.5 : inside ? 5 : under ? 4.5 : walking ? 4.2 : riding ? 13 : sailing || lifted ? 17 : 8;
       const far = Math.hypot(back, height), angle = Math.max(.08, Math.min(1.4, Math.atan2(height, back) + tilt));
       const ex = car.x - fx * far * Math.cos(angle);
       let ez = car.z - fz * far * Math.cos(angle);
@@ -478,6 +478,7 @@
     else if (e.code === 'KeyF' && !e.repeat) setSail();
     else if ((e.code === 'KeyT' || e.code === 'KeyY') && !e.repeat) rideCable(e.code === 'KeyT' ? 1 : -1);
     else if (e.code === 'KeyG' && !e.repeat) takeLift();
+    else if (e.code === 'KeyB' && !e.repeat) buyTicket();
     else if (e.code === 'KeyH' && !e.repeat) $('horn').click();
   });
   addEventListener('keyup', e => { if (KEYMAP[e.code]) keys[KEYMAP[e.code]] = false; });
@@ -841,6 +842,7 @@
   }
   function follow() { Object.assign(ethan, { x: pillion.x, y: pillion.y, z: pillion.z, yaw: pillion.yaw }); }
   function ridePillion() {
+    if (pillion === liner) return rideLiner();
     const before = aboard(pillion).filter(f => f.seat < NET.me && !NET.quietOf(f.seat));
     if (driverOf(pillion)) {
       // two got on the back of a bike at the same moment
@@ -973,11 +975,12 @@
   let offer = null, wasWaiting = false;
   // a passenger can get off while the car stands, but not at sea or in the air
   function mayLeave(q) {
+    if (q === liner) return liner.waiting;
     const f = driverOf(q);
     return !f || NET.quietOf(f.seat) || (Math.abs(q.v) < 4 && !ferry.others.has(f.seat) && !cranes.others.has(f.seat));
   }
   function updateDoor() {
-    updateSail(); updateLift(); updateCable();
+    updateSail(); updateLift(); updateCable(); updateTicket();
     const ride = !player || racing() || ferry.sailing || cranes.riding || cable.riding ? null : pillion ? (mayLeave(pillion) ? pillion : null) : player === ethan ? nearRide() : Math.abs(player.v) < 4 && !(player === train && train.y > 1) && !flying() ? player : null;
     const text = !ride ? '' : player !== ethan || pillion ? I18N.t('getOff') : taken(ride) ? I18N.t('rideWith', { name: nameOf(hostOf(ride)) })
       : ride === train ? I18N.t('getOnTrain') : ride.heli ? I18N.t('getOnHeli') : ride.plane ? I18N.t('getOnPlane') : I18N.t(ride.info.bike ? 'getOnBike' : 'getOn', { name: ride.info.name });
@@ -989,6 +992,7 @@
     updateDoor();
     if (!offer) return;
     SFX.door(); if (offer === train && player === ethan) { SFX.whistle(); const f = crew.find(o => o.here && o.carried === 't'); if (f) hint(I18N.t('passenger', { name: nameOf(f) })); }
+    if (pillion === liner) return leaveLiner();
     if (pillion) { const q = pillion; pillion = null; stepOut(q); lastCar = lastCar || q; }
     else if (player === ethan && taken(offer)) return board(offer);
     else if (player === ethan) {
@@ -1108,6 +1112,58 @@
   }
   $('lift').onclick = takeLift;
 
+  // ---------- flying as a passenger ----------
+  // A ticket is bought on foot at the desk of either airport. When the airliner next stands at that gate its holder gets
+  // on, and gets off at the other end.
+  let ticket = -1, desk = -1, called = false;
+  const NEAR = 45;
+  const other = airport => I18N.airports[1 - airport];
+  function updateTicket() {
+    const away = !player || player === train || player.plane || ferry.sailing || cranes.riding || cable.riding || pillion || racing();
+    desk = away || (player !== ethan && Math.abs(player.v) > 6) ? -1 : AIRPORTS.desks.findIndex(q => Math.hypot(player.x - q.x, player.z - q.z) < (player === ethan ? 3 : 7));
+    if (ticket >= 0 && player && !pillion) {
+      const q = AIRPORTS.desks[ticket], here = liner.waiting && liner.from === ticket, near = Math.hypot(player.x - q.x, player.z - q.z) < NEAR;
+      if (here && near && player === ethan && !away) return boardLiner();
+      if (here && !called) { called = true; hint(I18N.t(near ? 'planeOnFoot' : 'planeHere')); }
+      if (!here) called = false;
+    }
+    const shown = !away && (ticket >= 0 || desk >= 0);
+    $('ticket').hidden = !shown; $('ticket').disabled = ticket >= 0;
+    if (!shown) return;
+    const left = ticket < 0 ? 0 : Math.ceil(liner.eta(ticket) / 5) * 5;
+    write('ticket', ticket < 0 ? I18N.t('ticket', { name: other(desk) }) : left ? I18N.t('planeIn', { time: Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') }) : I18N.t('planeNow'));
+  }
+  function buyTicket() {
+    updateTicket();
+    if (desk < 0 || ticket >= 0) return;
+    if (player !== ethan) {   // out of the car first
+      player.v = 0; player.steer = 0; lastCar = player;
+      for (const p of player.mesh.userData.front) p.rotation.y = 0;
+      stepOut(player); player = ethan;
+    }
+    ticket = desk; called = false; SFX.chime();
+    hint(I18N.t('ticketBought', { name: other(ticket) }));
+    updateDoor();
+  }
+  function boardLiner() {
+    pillion = liner; ethan.mesh.visible = false; follow(); clearKeys();
+    $('ticket').hidden = true; $('reset').hidden = true; snap = true; SFX.door();
+    hint(I18N.t('welcome', { name: other(ticket) }));
+  }
+  function rideLiner() {
+    if (liner.waiting && liner.from !== ticket) { const name = I18N.airports[liner.from]; leaveLiner(); return hint(I18N.t('landed', { name })); }
+    follow();
+  }
+  // off at the gate, and over to the desk there
+  function leaveLiner() {
+    const q = AIRPORTS.desks[liner.from];
+    pillion = null; ticket = -1;
+    Object.assign(ethan, { x: q.x + 4, y: 0, z: q.z, yaw: q.yaw, stride: 0, swing: 0 }); bump(ethan);
+    ETHAN.pose(ethan.mesh, 0); placeEthan(); ethan.mesh.visible = true;
+    $('reset').hidden = false; snap = true; SFX.chime(); updateDoor();
+  }
+  $('ticket').onclick = buyTicket;
+
   const marker = new THREE.Mesh(new THREE.RingGeometry(2.4, 3.6, 24), new THREE.MeshBasicMaterial({ color: 0xffcf33, side: THREE.DoubleSide, depthTest: false }));
   marker.rotation.x = -Math.PI / 2; marker.renderOrder = 9; marker.visible = false; scene.add(marker);
 
@@ -1165,6 +1221,7 @@
   const chart = { open: false, cx: 0, cy: 0, k: .1 }, sheet = $('chart'), paper = $('chartPaper');
   const places = [
     ...AIRPORTS.list.map(a => [(a.area[0] + a.area[2]) / 2, (a.area[1] + a.area[3]) / 2, '✈']),
+    ...AIRPORTS.desks.map(q => [...rug(q.x, q.z), '🎫']),
     ...ferry.ports.map(q => [...rug(q.x, q.z), '⚓']),
     [MOUNTAIN.CX, MOUNTAIN.CY + 2230, '🏁'], [MOUNTAIN.meet.x, MOUNTAIN.meet.y, '🚦'],
     ...WEST.stations.map(([x, y]) => [x, y, '🚡']),
@@ -1237,7 +1294,7 @@
   // ---------- sounds that depend on what is going on ----------
   let chuffIn = 0, whistleIn = 6, stepSide = 0;
   function sounds(dt) {
-    const driving = pillion || (player && player !== ethan && player !== train && !ferry.sailing && player);
+    const driving = pillion && pillion !== liner ? pillion : (!pillion && player && player !== ethan && player !== train && !ferry.sailing && player);
     SFX.engine(driving ? Math.min(1, Math.abs(driving.v) / driving.info.speed) : 0, driving ? 1 : 0);
     if (!player) return;
     const me = ferry.sailing ? boat : player, near = Math.max(0, 1 - Math.hypot(me.x - train.x, me.z - train.z) / 70);
@@ -1256,7 +1313,7 @@
   // Everybody has a seat, 0 for the host and 1 to 3 for the guests, and `crew` holds the friends by their seat; one's own
   // place in it stays empty. A friend's car or plane is the very same one that stands in this city, moved by what they send.
   // On foot it is a character of their own; in the train, a cabin or a car only the name tag shows.
-  // carried: 't' in the train, 'c' in the cable car, 'p' a passenger in `aboard`; drives: they run the train
+  // carried: 't' in the train, 'c' in the cable car, 'p' a passenger in `aboard`, 'a' in the airliner; drives: they run the train
   const NOBODY = { here: false, walking: false, ride: null, aboard: null, carried: '', drives: false, pet: -1, to: null, who: -1 };
   const COLORS = ['#35d0ff', '#8be04e', '#ff9bd2', '#ffa63d'];
   const crew = COLORS.map((color, seat) => {
@@ -1313,7 +1370,7 @@
     const carried = pillion || (cable.riding ? cable.rider : player === train ? train : null), m = now ? now.mesh : ethan.mesh;
     const p = carried ? [carried.x, carried.y, carried.z, 0, carried.yaw, 0] : [m.position.x, m.position.y, m.position.z, m.rotation.x, m.rotation.y, m.rotation.z];
     const still = carried || ferry.sailing || cranes.riding;
-    NET.send({ t: 'at', w: who, b: petPicked, n: now ? vehicles.indexOf(now) : -1, p: p.map(v => +v.toFixed(3)), c: pillion ? 'p' : cable.riding ? 'c' : player === train ? 't' : '', ...(pillion && { q: vehicles.indexOf(pillion) }), ...(player === train && conductor && { d: 1 }),
+    NET.send({ t: 'at', w: who, b: petPicked, n: now ? vehicles.indexOf(now) : -1, p: p.map(v => +v.toFixed(3)), c: pillion ? (pillion === liner ? 'a' : 'p') : cable.riding ? 'c' : player === train ? 't' : '', ...(pillion && pillion !== liner && { q: vehicles.indexOf(pillion) }), ...(player === train && conductor && { d: 1 }),
       ...(duel.phase === 'run' && { r: +duel.total.toFixed(4) }), ...(ferry.trip && { sail: [ferry.trip.from, +ferry.trip.t.toFixed(4)] }), ...(cranes.ride && { lift: [cranes.ride.i, +cranes.ride.t.toFixed(3), +cranes.ride.yaw.toFixed(3)] }),
       // height it stands at, speed, steering, stride
       s: [now ? now.y : p[1], still || !now ? 0 : now.v, now ? now.steer : 0, carried ? 0 : ethan.swing].map(v => +v.toFixed(3)) });
@@ -1367,7 +1424,7 @@
       if (NET.me < from) return;
       if (ride.plane) { player = null; choose(); say('carTaken'); }
     }
-    const carried = here && !ride && (m.c === 't' || m.c === 'c' || (m.c === 'p' && fleet.includes(vehicle(m.q)))) ? m.c : '', on = carried === 'p' ? vehicle(m.q) : null;
+    const carried = here && !ride && (m.c === 't' || m.c === 'c' || m.c === 'a' || (m.c === 'p' && fleet.includes(vehicle(m.q)))) ? m.c : '', on = carried === 'p' ? vehicle(m.q) : carried === 'a' ? liner : null;
     const wore = f.who, fresh = !f.here || f.ride !== ride || f.aboard !== on, changed = fresh || wore !== m.w || f.carried !== carried;
     Object.assign(f, { linked: true, here, walking: here && !ride && !carried, ride, aboard: on, carried, drives: carried === 't' && m.d === 1, who: m.w, pet: PETS.list[m.b] ? m.b : -1 });
     if (here) {
@@ -1422,7 +1479,7 @@
     } else ETHAN.pose(m, to.swing);
     // one above the other over those who sit together
     const above = f.aboard ? 1 + aboard(f.aboard).indexOf(f) : f.carried === 't' ? crew.filter(o => o.here && o.carried === 't' && o.seat < f.seat).length : 0;
-    f.tag.position.set(p.x, p.y + (q && q.plane ? 6 : q || f.aboard ? 4.5 : 3.6) + above * 1.7, p.z);
+    f.tag.position.set(p.x, p.y + (q && q.plane || f.aboard === liner ? 7 : q || f.aboard ? 4.5 : 3.6) + above * 1.7, p.z);
   }
 
   // ---------- pets ----------
@@ -1448,14 +1505,14 @@
   const onWagon = seat => ({ mesh: wagons[1 + seat], at: [0, 4.6, 0] });
   function movePets(dt) {
     let mine = null;
-    if (player && !cable.riding) {   // in the cabin it is out of sight, like its owner
+    if (player && !cable.riding && pillion !== liner) {   // in the cabin or the airliner it is out of sight, like its owner
       const seat = pillion ? petSeat(pillion, NET.me) : player === train ? onWagon(NET.me) : player !== ethan ? petSeat(player, NET.me) : ferry.sailing ? besides(ethan.mesh) : cranes.riding ? carriedIn(ethan.mesh) : null;
       mine = { x: player.x, y: player.y, z: player.z, yaw: player.yaw, seat };
     }
     pet.update(dt, petPicked, petPicked < 0 ? 0 : nth(NET.me, 'pet', petPicked), mine);
     for (const f of crew) {
       let theirs = null;
-      if (f.here && f.to && f.carried !== 'c') {
+      if (f.here && f.to && f.carried !== 'c' && f.carried !== 'a') {
         const q = f.aboard || f.ride, seat = q ? petSeat(q, f.seat) : f.carried === 't' ? onWagon(f.seat) : ferry.others.has(f.seat) ? besides(bodyOf(f)) : cranes.others.has(f.seat) ? carriedIn(bodyOf(f)) : null;
         theirs = { x: f.x, y: f.y, z: f.z, yaw: f.yaw, seat };
       }
@@ -1529,7 +1586,7 @@
     if (player && cable.riding) leaveCable(cable.finish());
     if (player && ferry.sailing) land(ferry.finish());
     if (flying()) park(player);
-    pillion = null;
+    pillion = null; ticket = -1;
     if (player) { player.v = 0; player = null; }
     ethan.mesh.visible = false; updateDoor(); closeChart();
     clearKeys();
@@ -1631,7 +1688,7 @@
     const label = DAYNIGHT.text(hour);
     if ($('clock').textContent !== label) $('clock').textContent = label;
     runTrain(dt); runCrossings(dt);
-    sky.apply(hour, pillion || player && player !== ethan && !player.plane && !ferry.sailing && !cranes.riding ? player : null, dt);
+    sky.apply(hour, pillion ? (pillion === liner ? null : pillion) : player && player !== ethan && !player.plane && !ferry.sailing && !cranes.riding ? player : null, dt);
     // tell the rider why the train will not move
     const stuck = player === train && conductor && train.waiting && (keys.up || keys.down);
     if (stuck && !wasWaiting) hint(I18N.t('blocked'));
@@ -1700,5 +1757,5 @@
   // keeps the game installable and playable offline (not possible from a file:// page)
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
-  window.toycity = { cpu, crossings, get pillion() { return pillion; }, hazards, keys, pet, crew, get friend() { return crew.find(f => f.linked) || crew[1]; }, get friendPet() { return this.friend.companion; }, bodyOf, nameOf, lookOf, duel, race, cable, chart, get camera() { return { swing, tilt, panX, panZ }; }, liner, topAt, scene, planes, surface, cranes, setTarget, get path() { return path; }, ferry, get trainD() { return trainD; }, get conductor() { return conductor; }, setTrain: f => { trainD = f * trackLength; }, train, get player() { return player; }, inSea, ground, wagons, get hour() { return hour; }, setTime: h => { hour = h; }, fleet, ethan, solids, onRoad };
+  window.toycity = { get ticket() { return ticket; }, cpu, crossings, get pillion() { return pillion; }, hazards, keys, pet, crew, get friend() { return crew.find(f => f.linked) || crew[1]; }, get friendPet() { return this.friend.companion; }, bodyOf, nameOf, lookOf, duel, race, cable, chart, get camera() { return { swing, tilt, panX, panZ }; }, liner, topAt, scene, planes, surface, cranes, setTarget, get path() { return path; }, ferry, get trainD() { return trainD; }, get conductor() { return conductor; }, setTrain: f => { trainD = f * trackLength; }, train, get player() { return player; }, inSea, ground, wagons, get hour() { return hour; }, setTime: h => { hour = h; }, fleet, ethan, solids, onRoad };
 })();

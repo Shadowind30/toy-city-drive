@@ -7,6 +7,7 @@ const I18N = (() => {
       lapReady: 'Cross the line', lapRecord: 'Best {time}', lapDone: '🏁 Lap: {time}', lapBest: '🏆 New best lap: {time}!',
       whoPet: 'Bring a pet, if you like', petNone: 'No pet',
       getOnBike: '🏍 Get on {name}', rideWith: '👥 Ride with {name}', passengerCar: '{name} is driving. Enjoy the ride!', yourTurn: 'You are driving now!',
+      ticket: '🎫 Buy a ticket to {name}', ticketBought: '🎫 You have a ticket to {name}. Wait near the desk: you get on when the plane comes.', planeIn: '🎫 Plane in about {time}', planeNow: '🎫 The plane is here', planeHere: '🎫 Your plane is at the gate! Go to the ticket desk to get on.', planeOnFoot: '🎫 Your plane is here! Get off to board it.', welcome: '✈ Welcome aboard! Next stop: {name}.', landed: '✈ You have landed at {name}.',
       duelBusy: 'A race is on. You can start the next one when it is over.', bikeFull: 'There is only room for two on a bike.',
       rivals: '🤖 CPU cars: {n}', level0: 'Easy', level1: 'Medium', level2: 'Hard', place3: '🥉 3rd', placeN: '{n}th',
       newVersion: 'New version available', update: 'Update',
@@ -32,6 +33,7 @@ const I18N = (() => {
       lapReady: 'Cruza la meta', lapRecord: 'Mejor {time}', lapDone: '🏁 Vuelta: {time}', lapBest: '🏆 ¡Nueva mejor vuelta: {time}!',
       whoPet: 'Lleva una mascota, si quieres', petNone: 'Sin mascota',
       getOnBike: '🏍 Subir: {name}', rideWith: '👥 Ir con {name}', passengerCar: '{name} conduce. ¡Disfruta el paseo!', yourTurn: '¡Ahora conduces tú!',
+      ticket: '🎫 Comprar boleto: {name}', ticketBought: '🎫 Tienes boleto para {name}. Espera cerca del mostrador: subirás cuando llegue el avión.', planeIn: '🎫 Avión en {time} aprox.', planeNow: '🎫 El avión está aquí', planeHere: '🎫 ¡Tu avión está en la puerta! Ve al mostrador para subir.', planeOnFoot: '🎫 ¡Tu avión está aquí! Bájate para abordarlo.', welcome: '✈ ¡Bienvenido a bordo! Próxima parada: {name}.', landed: '✈ Aterrizaste en {name}.',
       duelBusy: 'Hay una carrera en curso. Podrás empezar la siguiente cuando termine.', bikeFull: 'En una moto solo caben dos.',
       rivals: '🤖 Autos CPU: {n}', level0: 'Fácil', level1: 'Medio', level2: 'Difícil', place3: '🥉 3.º', placeN: '{n}.º',
       newVersion: 'Hay una versión nueva', update: 'Actualizar',
@@ -66,6 +68,8 @@ const I18N = (() => {
     es: ['Puerto de la ciudad', 'Muelle nevado', 'Muelle de la montaña', 'Muelle del desierto', 'Playa sur'],
   };
 
+  const airportNames = { en: ['City Airport', 'Snow Airport'], es: ['Aeropuerto Ciudad', 'Aeropuerto Nevado'] };
+
   const preferred = (navigator.languages && navigator.languages[0]) || navigator.language || 'en';
   const lang = /^es\b/i.test(preferred) ? 'es' : 'en';
   const t = (key, vars = {}) => texts[lang][key].replace(/\{(\w+)\}/g, (_, v) => vars[v]);
@@ -75,5 +79,5 @@ const I18N = (() => {
   for (const el of document.querySelectorAll('[data-i18n-label]')) el.setAttribute('aria-label', t(el.dataset.i18nLabel));
   if (carNames[lang]) CARS.list.forEach((car, n) => { car.name = carNames[lang][n]; });
 
-  return { lang, t, ports: portNames[lang], stations: stationNames[lang] };
+  return { lang, t, airports: airportNames[lang], ports: portNames[lang], stations: stationNames[lang] };
 })();

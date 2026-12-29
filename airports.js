@@ -42,6 +42,10 @@ const AIRPORTS = (() => {
   const planeHomes = () => list.map(a => ({ ...spot(a, a.apron[0] + 600), yaw: -Math.PI / 2 }));
   const heliHomes = () => list.map(a => ({ ...spot(a, a.apron[1] - 150), yaw: -Math.PI / 2 }));
   const gate = a => a.apron[0] + 260;
+  // the ticket desk, between the terminal and the apron: a kiosk and a yellow ring to stand in, on the side of the planes
+  const desk = a => { const { y, terminal } = a.buildings, face = Math.sign(a.apron[2] - y); return { x: terminal - 120, y: y + face * 95, face }; };
+  let where;
+  const desks = () => where ||= list.map(desk).map(d => ({ x: MAP.wx(d.x), z: MAP.wz(d.y), yaw: d.face > 0 ? 0 : Math.PI }));
 
   function build(scene) {
     const group = new THREE.Group(), solids = [], wx = MAP.wx, wz = MAP.wz;
@@ -66,6 +70,14 @@ const AIRPORTS = (() => {
       house(b.tower, b.y, 4, 24, 4, 0xe9e4d8);
       part(group, box(8, 4, 8), 0x2b3a52, wx(b.tower), 26, wz(b.y));
       part(group, box(8.8, .7, 8.8), 0xd8483c, wx(b.tower), 28.3, wz(b.y));
+      // the ticket desk
+      const { x: kx, z: kz } = desks()[list.indexOf(a)], back = kz - face * 4.2;
+      part(group, box(4.6, 3, 2), 0x2f6bb0, kx, 1.5, back); part(group, box(3.8, 1.2, .2), 0xf4f2ea, kx, 2, back + face * 1);
+      part(group, box(5.2, .3, 2.8), 0xffcf33, kx, 3.15, back); part(group, box(5, .25, .5), 0xe9e4d8, kx, 1.35, back + face * 1.1);
+      part(group, box(4.2, 1.5, .25), 0xffcf33, kx, 4.4, back); for (const s of [-1.6, 1.6]) part(group, box(.2, 1.4, .2), 0x55586a, kx + s, 3.8, back - face * .2);
+      part(group, box(2.6, .3, .1), 0x2b3a52, kx, 4.4, back + face * .16); const wing = part(group, box(.5, 1.1, .1), 0x2b3a52, kx - .1, 4.4, back + face * .16); wing.rotation.z = .5;   // a plane on the sign
+      const ring = part(group, new THREE.RingGeometry(2, 2.6, 28), 0xffcf33, kx, .16, kz); ring.rotation.x = -Math.PI / 2; ring.castShadow = false;
+      solids.push({ x: kx, z: back, hx: 2.4, hz: 1.1 });
       // the helicopter pad
       const pad = spot(a, p1 - 150);
       part(group, new THREE.CylinderGeometry(7, 7, .06, 28), 0x55586a, pad.x, .12, pad.z);
@@ -136,7 +148,7 @@ const AIRPORTS = (() => {
   }
 
   // the scheduled flight: taxi, take off to the east, fly over, land from the west, taxi in, wait, go back
-  const WAIT = 40;
+  const WAIT = 15;
   function route(from) {
     const a = list[from], b = list[1 - from];
     const [ax0, ax1, ay] = a.runway, [bx0, bx1, by] = b.runway, ap = a.apron, bp = b.apron;
@@ -185,6 +197,9 @@ const AIRPORTS = (() => {
     const length = i => { const a = at(path[i]), b = at(path[i + 1]); return Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z); };
     const flown = () => { let d = along; for (let i = 0; i < leg; i++) d += length(i); return d; };
     Object.defineProperty(craft, 'state', { get: () => [from, flown(), Math.max(0, wait), craft.v, craft.yaw].map(v => +v.toFixed(3)) });
+    // about how many seconds until it next stands at the gate of this airport
+    const seconds = (way, i) => { const p = route(way); let t = 0; for (; i < p.length - 1; i++) { const a = at(p[i]), b = at(p[i + 1]); t += Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) / Math.max(10, (p[i][3] + p[i + 1][3]) / 2); } return t; };
+    craft.eta = airport => craft.waiting && from === airport ? 0 : Math.max(0, wait) * (leg === 0) + seconds(from, leg) + (from === airport ? WAIT + seconds(1 - from, 0) : 0);
     craft.follow = ([way, distance, rest, v, yaw]) => {
       const other = way !== from;
       if (other && leg === 0 && wait > WAIT - 1) return;   // just landed here, and about to land there
@@ -200,5 +215,5 @@ const AIRPORTS = (() => {
     return craft;
   }
 
-  return { list, inside, floor, build, plane, helicopter, airliner, flights, planeHomes, heliHomes, SAFE };
+  return { list, get desks() { return desks(); }, inside, floor, build, plane, helicopter, airliner, flights, planeHomes, heliHomes, SAFE };
 })();

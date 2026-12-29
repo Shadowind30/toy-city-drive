@@ -62,6 +62,8 @@ all on one timetable. Stand or stop at a station; the button lights up while a c
 **The river:** winds from the snow airport down to the south coast, splits round an island and takes in a stream from the lake.
 Cross it by the bridges, wherever a road or the railway meets it.
 
+**Flying as a passenger:** stand in the yellow ring at the ticket desk of either airport (🎫 on the map) and buy a ticket (or `B`). You get
+on by yourself when the airliner is next at the gate, as long as you wait near the desk on foot, and get off at the other airport.
 **Riding along:** friends can share a car, all four of them, or a motorbike, which takes two. The first one in drives and the others are passengers; the next one takes over
 when the driver gets out.
 
