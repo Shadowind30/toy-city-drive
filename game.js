@@ -273,7 +273,7 @@
   function markPlanes() {
     planeCircles.length = 0;
     for (const q of planes) if (q.y - ground(q.x, q.z) < 4) planeCircles.push({ x: q.x, y: 0, z: q.z, r: 2.8 * PLANE, of: q });
-    if (liner.y < 4) for (const k of [-6, 0, 6]) planeCircles.push({ x: liner.x + Math.sin(liner.yaw) * k, y: 0, z: liner.z + Math.cos(liner.yaw) * k, r: 3 * LINER, of: liner });
+    for (const liner of liners) if (liner.y < 4) for (const k of [-6, 0, 6]) planeCircles.push({ x: liner.x + Math.sin(liner.yaw) * k, y: 0, z: liner.z + Math.cos(liner.yaw) * k, r: 3 * LINER, of: liner });
     for (const f of afoot()) planeCircles.push({ x: f.x, y: f.y, z: f.z, r: BODY, of: f });
   }
   const flying = () => player && player.plane && (player.heli ? !player.landed : player.y > ground(player.x, player.z) + .3);
@@ -294,13 +294,12 @@
     if (volcano.erupting && away < 500 && (rumbleIn -= dt) <= 0) { rumbleIn = 1.1 + Math.random(); SFX.rumble(Math.min(1, (500 - away) / 300)); }
   }
 
-  const liner = Object.assign(AIRPORTS.flights(), { info: { speed: 85 } });
-  liner.mesh.scale.setScalar(LINER);
-  scene.add(liner.mesh);
+  const liners = AIRPORTS.flights(), isLiner = q => liners.includes(q);
+  for (const q of liners) { q.info = { speed: 95 }; q.mesh.scale.setScalar(LINER); scene.add(q.mesh); }
   function runFlights(dt) {
-    const near = (x, z) => [player, ...afoot(), ...fleet, ...planes].some(o => o && o !== liner && (o.y || 0) < 4 && Math.hypot(o.x - x, o.z - z) < 11);
+    const near = (x, z) => [player, ...afoot(), ...fleet, ...planes].some(o => o && !isLiner(o) && (o.y || 0) < 4 && Math.hypot(o.x - x, o.z - z) < 11);
     // the host sees to it that nothing is in the way, for both
-    if (liner.update(dt, NET.on && !NET.hosting && !NET.quiet ? () => false : near) && player && Math.hypot(player.x - liner.x, player.z - liner.z) < 160) hint(I18N.t('departing'));
+    for (const liner of liners) if (liner.update(dt, NET.on && !NET.hosting && !NET.quiet ? () => false : near) && player && Math.hypot(player.x - liner.x, player.z - liner.z) < 160) hint(I18N.t('departing'));
   }
   // a helicopter either goes up and down, or forwards and backwards, never both at once
   function hover(q, dt) {
@@ -427,7 +426,7 @@
 
   // the camera sits closer to Rethan than to a car
   function aim(who, dt) {
-    const car = who, walking = who === ethan, riding = who === train, sailing = who === boat || who === cable.rider, lifted = who === rider, flying = who === liner, winged = !!who.plane || flying;
+    const car = who, walking = who === ethan, riding = who === train, sailing = who === boat || who === cable.rider, lifted = who === rider, flying = isLiner(who), winged = !!who.plane || flying;
     if (snap) swing = tilt = panX = panZ = 0;
     if (view === 'chase') {
       const fx = Math.sin(car.yaw + swing), fz = Math.cos(car.yaw + swing);
@@ -855,7 +854,7 @@
   }
   function follow() { Object.assign(ethan, { x: pillion.x, y: pillion.y, z: pillion.z, yaw: pillion.yaw }); }
   function ridePillion() {
-    if (pillion === liner) return rideLiner();
+    if (isLiner(pillion)) return rideLiner();
     const before = aboard(pillion).filter(f => f.seat < NET.me && !NET.quietOf(f.seat));
     if (driverOf(pillion)) {
       // two got on the back of a bike at the same moment
@@ -988,7 +987,7 @@
   let offer = null, wasWaiting = false;
   // a passenger can get off while the car stands, but not at sea or in the air
   function mayLeave(q) {
-    if (q === liner) return liner.waiting;
+    if (isLiner(q)) return q.waiting;
     const f = driverOf(q);
     return !f || NET.quietOf(f.seat) || (Math.abs(q.v) < 4 && !ferry.others.has(f.seat) && !cranes.others.has(f.seat));
   }
@@ -1005,7 +1004,7 @@
     updateDoor();
     if (!offer) return;
     SFX.door(); if (offer === train && player === ethan) { SFX.whistle(); const f = crew.find(o => o.here && o.carried === 't'); if (f) hint(I18N.t('passenger', { name: nameOf(f) })); }
-    if (pillion === liner) return leaveLiner();
+    if (isLiner(pillion)) return leaveLiner();
     if (pillion) { const q = pillion; pillion = null; stepOut(q); lastCar = lastCar || q; }
     else if (player === ethan && taken(offer)) return board(offer);
     else if (player === ethan) {
@@ -1135,15 +1134,15 @@
     const away = !player || player === train || player.plane || ferry.sailing || cranes.riding || cable.riding || pillion || racing();
     desk = away || (player !== ethan && Math.abs(player.v) > 6) ? -1 : AIRPORTS.desks.findIndex(q => Math.hypot(player.x - q.x, player.z - q.z) < (player === ethan ? 3 : 7));
     if (ticket >= 0 && player && !pillion) {
-      const q = AIRPORTS.desks[ticket], here = liner.waiting && liner.from === ticket, near = Math.hypot(player.x - q.x, player.z - q.z) < NEAR;
-      if (here && near && player === ethan && !away) return boardLiner();
+      const q = AIRPORTS.desks[ticket], here = liners.find(l => l.waiting && l.from === ticket), near = Math.hypot(player.x - q.x, player.z - q.z) < NEAR;
+      if (here && near && player === ethan && !away) return boardLiner(here);
       if (here && !called) { called = true; hint(I18N.t(near ? 'planeOnFoot' : 'planeHere')); }
       if (!here) called = false;
     }
     const shown = !away && (ticket >= 0 || desk >= 0);
     $('ticket').hidden = !shown; $('ticket').disabled = ticket >= 0;
     if (!shown) return;
-    const left = ticket < 0 ? 0 : Math.ceil(liner.eta(ticket) / 5) * 5;
+    const left = ticket < 0 ? 0 : Math.ceil(liners.eta(ticket));
     write('ticket', ticket < 0 ? I18N.t('ticket', { name: other(desk) }) : left ? I18N.t('planeIn', { time: Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') }) : I18N.t('planeNow'));
   }
   function buyTicket() {
@@ -1158,18 +1157,19 @@
     hint(I18N.t('ticketBought', { name: other(ticket) }));
     updateDoor();
   }
-  function boardLiner() {
+  function boardLiner(liner) {
     pillion = liner; ethan.mesh.visible = false; follow(); clearKeys();
     $('ticket').hidden = true; $('reset').hidden = true; snap = true; SFX.door();
     hint(I18N.t('welcome', { name: other(ticket) }));
   }
   function rideLiner() {
+    const liner = pillion;
     if (liner.waiting && liner.from !== ticket) { const name = I18N.airports[liner.from]; leaveLiner(); return hint(I18N.t('landed', { name })); }
     follow();
   }
   // off at the gate, and over to the desk there
   function leaveLiner() {
-    const q = AIRPORTS.desks[liner.from];
+    const q = AIRPORTS.desks[pillion.from];
     pillion = null; ticket = -1;
     Object.assign(ethan, { x: q.x + 4, y: 0, z: q.z, yaw: q.yaw, stride: 0, swing: 0 }); bump(ethan);
     ETHAN.pose(ethan.mesh, 0); placeEthan(); ethan.mesh.visible = true;
@@ -1307,7 +1307,7 @@
   // ---------- sounds that depend on what is going on ----------
   let chuffIn = 0, whistleIn = 6, stepSide = 0;
   function sounds(dt) {
-    const driving = pillion && pillion !== liner ? pillion : (!pillion && player && player !== ethan && player !== train && !ferry.sailing && player);
+    const driving = pillion && !isLiner(pillion) ? pillion : (!pillion && player && player !== ethan && player !== train && !ferry.sailing && player);
     SFX.engine(driving ? Math.min(1, Math.abs(driving.v) / driving.info.speed) : 0, driving ? 1 : 0);
     if (!player) return;
     const me = ferry.sailing ? boat : player, near = Math.max(0, 1 - Math.hypot(me.x - train.x, me.z - train.z) / 70);
@@ -1377,13 +1377,13 @@
     if (!NET.on || (sendIn -= dt) > 0) return;
     sendIn = 1 / 15;
     // what runs on its own: the host keeps the time, the cable car, the cranes and the airliner, and the train is told by whoever runs it
-    if (NET.hosting || conductor) NET.send({ t: 'lines', ...(NET.hosting && { cable: +cable.clock.toFixed(3), hour: +hour.toFixed(5), cranes: cranes.clocks, liner: liner.state }), ...(conductor && { train: [+trainD.toFixed(3), +train.v.toFixed(3), +train.waiting] }) });
+    if (NET.hosting || conductor) NET.send({ t: 'lines', ...(NET.hosting && { cable: +cable.clock.toFixed(3), hour: +hour.toFixed(5), cranes: cranes.clocks, liners: liners.map(l => l.state) }), ...(conductor && { train: [+trainD.toFixed(3), +train.v.toFixed(3), +train.waiting] }) });
     const who = picked;
     if (!player) return NET.send({ t: 'at', w: who, b: petPicked, n: -2 });
     const carried = pillion || (cable.riding ? cable.rider : player === train ? train : null), m = now ? now.mesh : ethan.mesh;
     const p = carried ? [carried.x, carried.y, carried.z, 0, carried.yaw, 0] : [m.position.x, m.position.y, m.position.z, m.rotation.x, m.rotation.y, m.rotation.z];
     const still = carried || ferry.sailing || cranes.riding;
-    NET.send({ t: 'at', w: who, b: petPicked, n: now ? vehicles.indexOf(now) : -1, p: p.map(v => +v.toFixed(3)), c: pillion ? (pillion === liner ? 'a' : 'p') : cable.riding ? 'c' : player === train ? 't' : '', ...(pillion && pillion !== liner && { q: vehicles.indexOf(pillion) }), ...(player === train && conductor && { d: 1 }),
+    NET.send({ t: 'at', w: who, b: petPicked, n: now ? vehicles.indexOf(now) : -1, p: p.map(v => +v.toFixed(3)), c: pillion ? (isLiner(pillion) ? 'a' : 'p') : cable.riding ? 'c' : player === train ? 't' : '', ...(isLiner(pillion) && { l: liners.indexOf(pillion) }), ...(pillion && !isLiner(pillion) && { q: vehicles.indexOf(pillion) }), ...(player === train && conductor && { d: 1 }),
       ...(duel.phase === 'run' && { r: +duel.total.toFixed(4) }), ...(ferry.trip && { sail: [ferry.trip.from, +ferry.trip.t.toFixed(4)] }), ...(cranes.ride && { lift: [cranes.ride.i, +cranes.ride.t.toFixed(3), +cranes.ride.yaw.toFixed(3)] }),
       // height it stands at, speed, steering, stride
       s: [now ? now.y : p[1], still || !now ? 0 : now.v, now ? now.steer : 0, carried ? 0 : ethan.swing].map(v => +v.toFixed(3)) });
@@ -1421,7 +1421,7 @@
       if (from === 0) {
         if (sound([m.cable], 1)) cable.follow(m.cable);
         if (sound(m.cranes, cranes.cranes.length)) cranes.followClocks(m.cranes);
-        if (sound(m.liner, 5) && (m.liner[0] === 0 || m.liner[0] === 1)) liner.follow(m.liner);
+        if (Array.isArray(m.liners)) liners.forEach((q, i) => { const l = m.liners[i]; if (sound(l, 5) && (l[0] === 0 || l[0] === 1)) q.follow(l); });
         if (sound([m.hour], 1)) { const gap = ((m.hour - hour) % 24 + 36) % 24 - 12; hour = (hour + (Math.abs(gap) > .1 ? gap : gap * .2) + 24) % 24; }
       }
       if (sound(m.train, 3) && Math.abs(m.train[1]) <= 28) followTrain(m.train);
@@ -1437,7 +1437,7 @@
       if (NET.me < from) return;
       if (ride.plane) { player = null; choose(); say('carTaken'); }
     }
-    const carried = here && !ride && (m.c === 't' || m.c === 'c' || m.c === 'a' || (m.c === 'p' && fleet.includes(vehicle(m.q)))) ? m.c : '', on = carried === 'p' ? vehicle(m.q) : carried === 'a' ? liner : null;
+    const carried = here && !ride && (m.c === 't' || m.c === 'c' || m.c === 'a' || (m.c === 'p' && fleet.includes(vehicle(m.q)))) ? m.c : '', on = carried === 'p' ? vehicle(m.q) : carried === 'a' ? liners[m.l === 1 ? 1 : 0] : null;
     const wore = f.who, fresh = !f.here || f.ride !== ride || f.aboard !== on, changed = fresh || wore !== m.w || f.carried !== carried;
     Object.assign(f, { linked: true, here, walking: here && !ride && !carried, ride, aboard: on, carried, drives: carried === 't' && m.d === 1, who: m.w, pet: PETS.list[m.b] ? m.b : -1 });
     if (here) {
@@ -1492,7 +1492,7 @@
     } else ETHAN.pose(m, to.swing);
     // one above the other over those who sit together
     const above = f.aboard ? 1 + aboard(f.aboard).indexOf(f) : f.carried === 't' ? crew.filter(o => o.here && o.carried === 't' && o.seat < f.seat).length : 0;
-    f.tag.position.set(p.x, p.y + (q && q.plane || f.aboard === liner ? 7 : q || f.aboard ? 4.5 : 3.6) + above * 1.7, p.z);
+    f.tag.position.set(p.x, p.y + (q && q.plane || isLiner(f.aboard) ? 7 : q || f.aboard ? 4.5 : 3.6) + above * 1.7, p.z);
   }
 
   // ---------- pets ----------
@@ -1518,7 +1518,7 @@
   const onWagon = seat => ({ mesh: wagons[1 + seat], at: [0, 4.6, 0] });
   function movePets(dt) {
     let mine = null;
-    if (player && !cable.riding && pillion !== liner) {   // in the cabin or the airliner it is out of sight, like its owner
+    if (player && !cable.riding && !isLiner(pillion)) {   // in the cabin or the airliner it is out of sight, like its owner
       const seat = pillion ? petSeat(pillion, NET.me) : player === train ? onWagon(NET.me) : player !== ethan ? petSeat(player, NET.me) : ferry.sailing ? besides(ethan.mesh) : cranes.riding ? carriedIn(ethan.mesh) : null;
       mine = { x: player.x, y: player.y, z: player.z, yaw: player.yaw, seat };
     }
@@ -1701,7 +1701,7 @@
     const label = DAYNIGHT.text(hour);
     if ($('clock').textContent !== label) $('clock').textContent = label;
     runTrain(dt); runCrossings(dt); runVolcano(real);
-    sky.apply(hour, pillion ? (pillion === liner ? null : pillion) : player && player !== ethan && !player.plane && !ferry.sailing && !cranes.riding ? player : null, dt);
+    sky.apply(hour, pillion ? (isLiner(pillion) ? null : pillion) : player && player !== ethan && !player.plane && !ferry.sailing && !cranes.riding ? player : null, dt);
     // tell the rider why the train will not move
     const stuck = player === train && conductor && train.waiting && (keys.up || keys.down);
     if (stuck && !wasWaiting) hint(I18N.t('blocked'));
@@ -1721,7 +1721,7 @@
     sounds(dt);
     cranes.update(dt);
     cable.update(dt);
-    runFlights(dt);
+    runFlights(Math.min(.25, real));
     ferry.update(dt);
     moveCrew(dt);
     for (const f of crew) { const quiet = NET.quietOf(f.seat); if (quiet !== !!f.quiet) { f.quiet = quiet; if (quiet) hint(I18N.t('friendAway', { name: nameOf(f) })); } }
@@ -1770,5 +1770,5 @@
   // keeps the game installable and playable offline (not possible from a file:// page)
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
-  window.toycity = { volcano, get hour() { return hour; }, set hour(h) { hour = h; }, get ticket() { return ticket; }, cpu, crossings, get pillion() { return pillion; }, hazards, keys, pet, crew, get friend() { return crew.find(f => f.linked) || crew[1]; }, get friendPet() { return this.friend.companion; }, bodyOf, nameOf, lookOf, duel, race, cable, chart, get camera() { return { swing, tilt, panX, panZ }; }, liner, topAt, scene, planes, surface, cranes, setTarget, get path() { return path; }, ferry, get trainD() { return trainD; }, get conductor() { return conductor; }, setTrain: f => { trainD = f * trackLength; }, train, get player() { return player; }, inSea, ground, wagons, get hour() { return hour; }, setTime: h => { hour = h; }, fleet, ethan, solids, onRoad };
+  window.toycity = { volcano, get hour() { return hour; }, set hour(h) { hour = h; }, get ticket() { return ticket; }, cpu, crossings, get pillion() { return pillion; }, hazards, keys, pet, crew, get friend() { return crew.find(f => f.linked) || crew[1]; }, get friendPet() { return this.friend.companion; }, bodyOf, nameOf, lookOf, duel, race, cable, chart, get camera() { return { swing, tilt, panX, panZ }; }, liners, topAt, scene, planes, surface, cranes, setTarget, get path() { return path; }, ferry, get trainD() { return trainD; }, get conductor() { return conductor; }, setTrain: f => { trainD = f * trackLength; }, train, get player() { return player; }, inSea, ground, wagons, get hour() { return hour; }, setTime: h => { hour = h; }, fleet, ethan, solids, onRoad };
 })();

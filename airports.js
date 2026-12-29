@@ -154,19 +154,41 @@ const AIRPORTS = (() => {
     const [ax0, ax1, ay] = a.runway, [bx0, bx1, by] = b.runway, ap = a.apron, bp = b.apron;
     // the long way round keeps the turns wide and ends lined up with the runway
     const way = from === 0
-      ? [[4200,3800,30,55],[4900,2600,70,60],[4900,-1500,85,60],[2600,-2900,80,60],[900,-3500,55,50],[700,-4050,35,45],[1500,-4050,14,35]]
-      : [[4750,-4050,30,55],[5000,-3000,70,60],[4600,-500,85,60],[2600,1500,85,60],[500,2900,55,50],[300,3800,35,45],[950,3800,14,35]];
+      ? [[4300,3800,30,75],[5250,2600,80,95],[5250,-1500,98,95],[2700,-2900,85,90],[900,-3500,55,75],[700,-4050,35,60],[1500,-4050,14,45]]
+      : [[4750,-4050,30,75],[4850,-3000,65,95],[4400,-500,75,95],[2600,1500,75,90],[500,2900,55,75],[300,3800,35,60],[950,3800,14,45]];
     return [ // [x, y, height, speed on the way there]
-      [gate(a), ap[2], 0, 0], [ap[0] + 40, ap[2], 0, 10], [ap[0] + 40, ay, 0, 10], [ax0 + 60, ay, 0, 10], [ax1 - 500, ay, 0, 45], [ax1, ay, 9, 55],
+      [gate(a), ap[2], 0, 0], [ap[0] + 40, ap[2], 0, 15], [ap[0] + 40, ay, 0, 14], [ax0 + 60, ay, 0, 14], [ax1 - 500, ay, 0, 55], [ax1, ay, 9, 65],
       ...way,
-      [bx0 + 150, by, 0, 30], [bx1 - 300, by, 0, 14], [bp[0] + 40, by, 0, 12], [bp[0] + 40, bp[2], 0, 10], [gate(b), bp[2], 0, 10],
+      [bx0 + 150, by, 0, 30], [bx1 - 300, by, 0, 18], [bp[0] + 40, by, 0, 16], [bp[0] + 40, bp[2], 0, 14], [gate(b), bp[2], 0, 12],
     ];
   }
 
+  // how far an undisturbed flight has got, every TICK seconds
+  const TICK = .1, profiles = [];
+  function profile(way) {
+    if (profiles[way]) return profiles[way];
+    const p = route(way), list = [];
+    let v = 0, all = 0;
+    for (let i = 0; i < p.length - 1; i++) {
+      const len = Math.hypot(p[i + 1][0] - p[i][0], p[i + 1][1] - p[i][1], (p[i + 1][2] - p[i][2]) * 10) / 10, goal = p[i + 1][3];
+      for (let d = 0; d < len;) { v += Math.sign(goal - v) * Math.min(Math.abs(goal - v), 16 * TICK); d += v * TICK; list.push(all + Math.min(d, len)); }
+      all += len;
+    }
+    return profiles[way] = list;
+  }
+  // Two airliners, one at each airport, that leave together and swap places, so the next plane is never far off.
   function flights() {
+    const pair = [flight(0), flight(1)];
+    pair[0].partner = pair[1]; pair[1].partner = pair[0];
+    // seconds until one next stands at the gate of this airport
+    pair.eta = airport => Math.min(...pair.map(q => q.eta(airport)));
+    return pair;
+  }
+  function flight(start) {
     const mesh = airliner();
-    let from = 0, path = route(0), leg = 0, along = 0, wait = 15;
-    const craft = { mesh, x: 0, y: 0, z: 0, yaw: -Math.PI / 2, v: 0, get from() { return from; }, get waiting() { return leg === 0 && wait > 0; } };
+    let from = start, path = route(start), leg = 0, along = 0, wait = WAIT, told = false, held = 0;
+    const craft = { mesh, x: 0, y: 0, z: 0, yaw: -Math.PI / 2, v: 0, get from() { return from; }, get waiting() { return leg === 0 && wait > 0; },
+      get ready() { return leg === 0 && wait < .1; } };   // about to leave, or just off
     const at = p => ({ x: MAP.wx(p[0]), z: MAP.wz(p[1]), y: p[2] });
     Object.assign(craft, at(path[0]));
     const show = () => mesh.position.set(craft.x, craft.y, craft.z);
@@ -174,11 +196,19 @@ const AIRPORTS = (() => {
     // blocked(x, z) says whether something is in the way on the ground; returns true at the moment of departure
     craft.update = (dt, blocked) => {
       let left = false;
-      if (leg === 0 && wait > 0) { wait -= dt; if (wait <= 0) left = true; else return false; }
+      if (leg === 0 && wait > 0) {
+        wait -= dt;
+        if (wait <= 0 && !told && !craft.partner.ready) wait = .001;   // the two leave together
+        if (wait > 0) return false;
+        left = true; told = false; wait = 0;
+      }
       const a = at(path[leg]), b = at(path[leg + 1]), goal = path[leg + 1][3];
       const len = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
       const fx = Math.sin(craft.yaw), fz = Math.cos(craft.yaw);
-      if (craft.y < 1 && blocked(craft.x + fx * 16, craft.z + fz * 16)) craft.v = 0;
+      // it stops for whatever is in the way, but not for ever: people are waiting for it
+      const stop = craft.y < 1 && blocked(craft.x + fx * 16, craft.z + fz * 16);
+      held = stop ? held + dt : Math.max(0, held - dt * .5);
+      if (stop && held < 6) craft.v = 0;
       else craft.v += Math.sign(goal - craft.v) * Math.min(Math.abs(goal - craft.v), 16 * dt);
       along += craft.v * dt;
       const t = Math.min(1, along / len);
@@ -197,9 +227,14 @@ const AIRPORTS = (() => {
     const length = i => { const a = at(path[i]), b = at(path[i + 1]); return Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z); };
     const flown = () => { let d = along; for (let i = 0; i < leg; i++) d += length(i); return d; };
     Object.defineProperty(craft, 'state', { get: () => [from, flown(), Math.max(0, wait), craft.v, craft.yaw].map(v => +v.toFixed(3)) });
-    // about how many seconds until it next stands at the gate of this airport
-    const seconds = (way, i) => { const p = route(way); let t = 0; for (; i < p.length - 1; i++) { const a = at(p[i]), b = at(p[i + 1]); t += Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) / Math.max(10, (p[i][3] + p[i + 1][3]) / 2); } return t; };
-    craft.eta = airport => craft.waiting && from === airport ? 0 : Math.max(0, wait) * (leg === 0) + seconds(from, leg) + (from === airport ? WAIT + seconds(1 - from, 0) : 0);
+    // how many seconds are left of the flight, once `distance` of it has been flown, and until it next stands at this airport
+    const left = (way, distance) => {
+      const flown = profile(way);
+      let i = 0;
+      while (i < flown.length && flown[i] < distance) i++;
+      return (flown.length - i) * TICK;
+    };
+    craft.eta = airport => craft.waiting && from === airport ? 0 : (leg === 0 ? Math.max(0, wait) : 0) + left(from, flown()) + (from === airport ? WAIT + left(1 - from, 0) : 0);
     craft.follow = ([way, distance, rest, v, yaw]) => {
       const other = way !== from;
       if (other && leg === 0 && wait > WAIT - 1) return;   // just landed here, and about to land there
@@ -210,7 +245,8 @@ const AIRPORTS = (() => {
       along = d; craft.v = v;
       if (far) craft.yaw = yaw;
       // a moment is left over, so that this device too notices it leaving
-      wait = rest > 0 ? rest : wait > 0 ? 1e-6 : wait;
+      told = !(rest > 0) && wait > 0;
+      wait = rest > 0 ? rest : told ? 1e-6 : wait;
     };
     return craft;
   }

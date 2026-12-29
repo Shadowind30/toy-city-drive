@@ -40,7 +40,7 @@ planes are airports. Whatever you drive holds still while the map is open.
 southern stretch runs on a viaduct with roads passing underneath.
 
 **Airports:** a big one on the southern cape below the city and one on the snowy northern cape, each with a plane and
-a helicopter. An airliner flies from one to the other from time to time.
+a helicopter. Two airliners fly between them and swap places, so the next plane is at most about a minute away.
 
 **Planes:** choose **Plane** on the first screen, or walk up to one on foot. Speed up with ▲, hold ⤒ (`Space`) to
 take off, steer with ◀ ▶ and come down with ⤓ (`Shift`) over either airport.
@@ -51,7 +51,7 @@ take off, steer with ◀ ▶ and come down with ⤓ (`Shift`) over either airpor
 the others type the room code or scan the QR code. Each player's car, plane or character shows up on the other screens, and
 as a coloured arrow on the map. Those who pick the same character wear different colours. The train and the cable car are the same
 for all: whoever boards the train first drives, and the others can ride along. The ferries, cranes,
-airliner and time of day match as well.
+airliners and time of day match as well.
 The devices are introduced by the free [PeerJS](https://peerjs.com) service, which needs internet; the game itself goes directly between the guests and the host.
 
 **Neighbourhoods and cable car:** homes in North Heights, South Shore, East Village and the mixed western blocks.
@@ -63,7 +63,7 @@ all on one timetable. Stand or stop at a station; the button lights up while a c
 Cross it by the bridges, wherever a road or the railway meets it.
 
 **Flying as a passenger:** stand in the yellow ring at the ticket desk of either airport (🎫 on the map) and buy a ticket (or `B`). You get
-on by yourself when the airliner is next at the gate, as long as you wait near the desk on foot, and get off at the other airport.
+on by yourself when an airliner is next at the gate, as long as you wait near the desk on foot, and get off at the other airport.
 **The volcanic land:** south of the mountain an ash plain surrounds a volcano (🌋 on the map marks the viewpoint). It erupts every three
 hours of the city's clock, which is every three minutes, for half a minute. It is only a show: nobody can get up to the lava, and
 planes and helicopters are kept well above it.
