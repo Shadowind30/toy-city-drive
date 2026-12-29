@@ -52,7 +52,7 @@ const MAP = (() => {
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     const b = CITY.bounds;
     ctx.fillStyle = '#a9c99a'; ctx.fillRect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0);
-    (ctx => { COUNTRY.paint(ctx); MOUNTAIN.paint(ctx); })(ctx);
+    (ctx => { COUNTRY.paint(ctx); MOUNTAIN.paint(ctx); VOLCANO.paint(ctx); })(ctx);
     CITY.paintGround(ctx);
     WEST.paint(ctx);
     RIVER.paint(ctx);
@@ -341,6 +341,7 @@ const MAP = (() => {
     };
     CITY.build(kit);
     MOUNTAIN.build(kit);
+    VOLCANO.build(kit);
     COUNTRY.build(kit);
     WEST.build(kit);
     RIVER.build(kit);

@@ -30,7 +30,7 @@
   const ground = (x, z) => CITY.height(x * 10 + MAP.W / 2, z * 10 + MAP.H / 2);
   // painted sheets: the city in detail, the plainer countryside at half the resolution
   const limit = Math.min(renderer.capabilities.maxTextureSize, 4096);
-  for (const [x0, y0, x1, y1, detail] of [[-900, -900, 2900, 2700, 1.1], [-900, -4650, 5200, -900, .5], [2900, -900, 5200, 2700, .5], [-900, 2700, 5200, 4450, .5], [5200, -3200, 11500, 3200, .6], [-3700, -1800, -900, 2900, .8]]) {
+  for (const [x0, y0, x1, y1, detail] of [[-900, -900, 2900, 2700, 1.1], [-900, -4650, 5200, -900, .5], [2900, -900, 5200, 2700, .5], [-900, 2700, 5200, 4450, .5], [5200, -3200, 11500, 3200, .6], [5200, 3200, 10000, 7600, .5], [-3700, -1800, -900, 2900, .8]]) {
     const w = x1 - x0, h = y1 - y0, scale = Math.min(detail, limit / w, limit / h);
     const canvas = document.createElement('canvas');
     canvas.width = Math.floor(w * scale); canvas.height = Math.floor(h * scale);
@@ -59,7 +59,9 @@
     const i = Math.floor((x * 10 + MAP.W / 2 - B.x0) / 4), j = Math.floor((z * 10 + MAP.H / 2 - B.y0) / 4);
     return i >= 0 && j >= 0 && i < maskCanvas.width && j < maskCanvas.height && maskData[(j * maskCanvas.width + i) * 4 + channel] > 127;
   };
-  const steep = (x, z) => MOUNTAIN.cliff(x * 10 + MAP.W / 2, z * 10 + MAP.H / 2);
+  const steep = (x, z) => MOUNTAIN.cliff(x * 10 + MAP.W / 2, z * 10 + MAP.H / 2) || VOLCANO.cliff(x * 10 + MAP.W / 2, z * 10 + MAP.H / 2);
+  // anything in the air stays above this near the volcano; 0 elsewhere
+  const heat = (x, z) => VOLCANO.ceiling(x * 10 + MAP.W / 2, z * 10 + MAP.H / 2);
   // in the tunnel, at ground level: under the mountain and not on top of it
   const inTunnel = (x, z, y) => y < MOUNTAIN.ROOF && MOUNTAIN.inTunnel(x * 10 + MAP.W / 2, z * 10 + MAP.H / 2);
   const covered = (x, z, y) => y < MOUNTAIN.ROOF && MOUNTAIN.covered(x * 10 + MAP.W / 2, z * 10 + MAP.H / 2);
@@ -281,6 +283,17 @@
   }
   let told = false;
   // the scheduled flight between the two airports
+  const volcano = VOLCANO.make(scene);
+  let rumbleIn = 0;
+  // the city's clock says when it erupts, so everybody sees it together
+  function runVolcano(dt) {
+    const begins = volcano.update(dt, hour);
+    if (!player) return;
+    const me = pillion || (cable.riding ? cable.rider : ferry.sailing ? boat : player), away = Math.hypot(me.x - volcano.x, me.z - volcano.z);
+    if (begins && away < 420) hint(I18N.t('eruption'));
+    if (volcano.erupting && away < 500 && (rumbleIn -= dt) <= 0) { rumbleIn = 1.1 + Math.random(); SFX.rumble(Math.min(1, (500 - away) / 300)); }
+  }
+
   const liner = Object.assign(AIRPORTS.flights(), { info: { speed: 85 } });
   liner.mesh.scale.setScalar(LINER);
   scene.add(liner.mesh);
@@ -292,8 +305,8 @@
   // a helicopter either goes up and down, or forwards and backwards, never both at once
   function hover(q, dt) {
     const lift = keys.climb ? 1 : keys.dive ? -1 : 0;
-    const sea = inSea(q.x, q.z), floor = sea ? 3 : topAt(q.x, q.z);
-    const landed = !sea && q.y <= floor + .3 && lift <= 0;
+    const sea = inSea(q.x, q.z), floor = Math.max(sea ? 3 : topAt(q.x, q.z), heat(q.x, q.z));
+    const landed = !sea && !heat(q.x, q.z) && q.y <= floor + .3 && lift <= 0;
     const go = lift || landed ? 0 : keys.up ? 28 : keys.down ? -16 : 0;
     if (landed && (keys.up || keys.down) && !told) { told = true; hint(I18N.t('liftFirst')); }
     q.v += Math.sign(go - q.v) * Math.min(Math.abs(go - q.v), 26 * dt);
@@ -303,7 +316,7 @@
     q.steer += (want - q.steer) * (1 - Math.exp(-dt * 8));
     if (!landed) q.yaw += q.steer * 1.4 * dt;
     if (q.v) {
-      const x = q.x + Math.sin(q.yaw) * q.v * dt, z = q.z + Math.cos(q.yaw) * q.v * dt, need = topAt(x, z);
+      const x = q.x + Math.sin(q.yaw) * q.v * dt, z = q.z + Math.cos(q.yaw) * q.v * dt, need = Math.max(topAt(x, z), heat(x, z));
       // something taller ahead: it rises over it before going on
       if (need > q.y + .5) q.y = Math.min(need, q.y + 30 * dt);
       else { q.x = Math.max(edge.x0 + 3, Math.min(edge.x1 - 3, x)); q.z = Math.max(edge.z0 + 3, Math.min(edge.z1 - 3, z)); }
@@ -329,7 +342,7 @@
     const lift = keys.climb ? 1 : keys.dive ? -1 : 0, climb = lift > 0 && q.v < 30 ? 0 : lift * 16;
     const base = ground(q.x, q.z);
     // clear of the towers, and of the mountain both underneath and just ahead
-    const floor = Math.max(AIRPORTS.floor(q.x, q.z), ...[0, 30, 60].map(d => { const h = ground(q.x + Math.sin(q.yaw) * d, q.z + Math.cos(q.yaw) * d); return h > 8 ? h + 22 : 0; }));
+    const floor = Math.max(AIRPORTS.floor(q.x, q.z), ...[0, 30, 60].map(d => { const h = ground(q.x + Math.sin(q.yaw) * d, q.z + Math.cos(q.yaw) * d); return h > 8 ? h + 22 : 0; }), ...[0, 30, 60, 90, 120].map(d => heat(q.x + Math.sin(q.yaw) * d, q.z + Math.cos(q.yaw) * d)));
     let y = air ? q.y + climb * dt : base + Math.max(0, climb) * dt * 2;
     // away from an airport a plane in the air is eased up until it clears everything
     if (air || climb > 0) {
@@ -1223,7 +1236,7 @@
     ...AIRPORTS.list.map(a => [(a.area[0] + a.area[2]) / 2, (a.area[1] + a.area[3]) / 2, '✈']),
     ...AIRPORTS.desks.map(q => [...rug(q.x, q.z), '🎫']),
     ...ferry.ports.map(q => [...rug(q.x, q.z), '⚓']),
-    [MOUNTAIN.CX, MOUNTAIN.CY + 2230, '🏁'], [MOUNTAIN.meet.x, MOUNTAIN.meet.y, '🚦'],
+    [MOUNTAIN.CX, MOUNTAIN.CY + 2230, '🏁'], [MOUNTAIN.meet.x, MOUNTAIN.meet.y, '🚦'], [...VOLCANO.view, '🌋'],
     ...WEST.stations.map(([x, y]) => [x, y, '🚡']),
   ];
   const dpr = () => Math.min(devicePixelRatio || 1, 2);
@@ -1687,7 +1700,7 @@
     if ((saveIn -= real) < 0) { saveIn = 2; store.set('time', hour.toFixed(3)); }
     const label = DAYNIGHT.text(hour);
     if ($('clock').textContent !== label) $('clock').textContent = label;
-    runTrain(dt); runCrossings(dt);
+    runTrain(dt); runCrossings(dt); runVolcano(real);
     sky.apply(hour, pillion ? (pillion === liner ? null : pillion) : player && player !== ethan && !player.plane && !ferry.sailing && !cranes.riding ? player : null, dt);
     // tell the rider why the train will not move
     const stuck = player === train && conductor && train.waiting && (keys.up || keys.down);
@@ -1749,7 +1762,7 @@
       seatPeople(); movePets(dt);
       tellFriend(dt);
       spin += dt * .08;
-      chase.position.set(midX + Math.sin(spin) * 260, 170, midZ + Math.cos(spin) * 260); chase.lookAt(midX, 0, midZ);
+      chase.position.set(midX + Math.sin(spin) * 260, 170, MAP.wz(-100) + Math.cos(spin) * 260); chase.lookAt(midX, 0, MAP.wz(-100));
       renderer.render(scene, chase);
     }
   });
@@ -1757,5 +1770,5 @@
   // keeps the game installable and playable offline (not possible from a file:// page)
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
-  window.toycity = { get ticket() { return ticket; }, cpu, crossings, get pillion() { return pillion; }, hazards, keys, pet, crew, get friend() { return crew.find(f => f.linked) || crew[1]; }, get friendPet() { return this.friend.companion; }, bodyOf, nameOf, lookOf, duel, race, cable, chart, get camera() { return { swing, tilt, panX, panZ }; }, liner, topAt, scene, planes, surface, cranes, setTarget, get path() { return path; }, ferry, get trainD() { return trainD; }, get conductor() { return conductor; }, setTrain: f => { trainD = f * trackLength; }, train, get player() { return player; }, inSea, ground, wagons, get hour() { return hour; }, setTime: h => { hour = h; }, fleet, ethan, solids, onRoad };
+  window.toycity = { volcano, get hour() { return hour; }, set hour(h) { hour = h; }, get ticket() { return ticket; }, cpu, crossings, get pillion() { return pillion; }, hazards, keys, pet, crew, get friend() { return crew.find(f => f.linked) || crew[1]; }, get friendPet() { return this.friend.companion; }, bodyOf, nameOf, lookOf, duel, race, cable, chart, get camera() { return { swing, tilt, panX, panZ }; }, liner, topAt, scene, planes, surface, cranes, setTarget, get path() { return path; }, ferry, get trainD() { return trainD; }, get conductor() { return conductor; }, setTrain: f => { trainD = f * trackLength; }, train, get player() { return player; }, inSea, ground, wagons, get hour() { return hour; }, setTime: h => { hour = h; }, fleet, ethan, solids, onRoad };
 })();

@@ -64,6 +64,9 @@ Cross it by the bridges, wherever a road or the railway meets it.
 
 **Flying as a passenger:** stand in the yellow ring at the ticket desk of either airport (🎫 on the map) and buy a ticket (or `B`). You get
 on by yourself when the airliner is next at the gate, as long as you wait near the desk on foot, and get off at the other airport.
+**The volcanic land:** south of the mountain an ash plain surrounds a volcano (🌋 on the map marks the viewpoint). It erupts every three
+hours of the city's clock, which is every three minutes, for half a minute. It is only a show: nobody can get up to the lava, and
+planes and helicopters are kept well above it.
 **Riding along:** friends can share a car, all four of them, or a motorbike, which takes two. The first one in drives and the others are passengers; the next one takes over
 when the driver gets out.
 
@@ -101,7 +104,7 @@ Android / desktop Chrome: browser menu → Install app (or Add to Home screen). 
 
 ## Files
 
-`map.js` the original rug, `city.js` the districts around it, `country.js` the countryside, `ferry.js` the coastline, docks and ferries, `net.js` the connection between two devices, `nav.js` minimap and routes, `sfx.js` sounds, `airports.js` the airports and plane model, `mountain.js` the mountain and its race course, `westside.js` the western districts and cable car, `river.js` the river and bridges, `cranes.js` the dock cranes, `viaduct.js` the elevated highway and rail, `cars.js` the ten cars and four motorbikes, `pets.js` the pets, `crossings.js` the barriers at the level crossings, `rivals.js` the computer's drivers, `hazards.js` the oil and rocks of a race, `ethan.js` the walking characters, `daynight.js` the clock and lighting, `game.js` driving, cameras and menus.
+`map.js` the original rug, `city.js` the districts around it, `country.js` the countryside, `volcano.js` the volcanic land, `ferry.js` the coastline, docks and ferries, `net.js` the connection between the devices, `nav.js` minimap and routes, `sfx.js` sounds, `airports.js` the airports and plane model, `mountain.js` the mountain and its race course, `westside.js` the western districts and cable car, `river.js` the river and bridges, `cranes.js` the dock cranes, `viaduct.js` the elevated highway and rail, `cars.js` the ten cars and four motorbikes, `pets.js` the pets, `crossings.js` the barriers at the level crossings, `rivals.js` the computer's drivers, `hazards.js` the oil and rocks of a race, `ethan.js` the walking characters, `daynight.js` the clock and lighting, `game.js` driving, cameras and menus.
 3D rendering by [three.js](https://threejs.org) r160 (MIT), vendored in `vendor/` along with PeerJS and qrcode-generator (both MIT).
 
 `sw.js` lists the files saved for offline play; add new files there.

@@ -26,11 +26,12 @@ const COUNTRY = (() => {
   // two steps with a colour of its own in the middle: tundra before snow, savanna before desert
   const through = (from, middle, to, t) => t < .5 ? mix(from, middle, t * 2) : mix(middle, to, t * 2 - 1);
   const CITY_GREEN = rgb('#a9c99a'), GREEN = rgb('#9cc686'), SAVANNA = rgb('#cbc47c'), DESERT = rgb('#e6c98a'),
-    TUNDRA = rgb('#bcc8ad'), SNOW = rgb('#eef3fa');
+    TUNDRA = rgb('#bcc8ad'), SNOW = rgb('#eef3fa'), ASH = rgb('#7d7472');
   function colour(x, y) {
     const b = biome(x, y);
     let c = mix(CITY_GREEN, GREEN, Math.max(ease((x - 2300) / 700), ease((-600 - y) / 600)));
     c = through(c, SAVANNA, DESERT, b.desert);
+    if (y > 2900) c = mix(c, ASH, VOLCANO.ash(x, y));
     return through(c, TUNDRA, SNOW, b.snow);
   }
 
