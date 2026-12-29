@@ -154,7 +154,7 @@
 
   const trackHeight = p => VIADUCT.railHeight(p.x * 10 + MAP.W / 2, p.z * 10 + MAP.H / 2);
 
-  // is a car or Ethan on the line, from the distance `from` onwards in direction `dir`?
+  // is a car or Rethan on the line, from the distance `from` onwards in direction `dir`?
   function lineBlocked(from, dir, reach) {
     const others = fleet.concat(player === ethan ? [ethan] : []);
     for (let d = 4; d <= reach; d += 2) {
@@ -173,7 +173,7 @@
       else train.v -= Math.sign(train.v) * Math.min(Math.abs(train.v), 3 * dt);
       train.v = Math.max(-10, Math.min(28, train.v));
     } else {
-      // on its own it also waits for Ethan beside it, so that he can climb aboard
+      // on its own it also waits for Rethan beside it, so that he can climb aboard
       const near = player === ethan && trainCircles.some(c => Math.abs(c.y - ethan.y) < 4 && Math.hypot(ethan.x - c.x, ethan.z - c.z) < 6);
       train.v = near ? 0 : 13;
     }
@@ -271,7 +271,7 @@
       if (need > q.y + .5) q.y = Math.min(need, q.y + 30 * dt);
       else { q.x = Math.max(edge.x0 + 3, Math.min(edge.x1 - 3, x)); q.z = Math.max(edge.z0 + 3, Math.min(edge.z1 - 3, z)); }
     }
-    // it only counts as landed, so that Ethan can step out, on open ground
+    // it only counts as landed, so that Rethan can step out, on open ground
     q.landed = !inSea(q.x, q.z) && q.y <= topAt(q.x, q.z) + .3 && q.y - ground(q.x, q.z) < 1.5;
     q.mesh.position.set(q.x, q.y, q.z);
     q.mesh.rotation.set(q.landed ? 0 : q.v * .007, q.yaw, q.landed ? 0 : -q.steer * .18, 'YXZ');
@@ -375,7 +375,7 @@
     swing = Math.atan2(Math.sin(swing), Math.cos(swing)) * k; tilt *= k; panX *= k; panZ *= k;
   }
 
-  // the camera sits closer to Ethan than to a car
+  // the camera sits closer to Rethan than to a car
   function aim(who, dt) {
     const car = who, walking = who === ethan, riding = who === train, sailing = who === boat || who === cable.rider, lifted = who === rider, winged = !!who.plane;
     if (snap) swing = tilt = panX = panZ = 0;
@@ -510,7 +510,7 @@
   }
 
   // ---------- on foot ----------
-  // whoever walks: Ethan or Rustin, as picked on the first screen. `ethan` stands for either of them.
+  // whoever walks: Rethan or Rustin, as picked on the first screen. `ethan` stands for either of them.
   const walkers = ETHAN.people.map(ETHAN.make);
   const ethan = { mesh: walkers[0], x: 0, y: 0, z: 0, yaw: 0, stride: 0, swing: 0 };
   const ring = new THREE.Mesh(new THREE.RingGeometry(1.5, 2.1, 28), new THREE.MeshBasicMaterial({ color: 0xffcf33, side: THREE.DoubleSide }));
@@ -563,7 +563,7 @@
     placeEthan();
   }
 
-  // the car or train Ethan is standing next to, if any
+  // the car or train Rethan is standing next to, if any
   function nearRide() {
     let best = null, gap = RAD + BODY + 1.6;
     for (const c of fleet) if (Math.abs(c.y - ethan.y) < 4) for (const e of ENDS) {
@@ -582,7 +582,7 @@
     return best;
   }
 
-  // Ethan gets out on the left if there is room, otherwise on another side
+  // Rethan gets out on the left if there is room, otherwise on another side
   function stepOut(car) {
     const f = [Math.sin(car.yaw), Math.cos(car.yaw)], left = [f[1], -f[0]];
     const sides = [[left, 4], [left.map(v => -v), 4], [f.map(v => -v), 7.5], [f, 7.5], [left, 7], [left.map(v => -v), 7]];
@@ -674,7 +674,7 @@
       if (b.textContent !== text) b.textContent = text;
     }
   }
-  // only Ethan rides: someone driving leaves the car at the station
+  // only Rethan rides: someone driving leaves the car at the station
   function rideCable(dir) {
     updateCable();
     const from = stop, to = stop + dir;

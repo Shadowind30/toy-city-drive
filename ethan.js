@@ -1,7 +1,7 @@
-// The walking characters, Ethan and Rustin. Ethan is about 4.6 units tall; both face +z.
+// The walking characters, Rethan and Rustin. Rethan is about 4.6 units tall; both face +z.
 const ETHAN = (() => {
   const people = [
-    { name: 'Ethan', tall: 1, skin: 0x8a5136, lip: 0x6e3328, hair: 0x24140f, shirt: 0x33208a, stripe: '#1fb0e0', pants: 0x86bde6, crown: true },
+    { name: 'Rethan', tall: 1, skin: 0x8a5136, lip: 0x6e3328, hair: 0x24140f, shirt: 0x33208a, stripe: '#1fb0e0', pants: 0x86bde6, crown: true },
     { name: 'Rustin', tall: 1.1, skin: 0xf0c4a2, lip: 0xc0705f, hair: 0x5c3520, shirt: 0x44474d, pants: 0x17171a, summer: true, fins: 0xffc21a },
   ];
 

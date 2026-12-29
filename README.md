@@ -22,7 +22,7 @@ Or open `index.html` in any modern browser. No build step.
 | Look around | drag the picture | drag with the mouse |
 | Fullscreen (on iPhone use Share → Add to Home Screen) | ⛶ | |
 
-Slow down and tap **Get off** to walk around as Ethan or Rustin, whichever you picked on the first screen (▲ ▼ to walk, ◀ ▶ to turn). Walk up to any car and
+Slow down and tap **Get off** to walk around as Rethan or Rustin, whichever you picked on the first screen (▲ ▼ to walk, ◀ ▶ to turn). Walk up to any car and
 **Get on** appears. Around your starting rug there are coasts with a harbour, a downtown, hills with a lookout, a farm, a
 fairground, a building site and a train that runs a loop (it waits for anything on the line).
 
