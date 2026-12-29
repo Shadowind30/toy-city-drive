@@ -226,7 +226,7 @@
   let bellIn = 0;
   function runCrossings(dt) {
     const who = [...fleet, player === ethan && !pillion && ethan, friend.walking && friend].filter(o => o && o.y < 3);
-    crossings.update(dt, trainD, TAIL, train.waiting ? 0 : train.v, (x, z) => who.some(o => Math.hypot(o.x - x, o.z - z) < 3));
+    crossings.update(dt, trainD, TAIL, train.waiting ? 0 : train.v, who);
     const near = player ? 1 - crossings.ringing(followed().x, followed().z) / 45 : 0;
     if ((bellIn -= dt) <= 0 && near > 0) { bellIn = .42; SFX.bell(near); }
   }
@@ -490,6 +490,7 @@
   }
 
   // the car is treated as two circles, front and back
+  const inward = (s, o) => (o.x - s.x) * s.out[0] + (o.z - s.z) * s.out[1] < 0;   // a barrier stops nobody who is on their way out
   const wide = c => c.info.bike ? 1.2 * CAR : RAD;   // half as wide as it is, for a car or a bike
   const RAD = 2.3 * CAR, ENDS = [2.4 * CAR, -2.4 * CAR];
   function collide(car) {
@@ -504,7 +505,7 @@
       };
       const aloft = (car.y > 4 && onDeck(car.x, car.z, car.y)) || covered(car.x, car.z, car.y);
       for (const s of solids.concat(trainCircles, planeCircles, crossings.circles)) {
-        if (s.of === car) continue;
+        if (s.of === car || (s.out && inward(s, car))) continue;
         if (s.y === undefined ? aloft : Math.abs(s.y - car.y) > 4) continue;
         if (s.r !== undefined) push(s.x, s.z, s.r + wide(car));
         else push(Math.max(s.x - s.hx, Math.min(cx, s.x + s.hx)), Math.max(s.z - s.hz, Math.min(cz, s.z + s.hz)), wide(car));
@@ -873,6 +874,7 @@
     if (fence(o, BODY, BODY)) hit = true;
     const aloft = (o.y > 4 && onDeck(o.x, o.z, o.y)) || covered(o.x, o.z, o.y);
     for (const s of solids.concat(trainCircles, planeCircles, crossings.circles)) {
+      if (s.out && inward(s, o)) continue;
       if (s.y === undefined ? aloft : Math.abs(s.y - o.y) > 4) continue;
       if (s.r !== undefined) push(s.x, s.z, s.r + BODY);
       else push(Math.max(s.x - s.hx, Math.min(o.x, s.x + s.hx)), Math.max(s.z - s.hz, Math.min(o.z, s.z + s.hz)), BODY);

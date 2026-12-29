@@ -1,5 +1,5 @@
-// Barriers where the railway crosses a road on the level: one arm on each side, across the lane that leads on to the
-// track. They come down, with lights and a bell, while the train is near.
+// Barriers where the railway crosses a road on the level: on either side of the track two arms close the whole road
+// between them. They come down, with lights and a bell, while the train is near, and lift for whoever is still inside.
 const CROSSINGS = (() => {
   const POST = 1.5, SECS = 1.3;     // how high the arm hangs, how long it takes to move
 
@@ -30,52 +30,58 @@ const CROSSINGS = (() => {
     const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
     const posts = [];
     for (const c of meets) {
-      c.gates = [1, -1].map(s => {
-        // whoever comes from this side drives along (fx, fz), with the arm's post on their right
-        const fx = -c.rx * s, fz = -c.rz * s, right = [-fz, fx];
-        // further back where the usual place is in the way of another road
-        const spot = away => [c.x - fx * away + right[0] * (c.half + .9), c.z - fz * away + right[1] * (c.half + .9)];
-        const away = [0, 1, 2, 3, 4, 5, 6, 7, 8].map(n => 4.6 / c.skew + n).find(a => !onRoad(...spot(a)));
-        if (away === undefined) return null;
-        const [px, pz] = spot(away), y = ground(px, pz);
-        const g = new THREE.Group(); g.position.set(px, y, pz); g.rotation.y = Math.atan2(-fx, -fz); scene.add(g);
-        put(g, new THREE.CylinderGeometry(.16, .2, 4.4, 10), white, 0, 2.2, 0);
-        put(g, box(.8, 1, .7), dark, 0, .5, 0);
-        for (const tilt of [-1, 1]) put(g, box(2.2, .3, .08), white, 0, 4.1, .22).rotation.z = tilt * .6;
-        put(g, box(1.5, .55, .12), dark, 0, 3, .2);
-        const lamps = [-.42, .42].map(x => put(g, new THREE.CylinderGeometry(.2, .2, .12, 12), off, x, 3, .3));
-        for (const l of lamps) l.rotation.x = Math.PI / 2;
-        // the arm: it reaches over its own half of the road
-        const arm = new THREE.Group(), reach = c.half + .7, ax = -right[0], az = -right[1];
-        arm.position.set(px, y + POST, pz); arm.rotation.y = Math.atan2(-az, ax); scene.add(arm);
-        const parts = 7;
-        for (let i = 0; i < parts; i++) put(arm, box(reach / parts, .24, .16), i % 2 ? white : red, (i + .5) * reach / parts, 0, 0);
-        put(arm, box(.9, .5, .4), dark, -.6, 0, 0); put(arm, new THREE.SphereGeometry(.13, 8, 6), on, reach, .16, 0);
-        posts.push({ x: px, z: pz, r: .4 });
-        const circles = Array.from({ length: Math.ceil(reach) }, (_, i) => ({ x: px + ax * (i + .5), y, z: pz + az * (i + .5), r: .25 }));
-        return { arm, lamps, circles };
-      }).filter(Boolean);
-      c.down = 0; c.shut = false;
+      c.sides = [1, -1].map(s => {
+        // whoever comes from this side drives along (fx, fz), over the track
+        const fx = -c.rx * s, fz = -c.rz * s, side = { down: 0, arms: [], lamps: [], circles: [], out: [-fx, -fz] };
+        for (const hand of [1, -1]) {
+          const ox = -fz * hand, oz = fx * hand;       // from the middle of the road to this post
+          const spot = ([away, wider]) => [c.x - fx * away + ox * (c.half + .9 + wider), c.z - fz * away + oz * (c.half + .9 + wider)];
+          // a little further back or out where the usual place is in the way of another road
+          const tries = []; for (let wider = 0; wider <= 4; wider++) for (let back = 0; back <= 6; back++) tries.push([4.6 / c.skew + back, wider]);
+          tries.sort((a, b) => a[0] + a[1] * 1.5 - b[0] - b[1] * 1.5);
+          const at = tries.find(t => !onRoad(...spot(t))) || tries[0], [px, pz] = spot(at), y = ground(px, pz);
+          const g = new THREE.Group(); g.position.set(px, y, pz); g.rotation.y = Math.atan2(-fx, -fz); scene.add(g);
+          put(g, new THREE.CylinderGeometry(.16, .2, 4.4, 10), white, 0, 2.2, 0);
+          put(g, box(.8, 1, .7), dark, 0, .5, 0);
+          for (const tilt of [-1, 1]) put(g, box(2.2, .3, .08), white, 0, 4.1, .22).rotation.z = tilt * .6;
+          put(g, box(1.5, .55, .12), dark, 0, 3, .2);
+          for (const x of [-.42, .42]) { const l = put(g, new THREE.CylinderGeometry(.2, .2, .12, 12), off, x, 3, .3); l.rotation.x = Math.PI / 2; side.lamps.push(l); }
+          // the arm, as far as the middle of the road
+          const arm = new THREE.Group(), reach = c.half + .8 + at[1];
+          arm.position.set(px, y + POST, pz); arm.rotation.y = Math.atan2(oz, -ox); scene.add(arm);
+          const parts = 7;
+          for (let i = 0; i < parts; i++) put(arm, box(reach / parts, .24, .16), i % 2 ? white : red, (i + .5) * reach / parts, 0, 0);
+          put(arm, box(.9, .5, .4), dark, -.6, 0, 0); put(arm, new THREE.SphereGeometry(.13, 8, 6), on, reach, .16, 0);
+          side.arms.push(arm); posts.push({ x: px, z: pz, r: .4 });
+          for (let i = .5; i < reach + .5; i++) { const t = Math.min(i, reach - .2); side.circles.push({ x: px - ox * t, y, z: pz - oz * t, r: .25, out: side.out }); }
+        }
+        return side;
+      });
+      c.shut = false;
     }
 
     const circles = [];
     let clock = 0;
-    // head: how far along the line the train's front is; tail: its length; v: its speed. `inWay` says whether
-    // something stands at a spot, for no arm comes down on anybody.
-    function update(dt, head, tail, v, inWay) {
+    // head: how far along the line the train's front is; tail: its length; v: its speed; who: everybody who could be
+    // in the way, for no arm comes down on anyone, and those between the arms are let out.
+    function update(dt, head, tail, v, who) {
       clock += dt; circles.length = 0;
       const round = a => ((a % length) + length) % length, soon = Math.max(v ? 40 : 22, Math.abs(v) * 4);
       for (const c of meets) {
         // from the front on to the crossing, and from the crossing on to the rear
         const before = round(c.d - head), after = round(head - c.d);
         c.shut = after < tail + 5 || (v >= 0 && before < soon) || (v <= 0 && after < tail + soon);
-        const clear = !c.shut || c.down >= 1 || !c.gates.some(g => g.circles.some(q => inWay(q.x, q.z)));
-        if (clear) c.down = Math.max(0, Math.min(1, c.down + (c.shut ? dt : -dt) / SECS));
-        const flash = c.shut && Math.floor(clock * 2.6) % 2;
-        for (const g of c.gates) {
-          g.arm.rotation.z = (1 - c.down) * 1.4;
-          g.lamps.forEach((l, i) => { l.material = c.shut && (i === flash) ? on : off; });
-          if (c.down > .8) circles.push(...g.circles);
+        const near = c.shut ? who.filter(o => Math.hypot(o.x - c.x, o.z - c.z) < c.half + 16) : [];
+        const flash = Math.floor(clock * 2.6) % 2;
+        for (const g of c.sides) {
+          const away = o => g.circles.reduce((d, q) => Math.min(d, Math.hypot(o.x - q.x, o.z - q.z)), Infinity);
+          const inside = o => (o.x - g.circles[0].x) * g.out[0] + (o.z - g.circles[0].z) * g.out[1] < 0 && (o.x - c.x) * g.out[0] + (o.z - c.z) * g.out[1] > -1;
+          const leaving = near.some(o => inside(o) && away(o) < 4.6 / c.skew + 1.5), under = g.down < 1 && near.some(o => away(o) < 3);
+          const want = c.shut && !leaving ? 1 : 0;
+          if (!(want && under)) g.down = Math.max(0, Math.min(1, g.down + (want ? dt : -dt) / SECS));
+          for (const a of g.arms) a.rotation.z = (1 - g.down) * 1.4;
+          g.lamps.forEach((l, i) => { l.material = c.shut && i % 2 === flash ? on : off; });
+          if (g.down > .8) circles.push(...g.circles);
         }
       }
     }
