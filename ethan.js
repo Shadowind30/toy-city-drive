@@ -1,4 +1,4 @@
-// The walking characters: Rethan, Rustin, Gerliviry and Yaya, a plush kitten. Rethan is about 4.6 units tall; all face +z.
+// The walking characters: Rethan, Rustin, Gerliviry, Yaya, a plush kitten, and Ciela, a toddler. Rethan is about 4.6 units tall; all face +z.
 const ETHAN = (() => {
   // `spare` is what the second one wears when both players pick the same character
   const people = [
@@ -10,6 +10,8 @@ const ETHAN = (() => {
       spare: { fur: 0x9a93a6, dress: 0x6b2347, trim: 0xf7b6cf, dots: '#ffe3ee' } },
     { name: 'Gerliviry', tall: 1.1, skin: 0x4a2c1d, lip: 0x7a4038, hair: 0x21130d, buzz: true, shirt: 0xf07a1c, pants: 0x17171a, summer: true, hoodie: true, crocs: 0xf4f2ec,
       spare: { shirt: 0x1f9a94, pants: 0x4a4f5c, crocs: 0xf2c230 } },
+    { name: 'Ciela', tall: .72, toddler: true, skin: 0xd9a27c, lip: 0xb85f5a, hair: 0x3a2118, shirt: 0x2a2440, trim: 0xb79be8, wings: ['#c9b0ff', '#8fd0ff', '#ffb3d9'], pants: 0xc9ccd2, crocs: [0x2f7fe0, 0x8a4fd0],
+      spare: { shirt: 0xf3dbe8, trim: 0xe883b4, wings: ['#8a4fd0', '#2f8fd8', '#e0559a'], pants: 0xa9b4c6 } },
   ];
 
   // horizontal stripes, listed from the top: 'P' plain shirt, 'S' a thin-striped band
@@ -93,9 +95,98 @@ const ETHAN = (() => {
     return g;
   }
 
+  // roomy clogs with holes in the top and a strap behind the heel; `y` is the height of the ankle over the leg's pivot
+  function croc(put, leg, y, clog, dark) {
+    const ball = r => new THREE.SphereGeometry(r, 14, 10);
+    put(new THREE.BoxGeometry(.5, .16, .92), clog, 0, y - .19, .12, leg);
+    const top = put(ball(.3), clog, 0, y - .1, .3, leg); top.scale.set(.84, .75, 1.05);
+    for (const [x, up, z] of [[0, .215, .3], [-.12, .19, .34], [.12, .19, .34], [-.06, .17, .46], [.06, .17, .46], [0, .2, .4]]) put(ball(.032), dark, x, y - .1 + up, z, leg);
+    const strap = put(new THREE.TorusGeometry(.24, .04, 6, 14, Math.PI), clog, 0, y, -.06, leg); strap.rotation.set(-Math.PI / 2, 0, 0); strap.scale.y = 1.15;
+    for (const s of [-1, 1]) put(ball(.05), dark, s * .25, y - .02, .02, leg);
+  }
+
+  // a little girl: big head, short limbs, a flared butterfly shirt with ruffles over pajama trousers
+  function toddler(who) {
+    const g = new THREE.Group(), mat = c => new THREE.MeshLambertMaterial({ color: c });
+    const skin = mat(who.skin), hair = mat(who.hair), shirt = mat(who.shirt), trim = mat(who.trim), pants = mat(who.pants), lip = mat(who.lip),
+      dark = mat(0x1a0f0c), white = mat(0xffffff), blush = mat(0xe58f80);
+    const put = (geo, m, x, y, z, parent = g) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; parent.add(o); return o; };
+    const cyl = (rt, rb, h, n = 20) => new THREE.CylinderGeometry(rt, rb, h, n), ball = r => new THREE.SphereGeometry(r, 18, 14);
+    const pivot = (x, y) => { const p = new THREE.Group(); p.position.set(x, y, 0); g.add(p); return p; };
+    // butterflies all the way round
+    const c = document.createElement('canvas'); c.width = 768; c.height = 224;
+    const p = c.getContext('2d');
+    p.fillStyle = '#' + who.shirt.toString(16).padStart(6, '0'); p.fillRect(0, 0, c.width, c.height);
+    for (let i = 0; i < 16; i++) {
+      p.save(); p.translate(24 + i * 48, [52, 150, 96, 190][i % 4]); p.rotate([-.35, .3, .15, -.2][i % 4]);
+      p.fillStyle = who.wings[i % 3];
+      for (const s of [-1, 1]) {
+        p.beginPath(); p.ellipse(s * 12, -8, 13, 10, s * -.6, 0, 7); p.fill();
+        p.beginPath(); p.ellipse(s * 9, 9, 9, 8, s * .6, 0, 7); p.fill();
+      }
+      p.fillStyle = p.strokeStyle = who.trim === 0xb79be8 ? '#fff6d8' : '#4a3550';
+      p.beginPath(); p.ellipse(0, 0, 2.6, 12, 0, 0, 7); p.fill();
+      p.lineWidth = 1.6; for (const s of [-1, 1]) { p.beginPath(); p.moveTo(0, -11); p.lineTo(s * 6, -20); p.stroke(); }
+      p.restore();
+    }
+    const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4;
+    const winged = new THREE.MeshLambertMaterial({ map });
+
+    const legs = [-1, 1].map((side, i) => {
+      const leg = pivot(side * .3, 1.3);
+      put(cyl(.3, .31, .92), pants, 0, -.4, 0, leg);
+      put(cyl(.25, .22, .12), pants, 0, -.9, 0, leg);     // gathered at the ankle
+      put(cyl(.15, .15, .2), skin, 0, -1.02, 0, leg);
+      croc(put, leg, -1.03, mat(who.crocs[1 - i]), dark);
+      return leg;
+    });
+    put(cyl(.5, .52, .4), pants, 0, 1.4, 0).scale.z = .8;
+    put(cyl(.42, .8, 1.25), [winged, shirt, shirt], 0, 2.05, 0).scale.z = .82;
+    put(cyl(.79, .9, .16), trim, 0, 1.4, 0).scale.z = .82;
+    put(cyl(.4, .5, .14), trim, 0, 2.66, 0).scale.z = .85;
+    const bow = (x, y, z, size) => {
+      const b = new THREE.Group(); b.position.set(x, y, z); g.add(b);
+      for (const side of [-1, 1]) { const loop = put(new THREE.ConeGeometry(.2 * size, .4 * size, 12), trim, side * .2 * size, 0, 0, b); loop.rotation.z = side * Math.PI / 2; loop.scale.z = .6; }
+      put(ball(.1 * size), white, 0, 0, .04, b);
+      return b;
+    };
+    const arms = [-1, 1].map(side => {
+      const arm = pivot(side * .48, 2.5);
+      put(ball(.25), shirt, 0, -.05, 0, arm);
+      put(cyl(.23, .27, .1), trim, 0, -.22, 0, arm);
+      put(cyl(.15, .13, .72), skin, 0, -.5, 0, arm);
+      put(ball(.16), skin, 0, -.9, 0, arm);
+      arm.rotation.z = side * .3;
+      return arm;
+    });
+
+    // the head, round in the cheeks
+    put(ball(.78), skin, 0, 3.4, 0).scale.set(1.02, .95, .95);
+    for (const side of [-1, 1]) {
+      put(ball(.14), skin, side * .78, 3.3, 0);
+      put(ball(.13), white, side * .28, 3.38, .665).scale.set(.9, 1.1, .5);
+      put(ball(.095), dark, side * .275, 3.38, .715).scale.set(.9, 1.1, .5);
+      put(ball(.03), white, side * .275 + .035, 3.43, .765);
+      const brow = put(new THREE.BoxGeometry(.18, .035, .04), hair, side * .28, 3.62, .68); brow.rotation.z = side * -.12;
+      put(ball(.12), blush, side * .47, 3.16, .56).scale.set(1, .7, .3);
+    }
+    put(ball(.075), skin, 0, 3.23, .74);
+    const smile = put(new THREE.TorusGeometry(.12, .025, 6, 12, Math.PI * .8), lip, 0, 3.12, .69); smile.rotation.z = Math.PI * 1.1;
+    // hair back off the forehead, and two curly bunches with a bow each
+    const cap = new THREE.SphereGeometry(.82, 26, 16, 0, Math.PI * 2, 0, Math.PI * .52); cap.rotateX(-.55);
+    put(cap, hair, 0, 3.42, -.02).scale.set(1.02, .96, .96);
+    for (const side of [-1, 1]) {
+      for (const [x, y, z, r] of [[.74, 3.86, -.12, .24], [.93, 3.78, -.14, .23], [1.03, 3.58, -.12, .2], [.92, 3.55, -.2, .19], [1.02, 3.38, -.14, .14]]) put(ball(r), hair, side * x, y, z);
+      bow(side * .72, 4.02, .3, 1.05).rotation.z = side * -.35;
+    }
+    g.userData = { legs, arms, hip: 1.3 };
+    return g;
+  }
+
   function make(who = people[0], spare = false) {
     if (spare) who = { ...who, ...who.spare };
     if (who.plush) return kitten(who);
+    if (who.toddler) return toddler(who);
     const g = new THREE.Group();
     const mat = c => new THREE.MeshLambertMaterial({ color: c });
     const skin = mat(who.skin), hair = mat(who.hair), shirt = mat(who.shirt), pants = mat(who.pants),
@@ -111,13 +202,8 @@ const ETHAN = (() => {
       if (who.summer) {   // shorts, bare legs and plain slippers
         put(cyl(.29, .28, .8), pants, 0, -.37, 0, leg);
         put(cyl(.19, .14, .95), skin, 0, -1.2, 0, leg);
-        if (who.crocs) {   // roomy clogs with holes in the top and a strap behind the heel
-          const clog = mat(who.crocs);
-          put(box(.5, .16, .92), clog, 0, -1.77, .12, leg);
-          const top = put(ball(.3), clog, 0, -1.68, .3, leg); top.scale.set(.84, .75, 1.05);
-          for (const [x, y, z] of [[0, .215, .3], [-.12, .19, .34], [.12, .19, .34], [-.06, .17, .46], [.06, .17, .46], [0, .2, .4]]) put(ball(.032), dark, x, -1.68 + y, z, leg);
-          const strap = put(new THREE.TorusGeometry(.24, .04, 6, 14, Math.PI), clog, 0, -1.58, -.06, leg); strap.rotation.set(-Math.PI / 2, 0, 0); strap.scale.y = 1.15;
-          for (const s of [-1, 1]) put(ball(.05), dark, s * .25, -1.6, .02, leg);
+        if (who.crocs) {
+          croc(put, leg, -1.58, mat(who.crocs), dark);
           return leg;
         }
         const slipper = mat(who.slippers);

@@ -828,6 +828,8 @@
   function mount(m, q, behind) {
     const at = q.mesh.userData.seats[behind ? 'pillion' : 'rider'];
     m.position.copy(q.mesh.position).add(turnBy.set(...at).multiplyScalar(CAR).applyQuaternion(q.mesh.quaternion));
+    // short legs: up on the saddle all the same
+    if (m.userData.hip) m.position.addScaledVector(turnBy.set(0, 1, 0).applyQuaternion(q.mesh.quaternion), 1.85 * MAN - m.userData.hip * m.scale.y);
     m.quaternion.copy(q.mesh.quaternion); ETHAN.sit(m, behind); m.visible = true;
   }
   function seatPeople() {
@@ -840,7 +842,7 @@
     if (theirs && fleet.includes(theirs) && on(theirs)) mount(friendBody(), theirs, friend.carried === 'p');
   }
 
-  // whoever walks: Rethan, Rustin, Yaya or Gerliviry, as picked on the first screen. `ethan` stands for any of them.
+  // whoever walks: Rethan, Rustin, Yaya, Gerliviry or Ciela, as picked on the first screen. `ethan` stands for any of them.
   const walkers = [false, true].map(spare => ETHAN.people.map(who => ETHAN.make(who, spare)));   // in their own clothes, and in the spare ones
   let picked = 0;
   const ethan = { mesh: walkers[0][0], x: 0, y: 0, z: 0, yaw: 0, stride: 0, swing: 0 };
