@@ -482,6 +482,7 @@
   const RAD = 2.3 * CAR, ENDS = [2.4 * CAR, -2.4 * CAR];
   function collide(car) {
     let hit = fence(car, 2.4 * CAR, 2.4 * CAR);
+    car.rubbing = false;
     for (const end of ENDS) {
       const cx = car.x + Math.sin(car.yaw) * end, cz = car.z + Math.cos(car.yaw) * end;
       const push = (px, pz, min) => {
@@ -497,43 +498,65 @@
         else push(Math.max(s.x - s.hx, Math.min(cx, s.x + s.hx)), Math.max(s.z - s.hz, Math.min(cz, s.z + s.hz)), RAD);
       }
       for (const o of fleet) if (o !== car && Math.abs(o.y - car.y) < 4)
-        for (const oe of ENDS) push(o.x + Math.sin(o.yaw) * oe, o.z + Math.cos(o.yaw) * oe, RAD + 2.1 * CAR);
+        for (const oe of ENDS) {
+          const was = hit;
+          push(o.x + Math.sin(o.yaw) * oe, o.z + Math.cos(o.yaw) * oe, RAD + 2.1 * CAR);
+          // rubbing against a friend who is on the move is no crash
+          if (hit && !was && o === friend.ride && Math.abs(o.v) > 4 && car.v > 0) { hit = false; car.rubbing = true; }
+        }
     }
     car.x = Math.max(edge.x0 + 3, Math.min(edge.x1 - 3, car.x));
     car.z = Math.max(edge.z0 + 3, Math.min(edge.z1 - 3, car.z));
     return hit;
   }
 
+  // oil and rocks, out on the course while a race is on
+  const hazards = HAZARDS.make(scene, ground, n => NET.send({ t: 'race', s: 'rock', id: duel.id, n }));
+  const endsOf = car => ENDS.map(e => [car.x + Math.sin(car.yaw) * e, car.z + Math.cos(car.yaw) * e]);
   function drive(car, dt) {
+    if (hazards.held) { car.v = 0; place(car); return; }   // stuck behind a rock until that gives way
     const i = car.info, max = i.speed * PACE * (onRoad(car.x, car.z) || inTunnel(car.x, car.z, car.y) || onDeck(car.x, car.z, car.y) ? 1 : .5);
+    const before = car.v;
     if (keys.up) car.v += i.accel * PACE * (car.v < 0 ? 2.5 : 1) * dt;
     else if (keys.down) car.v -= i.accel * PACE * (car.v > 0 ? 2.5 : .7) * dt;
     else car.v -= Math.sign(car.v) * Math.min(Math.abs(car.v), 14 * dt);
     if (car.v > max) car.v = Math.max(max, car.v - 50 * dt);
     car.v = Math.max(car.v, -max * .4);
     if (keys.up || keys.down || Math.abs(car.v) > .5) car.v -= (car.slope || 0) * 12 * dt;
+    // on oil neither the engine nor the brakes do much
+    if (car.slick > 0) { car.slick -= dt; car.v = before + (car.v - before) * .15; }
     const want = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
     car.steer += (want - car.steer) * (1 - Math.exp(-dt * 12));
     car.yaw += car.steer * i.turn * Math.max(-1, Math.min(1, car.v / 11)) * (1 - .3 * Math.abs(car.v) / i.speed) * dt;
+    // the way the car really goes: where it points, except that on oil it slides on the way it was going
+    if (car.slick > 0) {
+      car.yaw += (car.steer * .9 + Math.sin(car.slick * 8) * 1.7) * Math.min(1, Math.abs(car.v) / 15) * dt;
+      car.skew = Math.max(-1.2, Math.min(1.2, (car.skew || 0) + Math.atan2(Math.sin(car.yaw - car.pointed), Math.cos(car.yaw - car.pointed)))) * Math.exp(-dt * .6);
+    } else if (car.skew) { car.skew *= Math.exp(-dt * 7); if (Math.abs(car.skew) < .005) car.skew = 0; }
+    car.pointed = car.yaw;
+    const course = car.yaw - (car.skew || 0);
     const wasX = car.x, wasZ = car.z;
-    car.x += Math.sin(car.yaw) * car.v * dt;
-    car.z += Math.cos(car.yaw) * car.v * dt;
+    car.x += Math.sin(course) * car.v * dt;
+    car.z += Math.cos(course) * car.v * dt;
+    const met = hazards.touch(endsOf(car), RAD);
+    if (met === 'rock') { SFX.bump(Math.min(1, Math.abs(car.v) / 25)); Object.assign(car, { x: wasX, z: wasZ, v: 0, slick: 0, skew: 0 }); }
+    else if (met === 'oil' && Math.abs(car.v) > 5) { if (!(car.slick > 0)) SFX.skid(); car.slick = 1.1; }
     const hit = collide(car);
     if (hit && !car.touching && Math.abs(car.v) > 6) SFX.bump(Math.min(1, Math.abs(car.v) / 40));
     car.touching = hit;
-    if (hit) car.v *= Math.exp(-dt * 8);
+    if (hit) car.v *= Math.exp(-dt * 8); else if (car.rubbing) car.v *= Math.exp(-dt * .5);
     // the barriers of the race course: scraping along them costs speed, running straight into them more
     const rail = !inTunnel(car.x, car.z, car.y) && MOUNTAIN.barrier(car.x * 10 + MAP.W / 2, car.z * 10 + MAP.H / 2, 22);
     if (rail) {
       const ox = MAP.wx(rail[0]) - car.x, oz = MAP.wz(rail[1]) - car.z, d = Math.hypot(ox, oz) || 1;
-      const into = Math.abs(Math.sin(car.yaw) * ox + Math.cos(car.yaw) * oz) / d;
+      const into = Math.abs(Math.sin(course) * ox + Math.cos(course) * oz) / d;
       if (!car.scraping && into * Math.abs(car.v) > 5) SFX.bump(Math.min(1, into * Math.abs(car.v) / 25));
       car.x += ox; car.z += oz; car.v *= Math.exp(-dt * (1 + into * 9));
     }
     car.scraping = !!rail;
     // no driving on the wild mountainside
     const fwd = car.v < 0 ? -2 : 2;
-    const nx = car.x + Math.sin(car.yaw) * fwd, nz = car.z + Math.cos(car.yaw) * fwd;
+    const nx = car.x + Math.sin(course) * fwd, nz = car.z + Math.cos(course) * fwd;
     if (!inTunnel(nx, nz, car.y) && steep(nx, nz)) { car.x = wasX; car.z = wasZ; car.v = 0; }
     // the nose may not go into the sea
     const nose = car.v < 0 ? -4 * CAR : 4 * CAR;
@@ -595,6 +618,8 @@
     $('result').hidden = true; closeChart(); clearKeys(); stopLap();
     // nothing left standing on the track
     for (const q of fleet) if (q !== player && q !== friend.ride && MOUNTAIN.lap(q.x * 10 + MAP.W / 2, q.z * 10 + MAP.H / 2) !== null) putAt(q, [q.home.x, 0, q.home.z, q.home.yaw]);
+    // the number of the race decides what lies on the course
+    hazards.lay(id);
     // side by side behind the line, the host on the left
     toTrack(-.0035, NET.hosting ? 30 : -30);
     duel.along = MOUNTAIN.lap(player.x * 10 + MAP.W / 2, player.z * 10 + MAP.H / 2);
@@ -602,7 +627,7 @@
   }
   function toTrack(along, off = 0) {
     const p = MOUNTAIN.spot(along, off);
-    Object.assign(player, { x: MAP.wx(p.x), z: MAP.wz(p.y), y: p.h, yaw: p.yaw, v: 0, steer: 0 });
+    Object.assign(player, { x: MAP.wx(p.x), z: MAP.wz(p.y), y: p.h, yaw: p.yaw, v: 0, steer: 0, slick: 0, skew: 0 });
     place(player); snap = true;
   }
   function askDuel(laps) {
@@ -613,7 +638,7 @@
   // gives the race up; the other one is told
   function quitDuel() {
     if (!racing()) return;
-    duel.phase = 'idle';
+    duel.phase = 'idle'; hazards.clear();
     NET.send({ t: 'race', s: 'quit', id: duel.id });
     showDuel();
   }
@@ -629,6 +654,7 @@
       return;
     }
     if (m.id !== duel.id) return;
+    if (m.s === 'rock') return hazards.hit(m.n);
     if (m.s === 'end' && Number.isFinite(m.time) && m.time > 0 && !duel.theirs) {
       duel.theirs = m.time;
       if (duel.phase === 'run') hint(I18N.t('theyDone', { name: duel.name }));
@@ -714,7 +740,7 @@
   $('race1').onclick = () => askDuel(1);
   $('race3').onclick = () => askDuel(3);
   $('duelQuit').onclick = quitDuel;
-  $('resultOk').onclick = () => { $('result').hidden = true; duel.phase = 'idle'; };
+  $('resultOk').onclick = () => { $('result').hidden = true; duel.phase = 'idle'; hazards.clear(); };
 
   // ---------- on foot ----------
   // whoever walks: Rethan, Rustin or Yaya, as picked on the first screen. `ethan` stands for any of them.
@@ -1311,7 +1337,7 @@
     $('select').hidden = true; $('hud').hidden = false; labels();
   }
   function choose() {
-    quitDuel(); $('result').hidden = true; if (duel.phase === 'done') duel.phase = 'idle';
+    quitDuel(); $('result').hidden = true; if (duel.phase === 'done') duel.phase = 'idle'; hazards.clear();
     if (player && cranes.riding) { cranes.finish(); putDown(); }
     if (player && cable.riding) leaveCable(cable.finish());
     if (player && ferry.sailing) land(ferry.finish());
@@ -1460,7 +1486,7 @@
         timeLap(player, dt);
       }
       if (!fleet.includes(player) && !$('lap').hidden) { stopLap(); showLap(false); }
-      runDuel();
+      runDuel(); hazards.update(dt);
       updateDoor();
       movePets(dt);
       tellFriend(dt);
@@ -1482,5 +1508,5 @@
   // keeps the game installable and playable offline (not possible from a file:// page)
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
-  window.toycity = { pet, friendPet, duel, race, friend, cable, chart, get camera() { return { swing, tilt, panX, panZ }; }, liner, topAt, scene, planes, surface, cranes, setTarget, get path() { return path; }, ferry, get trainD() { return trainD; }, get conductor() { return conductor; }, setTrain: f => { trainD = f * trackLength; }, train, get player() { return player; }, inSea, ground, wagons, get hour() { return hour; }, setTime: h => { hour = h; }, fleet, ethan, solids, onRoad };
+  window.toycity = { hazards, keys, pet, friendPet, duel, race, friend, cable, chart, get camera() { return { swing, tilt, panX, panZ }; }, liner, topAt, scene, planes, surface, cranes, setTarget, get path() { return path; }, ferry, get trainD() { return trainD; }, get conductor() { return conductor; }, setTrain: f => { trainD = f * trackLength; }, train, get player() { return player; }, inSea, ground, wagons, get hour() { return hour; }, setTime: h => { hour = h; }, fleet, ethan, solids, onRoad };
 })();

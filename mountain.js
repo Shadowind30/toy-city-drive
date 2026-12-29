@@ -4,15 +4,15 @@
 const MOUNTAIN = (() => {
   const CX = 8400, CY = 0;
   const FOOT = 2600, CREST = 700, HIGH = 110; // foot radius, radius where full height is reached, height (world units)
-  const ROAD = 120, EDGE = 105;               // width of the track, and how far from its middle the barriers stand
+  const ROAD = 180, EDGE = 135;               // width of the track, three lanes, and how far from its middle the barriers stand
   const BANK = 140;                           // how wide the slope beside the track is
   const LINK = 90, LINKEDGE = 72;             // the same for the lanes between the ring road and the track
   const clamp = v => Math.max(0, Math.min(1, v)), ease = v => { const t = clamp(v); return t * t * (3 - 2 * t); };
 
   // ---------- the circuit ----------
   // corner by corner from the finish line: [east of the middle, south of it, height]
-  const corners = [[0,2230,8],[700,2230,8],[1250,2030,9],[1720,1560,13],[1930,1000,17],[2210,450,20],[2210,-150,23],[1950,-650,26],[1850,-1200,27],[1350,-1750,28],[700,-2130,30],
-    [120,-2230,33],[-220,-2040,37],[-150,-1720,43],[250,-1560,49],[850,-1400,56],[1330,-980,63],[1560,-450,70],[1440,-60,76],[1120,-80,81],[950,-420,86],[720,-780,91],[250,-1020,95],[-330,-980,98],
+  const corners = [[0,2230,8],[700,2230,8],[1250,2030,9],[1720,1560,13],[1930,1000,17],[2210,450,20],[2210,-150,23],[2010,-660,26],[1850,-1200,27],[1350,-1750,28],[700,-2130,30],
+    [120,-2230,33],[-220,-2040,37],[-150,-1720,43],[250,-1560,49],[850,-1400,56],[1330,-980,63],[1510,-450,70],[1440,-60,76],[1120,-80,81],[950,-420,86],[720,-780,91],[250,-1020,95],[-330,-980,98],
     [-760,-650,101],[-820,-120,104],[-660,280,107],[-300,350,109],[-70,110,110],[20,-190,110],[230,-400,110],[490,-270,110],[560,130,109],[430,570,105],[50,890,99],[-470,1010,92],
     [-1010,800,85],[-1290,350,78],[-1330,-150,72],[-1230,-680,66],[-1040,-1120,59],[-980,-1500,52],[-1230,-1720,46],[-1610,-1500,40],[-1800,-1000,35],[-1760,-480,31],[-2010,0,27],[-1980,500,23],
     [-1760,980,19],[-1690,1470,14],[-1270,1940,10],[-700,2230,8]];
@@ -182,6 +182,10 @@ const MOUNTAIN = (() => {
     ctx.strokeStyle = '#54576a'; ctx.lineWidth = ROAD; line(0); ctx.stroke();
     ctx.strokeStyle = '#f4f4f4'; ctx.lineWidth = 5;
     for (const side of [-1, 1]) { line(side * (ROAD / 2 - 5)); ctx.stroke(); }
+    // the three lanes, but for the starting grid
+    ctx.strokeStyle = '#ffffff66'; ctx.lineWidth = 4; ctx.setLineDash([40, 50]);
+    for (const side of [-1, 1]) { line(side * ROAD / 6, 12, COUNT - 45); ctx.stroke(); }
+    ctx.setLineDash([]);
     // red and white kerbs on both sides of every corner
     for (let i = 0; i < COUNT; i++) {
       if (Math.abs(track[i].bend) < 1 / 700) continue;
@@ -211,7 +215,7 @@ const MOUNTAIN = (() => {
       ctx.strokeStyle = color; ctx.lineWidth = 6; ctx.strokeRect(-62, side * 48 - 32, 124, 64);
     }
     ctx.restore();
-    at(0, 0, () => { for (let c = -5; c < 5; c++) for (let r = 0; r < 3; r++) { ctx.fillStyle = (c + r) % 2 ? '#17171b' : '#f4f4f4'; ctx.fillRect(c * 11, r * 11, 11, 11); } });
+    at(0, 0, () => { for (let c = -8; c < 8; c++) for (let r = 0; r < 3; r++) { ctx.fillStyle = (c + r) % 2 ? '#17171b' : '#f4f4f4'; ctx.fillRect(c * 11, r * 11, 11, 11); } });
     ctx.restore();
   }
 
@@ -255,7 +259,7 @@ const MOUNTAIN = (() => {
     // the start: a gantry with a chequered beam and lights, stands on either side and the pits
     const start = beside(0, 0), top0 = start.h + 9;
     for (const side of [-1, 1]) put(box(1, 10, 1), 0x33333d, beside(0, side * (EDGE + 14)), start.h + 4.5);
-    for (let n = -6; n < 6; n++) for (const row of [0, 1]) put(box(2, 1, .8), (n + row) % 2 ? 0x17171b : 0xf4f2ea, beside(0, (n + .5) * 20), top0 + row);
+    for (let n = -7; n < 7; n++) for (const row of [0, 1]) put(box(2.15, 1, .8), (n + row) % 2 ? 0x17171b : 0xf4f2ea, beside(0, (n + .5) * 21.3), top0 + row);
     for (let n = -2; n <= 2; n++) put(ball(.5), 0xd8483c, beside(-1, n * 18), top0 - 1);
     const crowd = [0xd8483c, 0xf2b020, 0x3a7ac0, 0xf4f2ea, 0x4a9a68, 0x9a5ac0];
     for (const [from, side] of [[-45, 1], [-18, 1], [12, 1], [-30, -1], [6, -1]]) for (let step = 0; step < 4; step++) {
@@ -327,5 +331,5 @@ const MOUNTAIN = (() => {
     for (const a of [.4, 1.3, 3.6, 5.5]) { const x = CX + Math.cos(a) * (FOOT + 320), y = CY + Math.sin(a) * (FOOT + 320); house(x, y, 0x8a5b43, 0xa85a48, 7, 6, 4); }
   }
 
-  return { CX, CY, FOOT, HIGH, ROOF, HALF, MOUTH, roads, tunnel, height, cliff, barrier, lap, spot, meet, inTunnel, covered, carve, paint, paintTrack, build };
+  return { CX, CY, FOOT, HIGH, ROOF, HALF, MOUTH, roads, tunnel, height, cliff, ROAD, barrier, lap, spot, meet, inTunnel, covered, carve, paint, paintTrack, build };
 })();
