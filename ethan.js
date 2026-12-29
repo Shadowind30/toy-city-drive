@@ -2,7 +2,7 @@
 const ETHAN = (() => {
   const people = [
     { name: 'Ethan', tall: 1, skin: 0x8a5136, lip: 0x6e3328, hair: 0x24140f, shirt: 0x33208a, stripe: '#1fb0e0', pants: 0x86bde6, crown: true },
-    { name: 'Rustin', tall: 1.1, skin: 0xf0c4a2, lip: 0xc0705f, hair: 0x5c3520, shirt: 0x1f7a4d, stripe: '#f2efe2', pants: 0x3d5280 },
+    { name: 'Rustin', tall: 1.1, skin: 0xf0c4a2, lip: 0xc0705f, hair: 0x5c3520, shirt: 0x44474d, pants: 0x17171a, summer: true, fins: 0xffc21a },
   ];
 
   // horizontal stripes, listed from the top: 'P' plain shirt, 'S' a thin-striped band
@@ -34,6 +34,17 @@ const ETHAN = (() => {
 
     const legs = [-1, 1].map(side => {
       const leg = pivot(side * .3, 1.85);
+      if (who.summer) {   // shorts, bare legs and flippers
+        put(cyl(.29, .28, .8), pants, 0, -.37, 0, leg);
+        put(cyl(.19, .14, .95), skin, 0, -1.2, 0, leg);
+        const fin = mat(who.fins);
+        put(box(.4, .24, .6), fin, 0, -1.68, .08, leg);
+        // the blade widens towards the tip
+        const blade = put(new THREE.CylinderGeometry(.42, .27, 1, 4, 1), fin, 0, -1.78, .8, leg);
+        blade.geometry.rotateY(Math.PI / 4); blade.rotation.x = Math.PI / 2; blade.scale.z = .16;
+        for (const x of [-.2, .2]) put(box(.05, .13, .95), strap, x, -1.74, .8, leg).rotation.y = x * .5;
+        return leg;
+      }
       put(cyl(.29, .2, 1.5), pants, 0, -.72, 0, leg);
       put(cyl(.17, .17, .25), sock, 0, -1.55, 0, leg);
       put(box(.42, .2, .72), sock, 0, -1.66, .12, leg);
@@ -44,12 +55,15 @@ const ETHAN = (() => {
     put(cyl(.56, .52, .35), pants, 0, 1.87, 0).scale.z = .65;
     if (who.crown) for (const [x, y] of [[.3, 1.55], [.36, 1.52], [.42, 1.56]]) put(box(.06, .09, .02), white, x, y, .25); // the little crown
 
-    const jersey = striped([['S', 2], ['P', 2], ['S', 2], ['P', 2], ['S', 2], ['P', 2], ['S', 1]], who);
+    const jersey = who.summer ? shirt : striped([['S', 2], ['P', 2], ['S', 2], ['P', 2], ['S', 2], ['P', 2], ['S', 1]], who);
     put(cyl(.56, .58, 1.45), [jersey, shirt, shirt], 0, 2.72, 0).scale.z = .64;
-    const sleeve = striped([['P', 3], ['S', 2], ['P', 2], ['S', 2], ['P', 2]], who);
+    const sleeve = who.summer ? shirt : striped([['P', 3], ['S', 2], ['P', 2], ['S', 2], ['P', 2]], who);
     const arms = [-1, 1].map(side => {
       const arm = pivot(side * .66, 3.3);
-      put(cyl(.2, .14, 1.35), [sleeve, shirt, shirt], 0, -.62, 0, arm);
+      if (who.summer) {   // short sleeves
+        put(cyl(.23, .22, .6), shirt, 0, -.25, 0, arm);
+        put(cyl(.16, .13, .9), skin, 0, -.9, 0, arm);
+      } else put(cyl(.2, .14, 1.35), [sleeve, shirt, shirt], 0, -.62, 0, arm);
       put(ball(.15), skin, 0, -1.4, 0, arm);
       arm.rotation.z = side * .13;
       return arm;
