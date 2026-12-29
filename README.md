@@ -91,6 +91,11 @@ together, and the first home wins. The others see it go by.
 Up to three of the computer's cars can join in, at three levels; playing alone, they are the opponents.
 Every race has its own scatter of oil, on which a car slides, and rocks, which stop it dead before they break away.
 
+**Star chase:** park in the star yard beside the airport road (⭐ on the map) and choose 3, 5 or 7 rounds, with friends who are parked there,
+the computer's cars, or both. Everyone starts from the yard with 30 seconds to drive wherever they like; then a star appears under a beam of
+light, about as far by road for everybody. Driving into it is a point, and the next one comes 15 seconds later. After 90 seconds it moves. The
+game ends early once nobody can catch the leader, and a tie is settled by one more star. Cars and bikes only. `↻` puts a stuck car back on the road.
+
 **Cranes:** every dock has one, busy shifting a container. Stop on the yellow ring on the pier and tap **Crane ride**
 (`G`) to be lifted and swung over the sea.
 
@@ -111,7 +116,7 @@ Android / desktop Chrome: browser menu → Install app (or Add to Home screen). 
 
 ## Files
 
-`map.js` the original rug, `city.js` the districts around it, `country.js` the countryside, `volcano.js` the volcanic land, `digger.js` the digging ground and its excavator, `ferry.js` the coastline, docks and ferries, `net.js` the connection between the devices, `nav.js` minimap and routes, `sfx.js` sounds, `airports.js` the airports and plane model, `mountain.js` the mountain and its race course, `westside.js` the western districts and cable car, `river.js` the river and bridges, `cranes.js` the dock cranes, `viaduct.js` the elevated highway and rail, `cars.js` the ten cars and four motorbikes, `pets.js` the pets, `crossings.js` the barriers at the level crossings, `rivals.js` the computer's drivers, `hazards.js` the oil and rocks of a race, `ethan.js` the walking characters, `daynight.js` the clock and lighting, `game.js` driving, cameras and menus.
+`map.js` the original rug, `city.js` the districts around it, `country.js` the countryside, `volcano.js` the volcanic land, `stars.js` the star chase, `digger.js` the digging ground and its excavator, `ferry.js` the coastline, docks and ferries, `net.js` the connection between the devices, `nav.js` minimap and routes, `sfx.js` sounds, `airports.js` the airports and plane model, `mountain.js` the mountain and its race course, `westside.js` the western districts and cable car, `river.js` the river and bridges, `cranes.js` the dock cranes, `viaduct.js` the elevated highway and rail, `cars.js` the ten cars and four motorbikes, `pets.js` the pets, `crossings.js` the barriers at the level crossings, `rivals.js` the computer's drivers, `hazards.js` the oil and rocks of a race, `ethan.js` the walking characters, `daynight.js` the clock and lighting, `game.js` driving, cameras and menus.
 3D rendering by [three.js](https://threejs.org) r160 (MIT), vendored in `vendor/` along with PeerJS and qrcode-generator (both MIT).
 
 `sw.js` lists the files saved for offline play; add new files there.

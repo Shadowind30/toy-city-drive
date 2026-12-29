@@ -1,6 +1,6 @@
 // Network first, so an update shows up at once; the saved copy is only used offline.
 const CACHE = 'toycity';
-const FILES = ['./', 'style.css', 'city.js', 'country.js', 'mountain.js', 'ferry.js', 'volcano.js', 'cranes.js', 'viaduct.js', 'westside.js', 'river.js', 'airports.js', 'sfx.js', 'net.js', 'nav.js', 'map.js', 'digger.js', 'cars.js', 'ethan.js', 'pets.js', 'hazards.js', 'crossings.js', 'rivals.js', 'i18n.js', 'daynight.js', 'game.js', 'version.js', 'version.json', 'vendor/three.min.js', 'manifest.webmanifest',
+const FILES = ['./', 'style.css', 'city.js', 'stars.js', 'country.js', 'mountain.js', 'ferry.js', 'volcano.js', 'cranes.js', 'viaduct.js', 'westside.js', 'river.js', 'airports.js', 'sfx.js', 'net.js', 'nav.js', 'map.js', 'digger.js', 'cars.js', 'ethan.js', 'pets.js', 'hazards.js', 'crossings.js', 'rivals.js', 'i18n.js', 'daynight.js', 'game.js', 'version.js', 'version.json', 'vendor/three.min.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 // one saved copy per file, whatever its ?v= number

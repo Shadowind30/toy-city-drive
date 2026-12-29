@@ -34,11 +34,16 @@ const NAV = (() => {
   }
   const closest = (x, y) => nodes.reduce((best, n) => Math.hypot(n.x - x, n.y - y) < Math.hypot(best.x - x, best.y - y) ? n : best);
 
-  // shortest way from one point to another, as rug pixels
-  function route(ax, ay, bx, by) {
+  const all = () => { if (!nodes.length) network(); return nodes; };
+  // how far it is by road from a point to every other place: from each piece of road to its distance in rug pixels
+  function reach(x, y) { const far = new Map(); route(x, y, x, y, far); return far; }
+
+  // shortest way from one point to another, as rug pixels; with `far` it goes on until everything has been reached
+  function route(ax, ay, bx, by, far) {
     if (!nodes.length) network();
     const from = closest(ax, ay), to = closest(bx, by);
-    const dist = new Map([[from, 0]]), prev = new Map(), heap = [[0, from]];
+    const dist = far || new Map(); dist.set(from, 0);
+    const prev = new Map(), heap = [[0, from]];
     const push = item => { heap.push(item); for (let i = heap.length - 1; i > 0;) { const up = (i - 1) >> 1; if (heap[up][0] <= heap[i][0]) break; [heap[up], heap[i]] = [heap[i], heap[up]]; i = up; } };
     const pop = () => {
       const top = heap[0], last = heap.pop();
@@ -55,7 +60,7 @@ const NAV = (() => {
     };
     while (heap.length) {
       const [d, n] = pop();
-      if (n === to) break;
+      if (n === to && !far) break;
       if (d > dist.get(n)) continue;
       for (const m of n.near) {
         const next = d + Math.hypot(m.x - n.x, m.y - n.y);
@@ -92,7 +97,7 @@ const NAV = (() => {
     return picture;
   }
   // draws the island with rug pixel (cx, cy) in the middle, k screen pixels to a rug pixel
-  function draw(canvas, { cx, cy, k, who, path, target, friends = [], places = [], dot = 1 }) {
+  function draw(canvas, { cx, cy, k, who, path, target, star, friends = [], places = [], dot = 1 }) {
     const b = CITY.bounds, g = canvas.getContext('2d'), w = canvas.width, h = canvas.height;
     const sx = x => w / 2 + (x - cx) * k, sy = y => h / 2 + (y - cy) * k;
     g.fillStyle = '#a9cbe0'; g.fillRect(0, 0, w, h);
@@ -107,6 +112,11 @@ const NAV = (() => {
       g.fillStyle = '#14233a'; g.fillText(icon, sx(x), sy(y) + dot);
     }
     if (target) { g.beginPath(); g.arc(sx(target[0]), sy(target[1]), 7 * dot, 0, 7); g.fillStyle = '#e0218a'; g.fill(); }
+    // the star of a chase, held at the edge like the friends when it is further away
+    if (star) {
+      const m = 15 * dot, x = Math.max(m, Math.min(w - m, sx(star[0]))), y = Math.max(m, Math.min(h - m, sy(star[1])));
+      g.beginPath(); g.arc(x, y, 14 * dot, 0, 7); g.fillStyle = '#14233a'; g.fill(); g.lineWidth = 3 * dot; g.strokeStyle = '#ffcf33'; g.stroke(); g.fillText('⭐', x, y + dot);
+    }
     // the players: arrows pointing where they face, the friends' held at the edge when further away
     const arrow = (o, color, x, y) => {
       g.save();
@@ -120,5 +130,5 @@ const NAV = (() => {
     arrow(who, '#ffcf33', px(who), py(who));
   }
 
-  return { route, draw };
+  return { route, reach, nodes: all, draw };
 })();
