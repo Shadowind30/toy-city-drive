@@ -5,6 +5,7 @@ const VOLCANO = (() => {
   const CX = 7750, CY = 4950;
   const FOOT = 1150, RIM = 170, HIGH = 78;     // foot and crater radius, height of the rim (world units)
   const WALL = 1010;                           // nobody gets any closer than this
+  const TICKLE = 1040, SNEEZE = 900;           // on foot: where it starts to giggle, and where it sneezes whoever is there away
   const LAVA = 760;                            // how far from the middle the lava gets
   const EVERY = 3, LASTS = .5;               // hours of the city's day from one eruption to the next, and what it lasts
   const clamp = v => Math.max(0, Math.min(1, v)), ease = v => { const t = clamp(v); return t * t * (3 - 2 * t); };
@@ -141,10 +142,48 @@ const VOLCANO = (() => {
     const steam = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .3, depthWrite: false }), springs.length * 4);
     steam.frustumCulled = false; group.add(steam);
 
+    // It is ticklish. Two big eyes come out on the side where somebody climbs, and follow them.
+    const face = new THREE.Group(), white = new THREE.MeshBasicMaterial({ color: 0xf4f4f4 }), black = new THREE.MeshBasicMaterial({ color: 0x17141a }), lid = new THREE.MeshLambertMaterial({ color: 0x5a5255 });
+    const eyes = [-1, 1].map(side => {
+      const o = new THREE.Group(), ball = new THREE.SphereGeometry(2.6, 22, 16); o.position.x = side * 3.1; face.add(o);
+      o.add(new THREE.Mesh(ball, white)); const p = new THREE.Mesh(new THREE.SphereGeometry(1.15, 16, 12), black); o.add(p);
+      const l = new THREE.Mesh(new THREE.SphereGeometry(2.75, 22, 12, 0, Math.PI * 2, 0, Math.PI / 2), lid); o.add(l); return { p, l };
+    });
+    face.visible = false; group.add(face);
+    const puffMat = new THREE.MeshLambertMaterial({ color: 0xe9e4e2, transparent: true, opacity: .75, depthWrite: false }), BITS = 90, clouds = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), puffMat, BITS);
+    const bits = Array.from({ length: BITS }, () => ({ left: 0 })); let next = 0; clouds.frustumCulled = false; clouds.visible = false; group.add(clouds);
+    function puff(x, y, z, size = 1, speed = 0) {
+      const a = Math.random() * Math.PI * 2, b = Math.random() * 2 - .4;
+      Object.assign(bits[next = (next + 1) % BITS], { x, y, z, vx: Math.cos(a) * speed, vy: b * speed * .6 + 1, vz: Math.sin(a) * speed, size: size * (.7 + Math.random() * .6), left: 1 });
+    }
+    let watched = null, awake = 0, shut = 0;
+    // who: whom it looks at, or nothing; cross: about to sneeze, with its eyes screwed up
+    const watch = (who, cross) => { watched = who; if (cross) shut = .5; };
+    function blast(x, y, z) { for (let i = 0; i < 34; i++) puff(x, y + 1, z, 1.6, 9); shut = .9; }
+    function pull(dt) {
+      awake += ((watched ? 1 : 0) - awake) * (1 - Math.exp(-dt * (watched ? 9 : 3))); shut = Math.max(0, shut - dt);
+      face.visible = awake > .03;
+      if (watched) {
+        const a = Math.atan2(watched.z - z0, watched.x - x0), r = Math.max(790, Math.min(900, Math.hypot(watched.z - z0, watched.x - x0) * 10 - 105)), x = CX + Math.cos(a) * r, y = CY + Math.sin(a) * r;
+        face.position.set(wx(x), slope(x, y) + 1.6, wz(y)); face.rotation.y = Math.PI / 2 - a;
+        const d = Math.hypot(watched.x - face.position.x, watched.z - face.position.z), up = Math.atan2((watched.y || 0) + 1 - face.position.y, d);
+        for (const { p } of eyes) p.position.set(Math.sin(clock * 5) * .12, Math.sin(up) * 1.75, Math.cos(up) * 1.75);
+      }
+      face.scale.setScalar(Math.max(.01, awake * (1 + .08 * Math.sin(clock * 14) * awake)));
+      const want = shut > 0 ? Math.PI / 2 : -1.1 + .2 * Math.sin(clock * 3); for (const { l } of eyes) l.rotation.x += (want - l.rotation.x) * (1 - Math.exp(-dt * 16));
+      clouds.visible = bits.some(b => b.left > 0);
+      if (!clouds.visible) return;
+      bits.forEach((b, i) => {
+        if (b.left > 0) { b.left -= dt / 1.4; const k = Math.exp(-dt * 2); b.vx *= k; b.vy *= k; b.vz *= k; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; }
+        dummy.position.set(b.x || 0, b.y || 0, b.z || 0); dummy.rotation.set(i, i * 2, 0); dummy.scale.setScalar(b.left > 0 ? b.size * Math.sin(Math.min(1, b.left * 1.1) * Math.PI * .55) * (1.6 - b.left * .8) : .0001); dummy.updateMatrix(); clouds.setMatrixAt(i, dummy.matrix);
+      });
+      clouds.instanceMatrix.needsUpdate = true;
+    }
+
     let clock = 0, force = 0, was = false;
     // returns true at the moment an eruption begins
     function update(dt, hour) {
-      clock += dt;
+      clock += dt; pull(dt);
       const p = phase(hour), on = p >= 0, want = on ? Math.min(1, p * 8, (1 - p) * 5) : 0;
       force += (want - force) * (1 - Math.exp(-dt * 2));
       map.offset.y = (map.offset.y + dt * (.05 + .3 * force)) % 1;
@@ -175,8 +214,8 @@ const VOLCANO = (() => {
       const begins = on && !was; was = on;
       return begins;
     }
-    return { x: x0, z: z0, update, rocks, get force() { return force; }, get erupting() { return was; } };
+    return { x: x0, z: z0, update, watch, puff, blast, rocks, get force() { return force; }, get erupting() { return was; } };
   }
 
-  return { CX, CY, FOOT, WALL, LAVA, EVERY, LASTS, phase, cliff, ceiling, slope, ash, paint, build, make, view: [9200, 5000], springs };
+  return { CX, CY, FOOT, WALL, TICKLE, SNEEZE, LAVA, EVERY, LASTS, phase, cliff, ceiling, slope, ash, paint, build, make, view: [9200, 5000], springs };
 })();

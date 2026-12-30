@@ -73,7 +73,7 @@ Cross it by the bridges, wherever a road or the railway meets it.
 on by yourself when an airliner is next at the gate, as long as you wait near the desk on foot, and get off at the other airport.
 **The volcanic land:** south of the mountain an ash plain surrounds a volcano (🌋 on the map marks the viewpoint). It erupts every three
 hours of the city's clock, which is every three minutes, for half a minute. It is only a show: nobody can get up to the lava, and
-planes and helicopters are kept well above it.
+it is ticklish: whoever climbs it, or drives into its foot, is sneezed away into a hot spring or back on to the road, while planes and helicopters are kept well above it.
 **Riding along:** friends can share a car, all four of them, or a motorbike, which takes two. The first one in drives and the others are passengers; the next one takes over
 when the driver gets out.
 

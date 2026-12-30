@@ -330,6 +330,61 @@
   const volcano = VOLCANO.make(scene);
   let rumbleIn = 0;
   // the city's clock says when it erupts, so everybody sees it together
+  // ---------- the ticklish volcano ----------
+  // Whoever climbs it, or runs a car into its foot, is sneezed away: on foot into a hot spring, by car back on to the road round it.
+  let flung = null, tickled = false;
+  const fromCrater = o => Math.hypot(o.x - volcano.x, o.z - volcano.z) * 10;
+  function sneeze(o) {
+    const walks = o === ethan, a = Math.atan2(o.z - volcano.z, o.x - volcano.x); let to = null;
+    if (walks) to = VOLCANO.springs.map(([x, y]) => ({ x: MAP.wx(x), z: MAP.wz(y) })).sort((p, q) => Math.hypot(p.x - o.x, p.z - o.z) - Math.hypot(q.x - o.x, q.z - o.z))[0];
+    else for (let i = 0; i < 40 && !to; i++) {
+      const b = a + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * .07, p = { ...o, x: volcano.x + Math.cos(b) * 138, z: volcano.z + Math.sin(b) * 138, y: 0, yaw: -b };
+      if (!collide(p)) to = { x: volcano.x + Math.cos(b) * 138, z: volcano.z + Math.sin(b) * 138, yaw: -b };
+    }
+    if (!to) return;
+    flung = { o, walks, t: -1, from: { x: o.x, y: o.y || 0, z: o.z }, to, last: { x: o.x, z: o.z } };
+    o.v = 0; o.steer = 0; if (o.skew) o.skew = o.slick = 0; SFX.sniff();
+  }
+  // t runs from -1 to 0 while it draws its breath, then from 0 to 1 in the air
+  function fling(dt) {
+    const { o, walks, from, to, last } = flung, m = o.mesh, was = flung.t;
+    // put somewhere else in the meantime, by a game that starts or by the player
+    if (Math.hypot(o.x - last.x, o.z - last.z) > .5) { flung = null; m.rotation.set(0, o.yaw, 0); return false; }
+    flung.t += dt / (was < 0 ? 1 : 2.9);
+    const t = flung.t, look = Math.atan2(volcano.x - o.x, volcano.z - o.z);
+    volcano.watch(o, t < 0 && t > -.45);
+    if (t < 0) {
+      o.yaw += Math.atan2(Math.sin(look - o.yaw), Math.cos(look - o.yaw)) * (1 - Math.exp(-dt * 8));
+      const shake = (1 + t) * .16; m.position.set(o.x + (Math.random() - .5) * shake, o.y + Math.random() * shake, o.z + (Math.random() - .5) * shake); m.rotation.set(0, o.yaw, 0);
+      if (walks) ETHAN.pose(m, Math.sin(t * 30) * .5);
+      return true;
+    }
+    if (was < 0) { SFX.achoo(); volcano.blast(from.x, from.y, from.z); hint(I18N.t('achoo')); NET.send({ t: 'achoo', p: [from.x, from.y, from.z].map(v => +v.toFixed(2)) }); }
+    const k = Math.min(1, t), end = walks ? ground(to.x, to.z) : 0;
+    o.x = last.x = from.x + (to.x - from.x) * k; o.z = last.z = from.z + (to.z - from.z) * k;
+    o.y = from.y + (end - from.y) * k + 4 * 34 * k * (1 - k);
+    // it keeps facing the volcano, and tumbles over and over
+    const face = walks || k < .6 ? Math.atan2(volcano.x - o.x, volcano.z - o.z) : to.yaw; o.yaw += Math.atan2(Math.sin(face - o.yaw), Math.cos(face - o.yaw)) * (1 - Math.exp(-dt * 5));
+    const lift = walks ? 1.2 : .6, over = -Math.PI * 2 * (walks ? 3 : 2) * k * k * (3 - 2 * k), up = new THREE.Vector3(0, lift, 0);
+    m.rotation.set(over, o.yaw, 0, 'YXZ'); up.applyQuaternion(m.quaternion); m.position.set(o.x - up.x, o.y + lift - up.y, o.z - up.z);
+    if (walks) ETHAN.pose(m, Math.sin(t * 60) * 1.4);
+    if ((flung.puff = (flung.puff || 0) + dt) > .05) { flung.puff = 0; volcano.puff(o.x, o.y + 1, o.z, .7); }
+    if (k < 1) return true;
+    flung = null; o.v = 0; volcano.watch(null);
+    if (walks) { ethan.stride = ethan.swing = 0; ETHAN.pose(m, 0); bump(ethan); placeEthan(); SFX.splash(1); jets.splash(o.x, o.z, 40, 9, .8); for (let i = 0; i < 6; i++) volcano.puff(o.x, .8, o.z, .45, 3); }
+    else { o.yaw = to.yaw; o.y = 0; place(o); SFX.bump(1); for (let i = 0; i < 10; i++) volcano.puff(o.x, .5, o.z, .8, 5); }
+    snap = false; hint(I18N.t(walks ? 'blessYou' : 'blessCar'));
+    return true;
+  }
+  function tickle() {
+    const r = player === ethan && !pillion && (ethan.y || 0) > -1 && !transit.below(ethan) ? fromCrater(ethan) : 1e9;
+    if (flung || r > 1e8) { if (!flung && tickled) { tickled = false; volcano.watch(null); } return; }
+    if (r < VOLCANO.SNEEZE) return sneeze(ethan);
+    if (r < VOLCANO.TICKLE && !tickled) { tickled = true; SFX.giggle(); hint(I18N.t('tickles')); }
+    if (r > VOLCANO.TICKLE + 100 && tickled) { tickled = false; volcano.watch(null); }
+    if (tickled) volcano.watch(ethan);
+  }
+
   function runVolcano(dt) {
     const begins = volcano.update(dt, hour);
     if (!player) return;
@@ -489,17 +544,17 @@
         return (d && d.h - car.y > 4 && Math.abs(d.off) < d.half + 2) || VIADUCT.over(x, z) - car.y > 4;
       }));
       const inside = !winged && [-10, 0, 14, 26].some(d => covered(car.x + fx * d, car.z + fz * d, car.y));
-      const back = flying ? 34 : winged ? (who.heli ? 14 : 18) : inside ? 11 : walking ? 5.5 : who === digger ? 9 : under ? 9 : riding ? 16 : sailing ? 28 : lifted ? 24 : 11.5, ahead = walking ? 2.5 : 6;
+      const tossed = !!flung && flung.o === who && flung.t > 0, back = tossed ? 15 : flying ? 34 : winged ? (who.heli ? 14 : 18) : inside ? 11 : walking ? 5.5 : who === digger ? 9 : under ? 9 : riding ? 16 : sailing ? 28 : lifted ? 24 : 11.5, ahead = walking ? 2.5 : 6;
       // dragging up and down raises or lowers the camera on an arc round what it follows
-      const height = flying ? 13 : winged ? 6.5 : inside ? 5 : under ? 4.5 : walking ? 4.2 : who === digger ? 12.5 : riding ? 13 : sailing || lifted ? 17 : 8;
+      const height = tossed ? 4 : flying ? 13 : winged ? 6.5 : inside ? 5 : under ? 4.5 : walking ? (tickled ? 2.6 : 4.2) : who === digger ? 12.5 : riding ? 13 : sailing || lifted ? 17 : 8;
       const far = Math.hypot(back, height), angle = Math.max(.08, Math.min(1.4, Math.atan2(height, back) + tilt));
       const ex = car.x - fx * far * Math.cos(angle);
       let ez = car.z - fz * far * Math.cos(angle);
       const deep = inside && MOUNTAIN.inTunnel(ex * 10 + MAP.W / 2, car.z * 10 + MAP.H / 2);
       if (deep) ez = Math.max(MAP.wz(MOUNTAIN.CY) - 3.5, Math.min(MAP.wz(MOUNTAIN.CY) + 3.5, ez));
-      const want = new THREE.Vector3(ex, deep ? Math.min(MOUNTAIN.ROOF - 1.2, car.y + far * Math.sin(angle)) : Math.max(car.y + far * Math.sin(angle), ground(ex, ez) + (tilt < 0 ? 1.5 : 3)), ez);
-      const at = new THREE.Vector3(car.x + fx * ahead, car.y + (walking ? 1.3 : .8), car.z + fz * ahead);
-      const k = snap ? 1 : 1 - Math.exp(-dt * (drag ? 16 : 6));
+      const want = new THREE.Vector3(ex, deep ? Math.min(MOUNTAIN.ROOF - 1.2, car.y + far * Math.sin(angle)) : Math.max(car.y + far * Math.sin(angle), ground(ex, ez) + (tilt < 0 || walking && tickled ? 1.5 : 3)), ez);
+      const at = new THREE.Vector3(car.x + fx * ahead, car.y + (walking ? 1.3 : .8) + (walking && tickled && !tossed ? 3 : 0), car.z + fz * ahead);
+      const k = snap ? 1 : 1 - Math.exp(-dt * (drag || tossed ? 16 : 6));
       eye.lerp(want, k); look.lerp(at, k); snap = false;
       chase.position.copy(eye); chase.lookAt(look);
       return chase;
@@ -636,7 +691,7 @@
     // no driving on the wild mountainside
     const fwd = car.v < 0 ? -2 : 2;
     const nx = car.x + Math.sin(course) * fwd, nz = car.z + Math.cos(course) * fwd;
-    if (!inTunnel(nx, nz, car.y) && steep(nx, nz)) { car.x = wasX; car.z = wasZ; car.v = 0; }
+    if (!inTunnel(nx, nz, car.y) && steep(nx, nz)) { car.x = wasX; car.z = wasZ; car.v = 0; if (Math.abs(before) > 5 && !flung && VOLCANO.cliff(nx * 10 + MAP.W / 2, nz * 10 + MAP.H / 2)) sneeze(car); }
     // the nose may not go into the sea
     const nose = car.v < 0 ? -4 * CAR : 4 * CAR;
     if (inSea(car.x + Math.sin(car.yaw) * nose, car.z + Math.cos(car.yaw) * nose)) { car.x = wasX; car.z = wasZ; car.v = 0; }
@@ -1188,7 +1243,7 @@
   }
   function updateDoor() {
     updateSail(); updateLift(); updateCable(); updateTicket(); updateDig(); updateStop();
-    const ride = !player || racing() || inGame() || ferry.sailing || cranes.riding || cable.riding ? null : pillion ? (mayLeave(pillion) ? pillion : null) : player === ethan ? nearRide() : Math.abs(player.v) < 4 && !(isTrain(player) && player.y > 1) && !flying() && !(player === digger && site.busy) && !player.air ? player : null;
+    const ride = !player || flung || racing() || inGame() || ferry.sailing || cranes.riding || cable.riding ? null : pillion ? (mayLeave(pillion) ? pillion : null) : player === ethan ? nearRide() : Math.abs(player.v) < 4 && !(isTrain(player) && player.y > 1) && !flying() && !(player === digger && site.busy) && !player.air ? player : null;
     const text = !ride ? '' : player !== ethan || pillion ? I18N.t('getOff') : isRide(ride) ? I18N.t(ride.kind === 'bus' ? 'getOnBus' : 'getOnSub', { n: ride.kind === 'bus' ? ride.line.n + 1 : '' }) : taken(ride) ? I18N.t('rideWith', { name: nameOf(hostOf(ride)) })
       : ride === digger ? I18N.t('getOnDigger') : isTrain(ride) ? I18N.t('getOnTrain') : ride.heli ? I18N.t('getOnHeli') : ride.plane ? I18N.t('getOnPlane') : I18N.t(ride.jet ? 'getOnJet' : ride.info.bike ? 'getOnBike' : 'getOn', { name: ride.info.name });
     offer = ride;
@@ -1682,6 +1737,7 @@
     if (m.t === 'dig') { if (f.ride === digger && sound(m.d, 3) && Math.abs(m.d[2]) === 1 && site.canDig(m.d[0], m.d[1])) { site.begin(...m.d); if (player && Math.hypot(player.x - m.d[0], player.z - m.d[1]) < 60) SFX.scoop(m.d[2]); } return; }
     if (m.t === 'level') { if (f.ride === digger) site.level(); return; }
     if (m.t === 'soil') { if (from === 0) site.state = m.s; return; }
+    if (m.t === 'achoo') { if (sound(m.p, 3) && player) { volcano.blast(...m.p); if (Math.hypot(followed().x - m.p[0], followed().z - m.p[2]) < 200) SFX.achoo(); } return; }
     if (m.t === 'toy') { if (Number.isInteger(m.n) && m.n >= 0 && m.n < rooms.rooms.length) rooms.use(m.n, !!m.on); return; }
     if (m.t === 'air') return air.hear(m, from);
     if (m.t === 'jet') return jets.hear(m, from);
@@ -2044,6 +2100,8 @@
       } else if (ferry.sailing) {
         const port = ferry.step(dt);
         if (port) land(port); else standOnDeck();
+      } else if (flung && flung.o === player && fling(dt)) {
+        // on the way through the air
       } else if (player === ethan) { if (soccer.playing) soccer.drive(dt, keys); else walk(dt); } else if (player.heli) hover(player, dt); else if (player.plane) { if (!air.hold(player, dt)) fly(player, dt); } else if (player === digger) site.drive(dt, keys, digStop); else if (player.moto) moto.drive(dt, keys); else if (player.jet) jets.drive(dt, keys); else if (!isTrain(player)) {
         // on the grid nobody moves until the count is over
         if (duel.phase !== 'count') drive(player, dt);
@@ -2051,7 +2109,8 @@
       }
       if (!fleet.includes(player) && !$('lap').hidden) { stopLap(); showLap(false); }
       runDuel(dt); starChase.update(dt); moto.update(dt); soccer.update(dt); air.update(dt); jets.update(dt); hazards.update(dt);
-      updateDoor(); showSprint();
+      if (flung && flung.o !== player) flung = null;
+      tickle(); updateDoor(); showSprint();
       seatPeople(); movePets(dt);
       tellFriend(dt);
       recentre(dt);
