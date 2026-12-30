@@ -294,5 +294,12 @@ const ETHAN = (() => {
     arms.forEach((a, i) => { a.rotation.x = (i ? 1 : -1) * swing * .7; });
   }
 
-  return { people, make, pose, sit };
+  // in the water: `t` is a clock in seconds; the crawl when going somewhere, otherwise treading water
+  function swim(mesh, t, going) {
+    const { legs, arms } = mesh.userData;
+    legs.forEach((l, i) => { l.rotation.x = Math.sin(t * (going ? 11 : 4.5) + i * Math.PI) * (going ? .3 : .45); l.rotation.z = 0; });
+    arms.forEach((a, i) => { a.rotation.x = going ? -(t * 4.6 + i * Math.PI) % (Math.PI * 2) : -.9 + Math.sin(t * 3 + i * Math.PI) * .35; });
+  }
+
+  return { people, make, pose, sit, swim };
 })();

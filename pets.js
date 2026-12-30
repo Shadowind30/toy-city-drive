@@ -95,7 +95,7 @@ const PETS = (() => {
         while (trail.length > 1 && Math.hypot(owner.x - trail[1].x, owner.z - trail[1].z) > .5) trail.shift();
         const c = trail[0], heel = { x: c.x + Math.cos(owner.yaw) * 1.2, y: c.y, z: c.z - Math.sin(owner.yaw) * 1.2 };
         world.push(heel);
-        const spot = world.wet(heel.x, heel.z) || Math.hypot(heel.x - owner.x, heel.z - owner.z) > 4 ? c : heel;
+        const spot = (world.wet(heel.x, heel.z) && !world.wet(owner.x, owner.z)) || Math.hypot(heel.x - owner.x, heel.z - owner.z) > 4 ? c : heel;
         goal.set(spot.x, world.height(spot.x, spot.z, owner.y), spot.z);
       }
       if (hop < 1) {

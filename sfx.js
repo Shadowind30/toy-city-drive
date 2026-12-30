@@ -52,6 +52,8 @@ const SFX = (() => {
     bump(force) { noise(.18, 220, .25 + force * .5); tone(90, .15, { type: 'sine', vol: .3, to: 45 }); },
     door() { noise(.09, 900, .35); tone(180, .08, { type: 'sine', vol: .2 }); },
     step() { noise(.05, 1400, .12); },
+    splash(force) { noise(.45, 900, .15 + force * .3); noise(.7, 2200, .08 + force * .14, .08); },
+    paddle() { noise(.22, 800, .1); },
     horn() { tone(392, .35, { vol: .12 }); tone(494, .35, { vol: .12 }); },
     ship() { for (const when of [0, .9]) { tone(110, .7, { type: 'sawtooth', vol: .3, when }); tone(138, .7, { type: 'sawtooth', vol: .2, when }); } noise(3, 500, .12, .4); },
     whistle(vol = 1) { for (const f of [587, 698, 880]) tone(f, .8, { type: 'triangle', vol: .09 * vol, to: f * 1.03 }); noise(.8, 3000, .06 * vol); },
