@@ -64,15 +64,17 @@ const CROSSINGS = (() => {
 
     const circles = [];
     let clock = 0;
-    // head: how far along the line the train's front is; tail: its length; v: its speed; who: everybody who could be
+    // trains: how far along the line the front of each is (head), its length (tail) and its speed (v); who: everybody who could be
     // in the way, for no arm comes down on anyone, and those between the arms are let out.
-    function update(dt, head, tail, v, who) {
+    function update(dt, trains, who) {
       clock += dt; circles.length = 0;
-      const round = a => ((a % length) + length) % length, soon = Math.max(v ? 40 : 22, Math.abs(v) * 4);
+      const round = a => ((a % length) + length) % length;
       for (const c of meets) {
         // from the front on to the crossing, and from the crossing on to the rear
-        const before = round(c.d - head), after = round(head - c.d);
-        c.shut = after < tail + 5 || (v >= 0 && before < soon) || (v <= 0 && after < tail + soon);
+        c.shut = trains.some(({ head, tail, v }) => {
+          const before = round(c.d - head), after = round(head - c.d), soon = Math.max(v ? 40 : 22, Math.abs(v) * 4);
+          return after < tail + 5 || (v >= 0 && before < soon) || (v <= 0 && after < tail + soon);
+        });
         const near = c.shut ? who.filter(o => Math.hypot(o.x - c.x, o.z - c.z) < c.half + 16) : [];
         const flash = Math.floor(clock * 2.6) % 2;
         for (const g of c.sides) {

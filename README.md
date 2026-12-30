@@ -113,7 +113,7 @@ a missed one costs 3 seconds; an arrow shows the way to the next. `↻` puts the
 
 **Buses, subway and train stops:** on foot at a stop, a notice counts down to what comes next. Four bus lines (numbered and coloured on the map) run
 round the island and wait for whatever is on the road. The subway (🚇) is a loop with eight stations; each has a way in on either side of
-the street, so it is also a passage underneath. The train stops at six platforms (🚉) and drives itself until ▲ or ▼ is touched.
+the street, so it is also a passage underneath. Two trains stop at six platforms (🚉) and drive themselves until ▲ or ▼ is touched.
 
 **Riding the train:** get off your car, walk up to the train (it waits for you) and tap **Get on the train**. ▲ and ▼
 are the throttle and the brake or reverse; the track does the steering. Slow down to **Get off**.

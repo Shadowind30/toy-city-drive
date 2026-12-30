@@ -270,11 +270,13 @@ const TRANSIT = (() => {
     }
 
     // ---------- the train between its platforms ----------
-    const railLoop = { long: trackLength, stops: halts.map(h => h.d + g.half), top: () => 18, pull: 5, dwell: 8 }, railTable = timetable(railLoop), rail = { s: 0, v: 0, next: 0, hold: 0 };
-    let hands = true;    // whether it has to work out anew which stop comes next
-    // the train on its own: from where it is and how fast it goes to where it is next
-    function drive(dt, s, v) {
-      if (hands || Math.abs(((s - rail.s) % trackLength + trackLength * 1.5) % trackLength - trackLength / 2) > 1) { rail.hold = 0; rail.next = railLoop.stops.reduce((b, q, i) => { const d = q => ((q - s - .5) % trackLength + trackLength) % trackLength; return d(q) < d(railLoop.stops[b]) ? i : b; }, 0); hands = false; }
+    const railLoop = { long: trackLength, stops: halts.map(h => h.d + g.half), top: () => 18, pull: 5, dwell: 8 }, railTable = timetable(railLoop);
+    // A train on its own: from where it is and how fast it goes to where it is next. rail: its place in the timetable,
+    // to be worked out anew after anything else has moved it; room: how far ahead the other train is. One that has come
+    // too close behind the other stays a little longer at the platforms, so that they spread out again.
+    function drive(dt, rail, s, v, room) {
+      if (!rail.set || Math.abs(((s - rail.s) % trackLength + trackLength * 1.5) % trackLength - trackLength / 2) > 1) { rail.hold = 0; rail.next = railLoop.stops.reduce((b, q, i) => { const d = q => ((q - s - .5) % trackLength + trackLength) % trackLength; return d(q) < d(railLoop.stops[b]) ? i : b; }, 0); rail.set = true; }
+      if (rail.hold <= 0) rail.more = 6; else if (rail.hold <= dt && room < trackLength * .42 && rail.more > 0) { rail.more -= dt; rail.hold += dt; }
       rail.s = s; rail.v = Math.max(0, v); advance(rail, dt, railLoop, false); return rail;
     }
     const trainAt = (s, v) => Math.abs(v) < .5 ? halts.findIndex((_, i) => Math.abs(((railLoop.stops[i] - s) % trackLength + trackLength * 1.5) % trackLength - trackLength / 2) < 1.5) : -1;
@@ -295,10 +297,10 @@ const TRANSIT = (() => {
     }
     const clockText = s => { s = Math.ceil(s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
     // the notice: what comes here next
-    function notice(o, trainS, trainV) {
+    function notice(o, trains) {
       const t = I18N.t, say = (icon, place, s) => `${icon} ${place} · ${s > .5 ? clockText(s) : t('nowHere')}`;
       if (below(o)) { const h = halls.indexOf(hallOf(o)); return say('🚇', name(halls[h].key), Math.min(...subs.map(q => q.stop === h ? 0 : ((metroTable.comes[h] - clock - q.late) % metroTable.period + metroTable.period) % metroTable.period))); }
-      const halt = onPlatform(o); if (halt >= 0) return say('🚂', name(halts[halt].key), trainEta(halt, trainS, trainV));
+      const halt = onPlatform(o); if (halt >= 0) return say('🚂', name(halts[halt].key), Math.min(...trains.map(q => trainEta(halt, q.d, q.v))));
       const stop = stopNear(o); if (!stop) return '';
       const l = lines[stop.line], n = l.stops.indexOf(stop); return say('🚌 ' + (l.n + 1), name(stop.key), Math.min(...buses.filter(q => q.line === l).map(q => l.table.eta(q, n))));
     }
@@ -325,7 +327,7 @@ const TRANSIT = (() => {
     }
     update(0, null); runBuses(0, true, []); ready = true;
     return {
-      update, runBuses, circles, list, buses, subs, lines, halts, halls, ways, below, keep, DEEP, drive, release: () => { hands = true; }, ride, off, notice, way, take, camera, placeOf, onPlatform, trainAt, trainEta, railTable, metroTable,
+      update, runBuses, circles, list, buses, subs, lines, halts, halls, ways, below, keep, DEEP, drive, release: rail => { rail.set = false; }, ride, off, notice, way, take, camera, placeOf, onPlatform, trainAt, trainEta, railTable, metroTable,
       haltName: i => name(halts[i].key),
       solids: [...posts.map(p => ({ x: p.x, z: p.z, r: .18, y: p.y > 2 ? p.y : undefined })), ...ways.flatMap(w => w.solids)],
       get clock() { return clock; }, state: () => buses.map(q => [+q.s.toFixed(2), +q.v.toFixed(2), q.next, +q.hold.toFixed(2), +q.side.toFixed(2)]),
