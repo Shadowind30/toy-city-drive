@@ -1,6 +1,6 @@
 // Sound effects, all made on the spot with Web Audio, so there are no sound files.
 const SFX = (() => {
-  let ctx, out, hiss, engine, muted = false;
+  let ctx, out, hiss, engine, drizzle, muted = false;
   try { muted = localStorage.getItem('toycity:mute') === '1'; } catch {}
 
   // browsers only allow sound once the player has touched or pressed something
@@ -17,6 +17,9 @@ const SFX = (() => {
     osc.type = 'sawtooth'; low.type = 'lowpass'; low.frequency.value = 320; gain.gain.value = 0;
     osc.connect(low).connect(gain).connect(out); osc.start();
     engine = { osc, gain };
+    // the rain: hiss that never stops, turned up when it is needed
+    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(); drizzle = ctx.createGain(); drizzle.gain.value = 0;
+    s.buffer = hiss; s.loop = true; f.type = 'highpass'; f.frequency.value = 1500; s.connect(f).connect(drizzle).connect(out); s.start();
   }
   for (const t of ['pointerdown', 'keydown']) addEventListener(t, unlock, true);
   document.addEventListener('visibilitychange', () => { if (ctx) ctx[document.hidden ? 'suspend' : 'resume'](); });
@@ -49,6 +52,7 @@ const SFX = (() => {
       engine.osc.frequency.setTargetAtTime(45 + speed * 130, ctx.currentTime, .08);
       engine.gain.gain.setTargetAtTime(level * (.05 + speed * .09), ctx.currentTime, .12);
     },
+    rain(level) { if (drizzle) drizzle.gain.setTargetAtTime(level * .05, ctx.currentTime, .5); },
     bump(force) { noise(.18, 220, .25 + force * .5); tone(90, .15, { type: 'sine', vol: .3, to: 45 }); },
     door() { noise(.09, 900, .35); tone(180, .08, { type: 'sine', vol: .2 }); },
     step() { noise(.05, 1400, .12); },

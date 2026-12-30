@@ -74,7 +74,11 @@
   const sky = DAYNIGHT.make(scene, sun, hemi, glow);
   // the game starts at 8 in the morning and remembers the time
   const saved = parseFloat(store.get('time'));
-  let hour = saved >= 0 && saved < 24 ? saved : 8, saveIn = 0;
+  let hour = saved >= 0 && saved < 24 ? saved : 8, day = Math.max(0, Math.min(1e6, Math.floor(+store.get('day')) || 0)), saveIn = 0;
+  // `gone` hours later, or earlier; the day goes along
+  const passTime = gone => { const all = Math.max(0, day * 24 + hour + gone); day = Math.floor(all / 24); hour = all % 24; };
+  // where it snows instead of raining: the north, and high up
+  const coldAt = (x, z, y = 0) => z * 10 + MAP.H / 2 < -1500 || y > 45 ? 1 : 0;
 
   // how big things are drawn next to the buildings, and how much slower the smaller cars go
   const CAR = .6, MAN = .5, RAIL = .65, PLANE = .75, HELI = .7, LINER = .85, PACE = .75;
@@ -1610,7 +1614,7 @@
     if (!NET.on || (sendIn -= dt) > 0) return;
     sendIn = 1 / 15;
     // what runs on its own: the host keeps the time, the cable car, the cranes and the airliner, and the train is told by whoever runs it
-    if (NET.hosting || trains.some(q => q.conductor)) NET.send({ t: 'lines', ...(NET.hosting && { cable: +cable.clock.toFixed(3), hour: +hour.toFixed(5), cranes: cranes.clocks, liners: liners.map(l => l.state), sub: +transit.clock.toFixed(3), buses: transit.state() }), trains: trains.map(q => q.conductor ? [+q.d.toFixed(3), +q.v.toFixed(3), +q.waiting] : 0) });
+    if (NET.hosting || trains.some(q => q.conductor)) NET.send({ t: 'lines', ...(NET.hosting && { cable: +cable.clock.toFixed(3), hour: +hour.toFixed(5), day, cranes: cranes.clocks, liners: liners.map(l => l.state), sub: +transit.clock.toFixed(3), buses: transit.state() }), trains: trains.map(q => q.conductor ? [+q.d.toFixed(3), +q.v.toFixed(3), +q.waiting] : 0) });
     const who = picked;
     if (!player) return NET.send({ t: 'at', w: who, b: petPicked, n: -2 });
     const carried = pillion || (cable.riding ? cable.rider : isTrain(player) ? player : null), m = now ? now.mesh : ethan.mesh;
@@ -1665,7 +1669,7 @@
         if (sound(m.cranes, cranes.cranes.length)) cranes.followClocks(m.cranes);
         if (Array.isArray(m.liners)) liners.forEach((q, i) => { const l = m.liners[i]; if (sound(l, 5) && (l[0] === 0 || l[0] === 1)) q.follow(l); });
         transit.follow(m.sub, m.buses);
-        if (sound([m.hour], 1)) { const gap = ((m.hour - hour) % 24 + 36) % 24 - 12; hour = (hour + (Math.abs(gap) > .1 ? gap : gap * .2) + 24) % 24; }
+        if (sound([m.hour, m.day], 2) && m.hour >= 0 && m.hour < 24 && m.day >= 0 && m.day <= 1e6) { const gap = (Math.floor(m.day) - day) * 24 + m.hour - hour; passTime(Math.abs(gap) > .1 ? gap : gap * .2); }
       }
       if (Array.isArray(m.trains)) trains.forEach((q, i) => { const l = m.trains[i]; if (sound(l, 3) && Math.abs(l[1]) <= 28) followTrain(q, l); });
       return;
@@ -1961,17 +1965,21 @@
 
   // behind the menu the camera circles the city
   let prev = performance.now(), spin = 0, frames = 0;
+  const weather = WEATHER.make(scene, sun, hemi);   // after the city has been measured, or the clouds would count as buildings
   renderer.setAnimationLoop(now => {
     const real = Math.max(0, Math.min(1, (now - prev) / 1000)), dt = Math.min(.05, real); prev = now;
     // the clock follows real time even when frames are slow
-    hour = (hour + real / 60) % 24;
-    if ((saveIn -= real) < 0) { saveIn = 2; store.set('time', hour.toFixed(3)); }
-    const label = DAYNIGHT.text(hour);
-    if ($('clock').textContent !== label) $('clock').textContent = label;
+    passTime(real / 60);
+    if ((saveIn -= real) < 0) { saveIn = 2; store.set('time', hour.toFixed(3)); store.set('day', String(day)); }
     runTrains(dt); runCrossings(dt); runBuses(dt);
     const followed = pillion || (cable.riding ? cable.rider : ferry.sailing ? boat : cranes.riding ? rider : player);
     transit.update(dt, player ? followed : null); runVolcano(real);
-    sky.apply(player && transit.below(followed) ? 12 : hour, pillion ? (isRide(pillion) ? null : pillion) : player && player !== ethan && !player.plane && !ferry.sailing && !cranes.riding ? player : null, dt);
+    const under = !!player && transit.below(followed), skyNow = { time: day * 24 + hour, dt, below: under, menu: !player, cold: player ? coldAt(followed.x, followed.z, followed.y) : 0, sheltered: !!player && inTunnel(followed.x, followed.z, followed.y), sfx: SFX };
+    if ($('mini').hidden !== under) $('mini').hidden = under;   // the street map says nothing about a room under the ground
+    const label = WEATHER.text(skyNow.time, skyNow.cold, under);
+    if ($('clock').textContent !== label) $('clock').textContent = label;
+    sky.apply(under ? 12 : hour, pillion ? (isRide(pillion) ? null : pillion) : player && player !== ethan && !player.plane && !ferry.sailing && !cranes.riding ? player : null, dt, under ? 0 : WEATHER.at(skyNow.time).grey * .55 - .1);
+    weather.apply(skyNow);
     // tell the rider why the train will not move
     const stuck = isTrain(player) && player.conductor && player.waiting && (keys.up || keys.down);
     if (stuck && !wasWaiting) hint(I18N.t('blocked'));
@@ -2025,14 +2033,14 @@
       ring.visible = view === 'bird';
       marker.visible = view === 'bird' && (covered(followed.x, followed.z, followed.y || 0) || (followed === ethan && ethan.swims));
       if (marker.visible) marker.position.set(followed.x, 1, followed.z);
-      if (!chart.open) renderer.render(scene, aim(followed, dt));
+      if (!chart.open) { const cam = aim(followed, dt); weather.place(cam, view === 'bird' && cam === bird ? { x: followed.x, y: (followed.y || 0) + 12, z: followed.z, wide: Math.max(bird.right - bird.left, bird.top - bird.bottom) + 10 } : { x: cam.position.x * .5 + followed.x * .5, y: cam.position.y, z: cam.position.z * .5 + followed.z * .5 }, skyNow); renderer.render(scene, cam); }
     } else {
       runDuel(dt); starChase.update(dt); moto.update(dt); soccer.update(dt); air.update(dt); jets.update(dt); hazards.update(dt);   // the others may be racing
       seatPeople(); movePets(dt);
       tellFriend(dt);
       spin += dt * .08;
       chase.position.set(midX + Math.sin(spin) * 260, 170, MAP.wz(-100) + Math.cos(spin) * 260); chase.lookAt(midX, 0, MAP.wz(-100));
-      renderer.render(scene, chase);
+      weather.place(chase, chase.position, skyNow); renderer.render(scene, chase);
     }
     // the first picture takes the longest; once a second one is there, everything answers
     if (frames < 2 && ++frames === 2) LOADING.ready();
@@ -2041,5 +2049,5 @@
   // keeps the game installable and playable offline (not possible from a file:// page)
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
-  window.toycity = { transit, trains, get byHand() { return trains.some(q => q.byHand); }, volcano, site, moto, soccer, air, jets, chase: starChase, get hour() { return hour; }, set hour(h) { hour = h; }, get ticket() { return ticket; }, cpu, crossings, get pillion() { return pillion; }, hazards, keys, pet, crew, get friend() { return crew.find(f => f.linked) || crew[1]; }, get friendPet() { return this.friend.companion; }, bodyOf, nameOf, lookOf, duel, race, cable, chart, get camera() { return { swing, tilt, panX, panZ }; }, liners, topAt, scene, planes, surface, cranes, setTarget, get path() { return path; }, ferry, train: trains[0], get trainD() { return trains[0].d; }, get conductor() { return trains[0].conductor; }, setTrain: f => { trains[0].d = f * trackLength; trains[1].d = along(trains[0].d + trackLength / 2); }, get player() { return player; }, inSea, ground, wagons: trains[0].wagons, get hour() { return hour; }, setTime: h => { hour = h; }, fleet, ethan, solids, onRoad };
+  window.toycity = { weather, get day() { return day; }, set day(d) { day = d; }, transit, trains, get byHand() { return trains.some(q => q.byHand); }, volcano, site, moto, soccer, air, jets, chase: starChase, get hour() { return hour; }, set hour(h) { hour = h; }, get ticket() { return ticket; }, cpu, crossings, get pillion() { return pillion; }, hazards, keys, pet, crew, get friend() { return crew.find(f => f.linked) || crew[1]; }, get friendPet() { return this.friend.companion; }, bodyOf, nameOf, lookOf, duel, race, cable, chart, get camera() { return { swing, tilt, panX, panZ }; }, liners, topAt, scene, planes, surface, cranes, setTarget, get path() { return path; }, ferry, train: trains[0], get trainD() { return trains[0].d; }, get conductor() { return trains[0].conductor; }, setTrain: f => { trains[0].d = f * trackLength; trains[1].d = along(trains[0].d + trackLength / 2); }, get player() { return player; }, inSea, ground, wagons: trains[0].wagons, get hour() { return hour; }, setTime: h => { hour = h; }, fleet, ethan, solids, onRoad };
 })();

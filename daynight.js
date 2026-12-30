@@ -34,7 +34,7 @@ const DAYNIGHT = (() => {
     scene.add(beam);
 
     // hour is 0..24; car is the one being driven, or null
-    function apply(hour, car, dt) {
+    function apply(hour, car, dt, gloom = 0) {
       let i = 0;
       while (hour >= KEYS[i + 1][0]) i++;
       const p = KEYS[i], q = KEYS[i + 1], t = (hour - p[0]) / (q[0] - p[0]);
@@ -46,10 +46,15 @@ const DAYNIGHT = (() => {
       if (hour >= DAWN && hour < DUSK) {
         const d = (hour - DAWN) / (DUSK - DAWN) * Math.PI;
         sun.position.set(Math.cos(d) * 130, 35 + Math.sin(d) * 115, 60);
-      } else sun.position.set(-50, 140, -40);
+      } else {
+        const d = ((hour - DUSK + 24) % 24) / (24 - DUSK + DAWN) * Math.PI;
+        sun.position.set(Math.cos(d) * 110, 60 + Math.sin(d) * 85, 50);
+      }
+      // the light dips while one takes over from the other
+      sun.intensity *= Math.min(1, .15 + 2.5 * Math.min(Math.abs(hour - DAWN), Math.abs(hour - DUSK)));
 
-      // 0 by day, 1 at night, fading over dawn and dusk
-      const night = Math.max(0, Math.min(1, hour < 12 ? (6.75 - hour) / 1.25 : (hour - 18) / 1.5));
+      // 0 by day, 1 at night, fading over dawn and dusk; under heavy clouds the lamps come on too
+      const night = Math.max(gloom, Math.min(1, hour < 12 ? (6.75 - hour) / 1.25 : (hour - 18) / 1.5));
       for (const m of glow) m.emissive.setHex(0xffc860).multiplyScalar(night);
       beam.visible = night > 0; beamMat.opacity = .16 * night; beam.rotation.y += dt * .9;
 
@@ -63,10 +68,5 @@ const DAYNIGHT = (() => {
     return { apply };
   }
 
-  const text = hour => {
-    const m = Math.floor(hour * 60) % 1440;
-    return (hour >= DAWN && hour < DUSK ? '☀️ ' : '🌙 ') + String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
-  };
-
-  return { make, text };
+  return { make, DAWN, DUSK };
 })();
