@@ -209,6 +209,8 @@ const TRANSIT = (() => {
       for (const e of [-1, 1]) put(o, box(.25, 1.1, 4.2), 0x2f6fd0, e * 1.5, .55, -.2); put(o, box(3.25, 1.1, .25), 0x2f6fd0, 0, .55, -2.2);
       for (const e of [-1, 1]) for (const f of [-2.1, 1.7]) put(o, rod(.08, 2.9), 0xe9e9ee, e * 1.5, 1.45, f); put(o, box(3.6, .14, 4.4), 0x2f6fd0, 0, 2.95, -.2);
       const m = label('🚇 ' + 'AB'[n], '#2f6fd0', '#ffffff', 160, 64, 44), side = mat(0x2f6fd0); put(o, box(2.6, .9, .1), [side, side, side, side, m, m], 0, 3.45, 2);
+      // a sign high enough to be found from down the street
+      const tall = label('🚇', '#2f6fd0', '#ffffff', 128, 128, 88); put(o, rod(.12, 8), 0xe9e9ee, 0, 4, -2.35); put(o, box(3, 3, .2), [side, side, side, side, tall, tall], 0, 9, -2.35); put(o, box(.2, 3, 3), [tall, tall, side, side, side, side], 0, 9, -2.35);
       return { x, z, hall: i, n, solids: [{ x: x - 1.5, z: z - .2, hx: .15, hz: 2.1 }, { x: x + 1.5, z: z - .2, hx: .15, hz: 2.1 }, { x, z: z - 2.2, hx: 1.6, hz: .15 }] };
     }));
     function subwayCars() {

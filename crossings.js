@@ -30,18 +30,26 @@ const CROSSINGS = (() => {
     const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
     const posts = [];
     const rails = MAP.railCurve().getSpacedPoints(2400).map(v => [MAP.wx(v.x), MAP.wz(v.z)]);
-    const onRail = (x, z) => rails.some(([a, b]) => Math.hypot(a - x, b - z) < 2.4);
+    const onRail = (x, z, room) => rails.some(([a, b]) => Math.hypot(a - x, b - z) < room);
     for (const c of meets) {
       c.sides = [1, -1].map(s => {
         // whoever comes from this side drives along (fx, fz), over the track
         const fx = -c.rx * s, fz = -c.rz * s, side = { down: 0, arms: [], lamps: [], circles: [], out: [-fx, -fz] };
+        // Both arms stand level with one another, or a car could weave between them: as near the track as they can without the
+        // posts being on another road, or a post or its arm in the way of the train.
+        const spot = (hand, away, wider) => [c.x - fx * away - fz * hand * (c.half + .9 + wider), c.z - fz * away + fx * hand * (c.half + .9 + wider)];
+        const clear = (hand, away, wider, roads) => {
+          const [x, z] = spot(hand, away, wider);
+          if ((roads && onRoad(x, z)) || onRail(x, z, 3.5)) return false;
+          for (let i = 1; i <= c.half + .8 + wider; i++) if (onRail(x + fz * hand * i, z - fx * hand * i, 2.7)) return false;
+          return true;
+        };
+        const wide = (hand, away, roads) => [0, 1, 2, 3, 4, 5].find(w => clear(hand, away, w, roads));
+        const backs = Array.from({ length: 34 }, (_, i) => 4.6 / c.skew + i / 2), fits = roads => backs.find(b => wide(1, b, roads) !== undefined && wide(-1, b, roads) !== undefined);
+        const strict = fits(true), away = strict ?? fits(false) ?? backs[0]; side.back = away;
         for (const hand of [1, -1]) {
           const ox = -fz * hand, oz = fx * hand;       // from the middle of the road to this post
-          const spot = ([away, wider]) => [c.x - fx * away + ox * (c.half + .9 + wider), c.z - fz * away + oz * (c.half + .9 + wider)];
-          // a little further back or out where the usual place is in the way of another road
-          const tries = []; for (let wider = 0; wider <= 5; wider++) for (let back = 0; back <= 9; back++) tries.push([4.6 / c.skew + back, wider]);
-          tries.sort((a, b) => a[0] + a[1] * 1.5 - b[0] - b[1] * 1.5);
-          const at = tries.find(t => !onRoad(...spot(t)) && !onRail(...spot(t))) || tries.find(t => !onRoad(...spot(t))) || tries[0], [px, pz] = spot(at), y = ground(px, pz);
+          const wider = wide(hand, away, strict !== undefined) ?? 0, [px, pz] = spot(hand, away, wider), y = ground(px, pz);
           const g = new THREE.Group(); g.position.set(px, y, pz); g.rotation.y = Math.atan2(-fx, -fz); scene.add(g);
           put(g, new THREE.CylinderGeometry(.16, .2, 4.4, 10), white, 0, 2.2, 0);
           put(g, box(.8, 1, .7), dark, 0, .5, 0);
@@ -49,7 +57,7 @@ const CROSSINGS = (() => {
           put(g, box(1.5, .55, .12), dark, 0, 3, .2);
           for (const x of [-.42, .42]) { const l = put(g, new THREE.CylinderGeometry(.2, .2, .12, 12), off, x, 3, .3); l.rotation.x = Math.PI / 2; side.lamps.push(l); }
           // the arm, as far as the middle of the road
-          const arm = new THREE.Group(), reach = c.half + .8 + at[1];
+          const arm = new THREE.Group(), reach = c.half + .8 + wider;
           arm.position.set(px, y + POST, pz); arm.rotation.y = Math.atan2(oz, -ox); scene.add(arm);
           const parts = 7;
           for (let i = 0; i < parts; i++) put(arm, box(reach / parts, .24, .16), i % 2 ? white : red, (i + .5) * reach / parts, 0, 0);
@@ -75,12 +83,12 @@ const CROSSINGS = (() => {
           const before = round(c.d - head), after = round(head - c.d), soon = Math.max(v ? 40 : 22, Math.abs(v) * 4);
           return after < tail + 5 || (v >= 0 && before < soon) || (v <= 0 && after < tail + soon);
         });
-        const near = c.shut ? who.filter(o => Math.hypot(o.x - c.x, o.z - c.z) < c.half + 16) : [];
+        const near = c.shut ? who.filter(o => Math.hypot(o.x - c.x, o.z - c.z) < c.half + 24) : [];
         const flash = Math.floor(clock * 2.6) % 2;
         for (const g of c.sides) {
           const away = o => g.circles.reduce((d, q) => Math.min(d, Math.hypot(o.x - q.x, o.z - q.z)), Infinity);
           const inside = o => (o.x - g.circles[0].x) * g.out[0] + (o.z - g.circles[0].z) * g.out[1] < 0 && (o.x - c.x) * g.out[0] + (o.z - c.z) * g.out[1] > -1;
-          const leaving = near.some(o => inside(o) && away(o) < 4.6 / c.skew + 1.5), under = g.down < 1 && near.some(o => away(o) < 3);
+          const leaving = near.some(o => inside(o) && away(o) < g.back + 1.5), under = g.down < 1 && near.some(o => away(o) < 3);
           const want = c.shut && !leaving ? 1 : 0;
           if (!(want && under)) g.down = Math.max(0, Math.min(1, g.down + (want ? dt : -dt) / SECS));
           for (const a of g.arms) a.rotation.z = (1 - g.down) * 1.4;

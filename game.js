@@ -248,7 +248,7 @@
     close: q => { const o = player ? followed() : null; return !o || (view === 'bird' ? Math.hypot(q.x - o.x, q.z - o.z) < 400 : Math.hypot(q.x - o.x, q.z - o.z) < 230); },
   });
   solids.push(...transit.solids);
-  for (const w of transit.ways) for (const dx of [-3, 0, 3]) for (const dz of [-3, 0, 3]) { const i = Math.floor((w.z + dz - edge.z0) / CELL) * cols + Math.floor((w.x + dx - edge.x0) / CELL); tops[i] = Math.max(tops[i], 4); }
+  for (const w of transit.ways) for (const dx of [-3, 0, 3]) for (const dz of [-3, 0, 3]) { const i = Math.floor((w.z + dz - edge.z0) / CELL) * cols + Math.floor((w.x + dx - edge.x0) / CELL); tops[i] = Math.max(tops[i], 11); }
   const runBuses = dt => transit.runBuses(dt, leads(), [...fleet, player === ethan && !pillion && ethan, ...afoot(), ...planes.filter(q => q.y < 4)].filter(Boolean));
   let bellIn = 0;
   function runCrossings(dt) {
