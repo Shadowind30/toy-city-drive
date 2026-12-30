@@ -74,17 +74,17 @@ button{font:inherit;font-weight:800;border:0;cursor:pointer;color:#23304a;backgr
 #roomQr{width:180px;height:180px;border-radius:12px;margin:10px auto 14px;display:block;image-rendering:pixelated;background:#fff}
 #cars button:disabled{opacity:.45}
 #lap{position:fixed;right:calc(8px + env(safe-area-inset-right));top:calc(98px + env(safe-area-inset-top));padding:6px 10px;border-radius:10px;background:#14233ab3;color:#fff;font-weight:800;font-size:15px;line-height:1.4;text-align:right;white-space:pre-line;font-variant-numeric:tabular-nums;pointer-events:none}
-#duel,#moto,#pen,#chase{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(172px + env(safe-area-inset-bottom));width:min(340px,calc(100vw - 24px));padding:12px;border-radius:18px;background:#14233ae6;color:#fff;text-align:center;font-size:15px;line-height:1.5;white-space:pre-line}
-#duelStart,#motoStart,#penStart,#chaseStart{display:flex;gap:8px;margin-top:10px}
-#duelStart[hidden],#motoStart[hidden],#penStart[hidden],#chaseStart[hidden]{display:none}
-#duelStart button,#motoStart button,#penStart button,#chaseStart button{flex:1;min-height:52px;background:#ffcf33;font-size:16px}
+#duel,#moto,#pen,#air,#chase{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(172px + env(safe-area-inset-bottom));width:min(340px,calc(100vw - 24px));padding:12px;border-radius:18px;background:#14233ae6;color:#fff;text-align:center;font-size:15px;line-height:1.5;white-space:pre-line}
+#duelStart,#motoStart,#penStart,#airStart,#chaseStart{display:flex;gap:8px;margin-top:10px}
+#duelStart[hidden],#motoStart[hidden],#penStart[hidden],#airStart[hidden],#chaseStart[hidden]{display:none}
+#duelStart button,#motoStart button,#penStart button,#airStart button,#chaseStart button{flex:1;min-height:52px;background:#ffcf33;font-size:16px}
 #duelQuit{position:fixed;right:calc(8px + env(safe-area-inset-right));top:calc(156px + env(safe-area-inset-top));min-height:44px;padding:0 12px;font-size:13px}
-#starHud,#motoHud,#penHud{position:fixed;right:calc(8px + env(safe-area-inset-right));top:calc(98px + env(safe-area-inset-top));max-width:200px;padding:8px 10px;border-radius:12px;background:#14233acc;color:#fff;font-size:14px;line-height:1.35;text-align:right;font-variant-numeric:tabular-nums}
-#starHud[hidden],#motoHud[hidden],#penHud[hidden]{display:none}
-#starHud b,#motoHud b,#penHud b{display:block}
-#starTime,#motoTime,#penTime{color:#ffcf33;font-size:16px}
-#starScore,#motoScore,#penScore{margin:3px 0 6px;font-size:13px;white-space:pre}
-#starQuit,#motoQuit,#penQuit{min-height:36px;padding:0 10px;font-size:12px}
+#starHud,#motoHud,#penHud,#airHud{position:fixed;right:calc(8px + env(safe-area-inset-right));top:calc(98px + env(safe-area-inset-top));max-width:200px;padding:8px 10px;border-radius:12px;background:#14233acc;color:#fff;font-size:14px;line-height:1.35;text-align:right;font-variant-numeric:tabular-nums}
+#starHud[hidden],#motoHud[hidden],#penHud[hidden],#airHud[hidden]{display:none}
+#starHud b,#motoHud b,#penHud b,#airHud b{display:block}
+#starTime,#motoTime,#penTime,#airTime{color:#ffcf33;font-size:16px}
+#starScore,#motoScore,#penScore,#airScore{margin:3px 0 6px;font-size:13px;white-space:pre}
+#starQuit,#motoQuit,#penQuit,#airQuit{min-height:36px;padding:0 10px;font-size:12px}
 #count{position:fixed;z-index:7;left:0;right:0;top:30%;text-align:center;font-size:min(34vw,170px);line-height:1;font-weight:900;font-style:italic;color:#ffcf33;-webkit-text-stroke:3px #14233a;text-shadow:0 8px 0 #0004;pointer-events:none}
 #count.go{color:#5be36f}
 #count.word{font-size:min(17vw,90px)}
@@ -99,9 +99,9 @@ button{font:inherit;font-weight:800;border:0;cursor:pointer;color:#23304a;backgr
 #cars button{position:relative}
 #cars button.shared::after{content:'👥';position:absolute;top:6px;right:8px;font-size:18px}
 @media (max-width:480px){#people{gap:7px}#people button{padding:4px 2px 8px}#people span{font-size:12px}}
-#duelRivals,#motoRivals,#penRivals,#chaseRivals{display:flex;gap:8px;margin-top:10px}
-#duelRivals[hidden],#motoRivals[hidden],#penRivals[hidden],#chaseRivals[hidden]{display:none}
-#duelRivals button,#motoRivals button,#penRivals button,#chaseRivals button{flex:1;min-height:44px;font-size:14px;padding:0 6px}
+#duelRivals,#motoRivals,#penRivals,#airRivals,#chaseRivals{display:flex;gap:8px;margin-top:10px}
+#duelRivals[hidden],#motoRivals[hidden],#penRivals[hidden],#airRivals[hidden],#chaseRivals[hidden]{display:none}
+#duelRivals button,#motoRivals button,#penRivals button,#airRivals button,#chaseRivals button{flex:1;min-height:44px;font-size:14px;padding:0 6px}
 #ticket:disabled{opacity:1;color:#14233a}
 #dig:disabled{opacity:.55}
 #level{left:auto;transform:none;right:12px;bottom:auto;top:calc(104px + env(safe-area-inset-top));background:#fff;min-height:44px;padding:0 14px;font-size:14px}
@@ -122,17 +122,17 @@ button{font:inherit;font-weight:800;border:0;cursor:pointer;color:#23304a;backgr
   #door{bottom:calc(18px + env(safe-area-inset-bottom))}
   #sail,#ticket,#dig,#cable{bottom:calc(78px + env(safe-area-inset-bottom))}
   #lift,#cableBack{bottom:calc(138px + env(safe-area-inset-bottom))}
-  #duel,#moto,#pen,#chase{bottom:calc(80px + env(safe-area-inset-bottom))}
+  #duel,#moto,#pen,#air,#chase{bottom:calc(80px + env(safe-area-inset-bottom))}
   #hint{top:calc(60px + env(safe-area-inset-top));left:calc(262px + env(safe-area-inset-left));right:calc(112px + env(safe-area-inset-right))}
 }
 @media (max-height:560px) and (min-width:740px){
   #dig{left:calc(50% + 66px);transform:none;bottom:calc(18px + env(safe-area-inset-bottom))}
 }
 @media (max-height:560px){
-  #starHud,#motoHud,#penHud{line-height:1.2;padding:5px 9px}
-  #starHud b,#motoHud b,#penHud b{display:inline;font-size:13px;margin-left:6px}
-  #starScore,#motoScore,#penScore{margin:1px 0 3px;font-size:12px}
-  #starQuit,#motoQuit,#penQuit{min-height:28px}
+  #starHud,#motoHud,#penHud,#airHud{line-height:1.2;padding:5px 9px}
+  #starHud b,#motoHud b,#penHud b,#airHud b{display:inline;font-size:13px;margin-left:6px}
+  #starScore,#motoScore,#penScore,#airScore{margin:1px 0 3px;font-size:12px}
+  #starQuit,#motoQuit,#penQuit,#airQuit{min-height:28px}
 }
 /* clear of the score of a star chase */
 #starHud:not([hidden]) ~ #hint,#motoHud:not([hidden]) ~ #hint,#penHud:not([hidden]) ~ #hint{top:auto;bottom:calc(112px + env(safe-area-inset-bottom))}
@@ -151,3 +151,13 @@ button{font:inherit;font-weight:800;border:0;cursor:pointer;color:#23304a;backgr
   #power{bottom:calc(96px + env(safe-area-inset-bottom))}
   #penHud:not([hidden]) ~ #hint{bottom:auto;top:calc(60px + env(safe-area-inset-top));right:calc(224px + env(safe-area-inset-right))}
 }
+/* plane races */
+#airRoutes{margin-top:10px}
+#airRoutes[hidden],#airArrow[hidden]{display:none}
+#airRoutes button{width:100%;min-height:44px;font-size:15px}
+#air{line-height:1.4}
+#airArrow{position:fixed;left:50%;top:calc(100px + env(safe-area-inset-top));margin-left:-27px;width:54px;height:54px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:#14233ab3;color:#ffcf33;pointer-events:none}
+#airWay{font-style:normal;font-size:30px;line-height:1;will-change:transform}
+#airUp{position:absolute;left:100%;margin-left:6px;font-size:28px;color:#fff;text-shadow:0 0 4px #14233a}
+@media (max-width:480px) and (min-height:561px){#airArrow{top:calc(262px + env(safe-area-inset-top))}}
+#air:not([hidden]) ~ #flight{display:none}

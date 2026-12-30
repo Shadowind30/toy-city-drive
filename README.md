@@ -104,6 +104,10 @@ the jump. In the orange paddock you can start a race of 3 or 5 laps with friends
 into the yellow circle to start a shoot-out of 3 or 5 kicks each: one player meets the computer, two meet each other, four play two against two.
 Aim with the arrows, hold ⚽ (or Space) and let go in the green; in goal, dive with ◀ ▶, and ▲ for the high ones. A tie goes to sudden death.
 
+**Plane races:** seven racing planes stand beside the southern runway (🛩 on the map). Get in one there and pick a route (city sprint, snow run,
+fire and rock, grand island tour), 1 or 3 laps, and friends, the computer's pilots or both. The race starts in the air. A ring gives a boost,
+a missed one costs 3 seconds; an arrow shows the way to the next. `↻` puts the plane back on the route.
+
 **Cranes:** every dock has one, busy shifting a container. Stop on the yellow ring on the pier and tap **Crane ride**
 (`G`) to be lifted and swung over the sea.
 
@@ -124,7 +128,7 @@ Android / desktop Chrome: browser menu → Install app (or Add to Home screen). 
 
 ## Files
 
-`map.js` the original rug, `city.js` the districts around it, `country.js` the countryside, `volcano.js` the volcanic land, `stars.js` the star chase, `motocross.js` the motocross course and its bikes, `football.js` the football ground and penalties, `digger.js` the digging ground and its excavator, `ferry.js` the coastline, docks and ferries, `net.js` the connection between the devices, `nav.js` minimap and routes, `sfx.js` sounds, `airports.js` the airports and plane model, `mountain.js` the mountain and its race course, `westside.js` the western districts and cable car, `river.js` the river and bridges, `cranes.js` the dock cranes, `viaduct.js` the elevated highway and rail, `cars.js` the ten cars and four motorbikes, `pets.js` the pets, `crossings.js` the barriers at the level crossings, `rivals.js` the computer's drivers, `hazards.js` the oil and rocks of a race, `ethan.js` the walking characters, `daynight.js` the clock and lighting, `game.js` driving, cameras and menus.
+`map.js` the original rug, `city.js` the districts around it, `country.js` the countryside, `volcano.js` the volcanic land, `stars.js` the star chase, `motocross.js` the motocross course and its bikes, `football.js` the football ground and penalties, `airrace.js` the plane races, `digger.js` the digging ground and its excavator, `ferry.js` the coastline, docks and ferries, `net.js` the connection between the devices, `nav.js` minimap and routes, `sfx.js` sounds, `airports.js` the airports and plane model, `mountain.js` the mountain and its race course, `westside.js` the western districts and cable car, `river.js` the river and bridges, `cranes.js` the dock cranes, `viaduct.js` the elevated highway and rail, `cars.js` the ten cars and four motorbikes, `pets.js` the pets, `crossings.js` the barriers at the level crossings, `rivals.js` the computer's drivers, `hazards.js` the oil and rocks of a race, `ethan.js` the walking characters, `daynight.js` the clock and lighting, `game.js` driving, cameras and menus.
 3D rendering by [three.js](https://threejs.org) r160 (MIT), vendored in `vendor/` along with PeerJS and qrcode-generator (both MIT).
 
 `sw.js` lists the files saved for offline play; add new files there.

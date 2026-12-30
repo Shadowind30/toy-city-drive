@@ -271,6 +271,12 @@
     mesh.position.set(home.x, 0, home.z); mesh.rotation.set(0, home.yaw, 0, 'YXZ');
     return { plane: true, heli, landed: true, info: { speed: heli ? 30 : 75 }, mesh, home, x: home.x, y: 0, z: home.z, yaw: home.yaw, v: 0, steer: 0 };
   });
+  const racers = AIRRACE.homes().map(home => {
+    const mesh = AIRPORTS.plane(home.color); mesh.scale.setScalar(PLANE); scene.add(mesh);
+    mesh.position.set(home.x, 0, home.z); mesh.rotation.set(0, home.yaw, 0, 'YXZ');
+    return { plane: true, heli: false, landed: true, info: { speed: 75, name: home.name }, mesh, home: { x: home.x, z: home.z, yaw: home.yaw }, x: home.x, y: 0, z: home.z, yaw: home.yaw, v: 0, steer: 0 };
+  });
+  planes.push(...racers);
   // planes on the ground are in the way of everything else
   const site = DIGGER.make(scene, CAR), digger = site.q;
   solids.push(...site.solids);
@@ -339,7 +345,9 @@
     if (keys.up) q.v += 17 * dt;
     else if (keys.down) q.v -= 22 * dt;
     else if (!air) q.v -= Math.sign(q.v) * Math.min(Math.abs(q.v), 7 * dt);
-    q.v = Math.max(air ? 30 : -8, Math.min(q.info.speed, q.v));
+    // a ring in a race gives a push, which wears off again
+    if (q.boost > 0) q.v += 30 * dt;
+    q.v = Math.max(air ? 30 : -8, Math.min(q.boost > 0 ? q.info.speed * 1.25 : Math.max(q.info.speed, q.fast - 25 * dt || 0), q.v)); q.fast = q.v;
     const want = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
     q.steer += (want - q.steer) * (1 - Math.exp(-dt * 6));
     q.yaw += q.steer * (air ? .95 : 1.4 * Math.max(-1, Math.min(1, q.v / 12))) * dt;
@@ -870,7 +878,7 @@
     scene, solids, CAR, get crew() { return crew; }, t: I18N.t, hint: s => hint(s), sfx: SFX, name: f => nameOf(f), inUse, write: (id, text) => write(id, text),
     player: () => player, me: () => NET.me, online: () => NET.on, leads, send: (m, seat) => NET.send(m, seat),
     yard: () => [...(player && player.moto && moto.atYard(player) ? [NET.me] : []), ...crew.filter(f => f.here && !NET.quietOf(f.seat) && f.ride && f.ride.moto && moto.atYard(f.ride)).map(f => f.seat)],
-    linked: () => crew.filter(f => f.linked), busy: () => racing() || starChase.playing, mayStart: () => $('result').hidden && !pillion && (player === ethan || !!player.moto),
+    linked: () => crew.filter(f => f.linked), busy: () => racing() || inGame(), mayStart: () => $('result').hidden && !pillion && (player === ethan || !!player.moto),
     ready() { $('result').hidden = true; closeChart(); clearKeys(); snap = true; },
     hide(id, on) { if ($(id).hidden !== on) $(id).hidden = on; },
     count(word, look) { $('count').className = look; $('count').hidden = false; write('count', word); },
@@ -880,7 +888,25 @@
     anyoneNear: (q, d) => [player, ...crew.filter(f => f.here)].some(o => o && Math.hypot(o.x - q.x, o.z - q.z) < d),
     parked: q => { if (NET.on) NET.send({ t: 'park', n: vehicles.indexOf(q), p: poseOf(q) }); },
   });
-  const inGame = () => starChase.playing || moto.playing || soccer.playing;
+  const inGame = () => starChase.playing || moto.playing || soccer.playing || air.playing;
+
+  // ---------- plane races ----------
+  const air = AIRRACE.make({
+    scene, planes: racers, ground, park, get crew() { return crew; }, t: I18N.t, hint: s => hint(s), sfx: SFX, name: f => nameOf(f), inUse, write: (id, text) => write(id, text),
+    player: () => player, me: () => NET.me, online: () => NET.on, leads, send: (m, seat) => NET.send(m, seat),
+    yard: () => [...(player && player.plane && !player.heli && air.atYard(player) ? [NET.me] : []), ...crew.filter(f => f.here && !NET.quietOf(f.seat) && f.ride && f.ride.plane && !f.ride.heli && air.atYard(f.ride)).map(f => f.seat)],
+    linked: () => crew.filter(f => f.linked), busy: () => racing() || inGame(), mayStart: () => $('result').hidden && !pillion && (player === ethan || (!!player.plane && !player.heli)),
+    ready() { $('result').hidden = true; closeChart(); clearKeys(); told = true; snap = true; },
+    hide(id, on) { if ($(id).hidden !== on) $(id).hidden = on; },
+    count(word, look) { $('count').className = look; $('count').hidden = false; write('count', word); },
+    result(title, lines, open) { write('resultTitle', title); write('resultTimes', lines); if (open) $('result').hidden = false; },
+    point(turn, up) { $('airWay').style.transform = `rotate(${turn}rad)`; write('airUp', up); },
+    anyoneNear: (q, d) => [player, ...crew.filter(f => f.here)].some(o => o && Math.hypot(o.x - q.x, o.z - q.z) < d),
+    parked: q => { if (NET.on) NET.send({ t: 'park', n: vehicles.indexOf(q), p: poseOf(q) }); },
+  });
+  $('air1').textContent = I18N.t('duelLap1'); $('air3').textContent = I18N.t('duelLaps', { n: 3 });
+  for (const n of [1, 3]) $('air' + n).onclick = () => air.ask(n);
+  $('airRoute').onclick = () => air.cycle('route'); $('airCount').onclick = () => air.cycle('count'); $('airLevel').onclick = () => air.cycle('level'); $('airQuit').onclick = () => air.quit();
 
   // ---------- penalties ----------
   let kickHeld = false, kicker = null;
@@ -889,7 +915,7 @@
     scene, get crew() { return crew; }, t: I18N.t, hint: s => hint(s), sfx: SFX, name: f => nameOf(f), write: (id, text) => write(id, text),
     player: () => player, walker: () => ethan, me: () => NET.me, online: () => NET.on, leads, send: (m, seat) => NET.send(m, seat),
     yard: () => [...(player === ethan && !pillion && !cable.riding && !ferry.sailing && !cranes.riding && onPitch(ethan) ? [NET.me] : []), ...crew.filter(f => f.here && !NET.quietOf(f.seat) && !f.ride && !f.carried && !f.aboard && onPitch(f)).map(f => f.seat)],
-    linked: () => crew.filter(f => f.linked), busy: () => racing() || starChase.playing || moto.playing, mayStart: () => $('result').hidden && !pillion,
+    linked: () => crew.filter(f => f.linked), busy: () => racing() || inGame(), mayStart: () => $('result').hidden && !pillion,
     ready() { $('result').hidden = true; closeChart(); clearKeys(); kickHeld = false; snap = true; },
     held: () => kickHeld, hold(on) { kickHeld = on; }, near: (x, z) => !!player && Math.hypot(player.x - x, player.z - z) < 60,
     hide(id, on) { if ($(id).hidden !== on) $(id).hidden = on; },
@@ -1039,7 +1065,7 @@
       if (d < gap) { gap = d; best = train; }
     }
     for (const q of [...planes, digger, ...moto.bikes]) {
-      if (q.moto && q.rival) continue;
+      if (q.rival) continue;
       if (driverOf(q)) continue;
       const d = Math.hypot(ethan.x - q.x, ethan.z - q.z) - 1.5;
       if (q.y - ground(q.x, q.z) < 4 && d < gap) { gap = d; best = q; }
@@ -1089,7 +1115,7 @@
       player = offer; ethan.mesh.visible = false;
       if (fleet.includes(player)) store.set('car', fleet.indexOf(player));
       if (player === digger) hint(I18N.t('howToDig'));
-      if (player.plane) { told = false; hint(I18N.t(player.heli ? 'howToHover' : 'howToFly')); }
+      if (player.plane) { told = false; air.atYard(player) || hint(I18N.t(player.heli ? 'howToHover' : 'howToFly')); }
     } else {
       player.v = 0;
       if (player === digger || player.moto) player.steer = 0;
@@ -1320,7 +1346,7 @@
     drawMini = .1;
     const [cx, cy] = rug(who.x, who.z), mini = $('mini');
     if (chart.open) drawChart(who);
-    else NAV.draw(mini, { cx, cy, k: mini.width / spans[zoomMini], who, path, target, star: starChase.mark, friends: crew.filter(f => f.here) });
+    else NAV.draw(mini, { cx, cy, k: mini.width / spans[zoomMini], who, path, target, star: starChase.mark || air.mark, friends: crew.filter(f => f.here) });
   }
   // the + and - on the driving screen: the bird view while in it, otherwise the minimap
   function zoomBy(step) {
@@ -1341,7 +1367,7 @@
     ...AIRPORTS.list.map(a => [(a.area[0] + a.area[2]) / 2, (a.area[1] + a.area[3]) / 2, '✈']),
     ...AIRPORTS.desks.map(q => [...rug(q.x, q.z), '🎫']),
     ...ferry.ports.map(q => [...rug(q.x, q.z), '⚓']),
-    [MOUNTAIN.CX, MOUNTAIN.CY + 2230, '🏁'], [MOUNTAIN.meet.x, MOUNTAIN.meet.y, '🚦'], [STARS.MEET.x, STARS.MEET.y, '⭐'], [MOTO.AREA.x1 + 60, MOTO.AREA.y0 + MOTO.GATE * 10, '🏍'], [FOOTBALL.MEET.x, FOOTBALL.MEET.y, '⚽'], [...VOLCANO.view, '🌋'],
+    [MOUNTAIN.CX, MOUNTAIN.CY + 2230, '🏁'], [MOUNTAIN.meet.x, MOUNTAIN.meet.y, '🚦'], [STARS.MEET.x, STARS.MEET.y, '⭐'], [MOTO.AREA.x1 + 60, MOTO.AREA.y0 + MOTO.GATE * 10, '🏍'], [FOOTBALL.MEET.x, FOOTBALL.MEET.y, '⚽'], [(AIRRACE.YARD.x0 + AIRRACE.YARD.x1) / 2, (AIRRACE.YARD.y0 + AIRRACE.YARD.y1) / 2, '🛩'], [...VOLCANO.view, '🌋'],
     [(DIGGER.AREA.x0 + DIGGER.AREA.x1) / 2, (DIGGER.AREA.y0 + DIGGER.AREA.y1) / 2, '🚧'],
     ...WEST.stations.map(([x, y]) => [x, y, '🚡']),
   ];
@@ -1357,7 +1383,7 @@
   function drawChart(who) {
     const w = Math.round(innerWidth * dpr()), h = Math.round(innerHeight * dpr());
     if (paper.width !== w || paper.height !== h) { paper.width = w; paper.height = h; }
-    NAV.draw(paper, { cx: chart.cx, cy: chart.cy, k: chart.k * dpr(), who, path, target, star: starChase.mark, friends: crew.filter(f => f.here), places, dot: dpr() });
+    NAV.draw(paper, { cx: chart.cx, cy: chart.cy, k: chart.k * dpr(), who, path, target, star: starChase.mark || air.mark, friends: crew.filter(f => f.here), places, dot: dpr() });
   }
   function centre() { [chart.cx, chart.cy] = rug(followed().x, followed().z); settle(); }
   function openChart() {
@@ -1528,6 +1554,7 @@
     if (m.t === 'dig') { if (f.ride === digger && sound(m.d, 3) && Math.abs(m.d[2]) === 1 && site.canDig(m.d[0], m.d[1])) { site.begin(...m.d); if (player && Math.hypot(player.x - m.d[0], player.z - m.d[1]) < 60) SFX.scoop(m.d[2]); } return; }
     if (m.t === 'level') { if (f.ride === digger) site.level(); return; }
     if (m.t === 'soil') { if (from === 0) site.state = m.s; return; }
+    if (m.t === 'air') return air.hear(m, from);
     if (m.t === 'pen') return soccer.hear(m, from);
     if (m.t === 'moto') return moto.hear(m, from);
     if (m.t === 'star') return starChase.hear(m, from);
@@ -1668,7 +1695,7 @@
     if (NET.hosting) { NET.send({ t: 'city', all: vehicles.map(poseOf) }, seat); NET.send({ t: 'soil', s: site.state }, seat); }
     dress(); sendIn = 0;
   };
-  NET.onclose = seat => { const f = crew[seat], name = nameOf(f); foeQuit(seat); starChase.lost(seat); moto.lost(seat); soccer.lost(seat); friendGone(f); hint(I18N.t('friendLost', { name })); };
+  NET.onclose = seat => { const f = crew[seat], name = nameOf(f); foeQuit(seat); starChase.lost(seat); moto.lost(seat); soccer.lost(seat); air.lost(seat); friendGone(f); hint(I18N.t('friendLost', { name })); };
   NET.onmessage = hearFriend;
   $('together').onclick = () => openRoom($('room').hidden);
   $('roomHost').onclick = () => NET.host();
@@ -1693,6 +1720,7 @@
     if (racing()) { if (duel.phase === 'run') toTrack(duel.along); return; }   // back on to the track, where it was left
     if (starChase.playing) starChase.rescue(player);
     else if (player.moto) moto.rescue(player);
+    else if (air.playing) air.rescue(player);
     else if (player === ethan) stepOut(lastCar);
     else if (player.plane) park(player);
     else if (player === digger) { if (!site.busy) putAt(digger, [digger.home.x, 0, digger.home.z, digger.home.yaw]); }
@@ -1706,7 +1734,7 @@
     else {
       const free = planes.slice(n === fleet.length ? 0 : 2, n === fleet.length ? 2 : 4).find(q => !driverOf(q));
       if (!free) return say('carTaken');
-      player = free; park(player); told = false; hint(I18N.t(player.heli ? 'howToHover' : 'howToFly'));
+      player = free; park(player); told = false; air.atYard(player) || hint(I18N.t(player.heli ? 'howToHover' : 'howToFly'));
     }
     $('flight').hidden = !player.plane; ethan.mesh.visible = false; store.set('car', n); $('reset').hidden = false; clearKeys(); snap = true;
     $('select').hidden = true; $('hud').hidden = false; labels();
@@ -1729,7 +1757,7 @@
   $('close').onclick = closeMenu;
   function choose() {
     const riding = !!pillion;
-    quitDuel(); starChase.quit(); moto.quit(); soccer.quit(); $('result').hidden = true; leaveResult();
+    quitDuel(); starChase.quit(); moto.quit(); soccer.quit(); air.quit(); $('result').hidden = true; leaveResult();
     if (player && cranes.riding) { cranes.finish(); putDown(); }
     if (player && cable.riding) leaveCable(cable.finish());
     if (player && ferry.sailing) land(ferry.finish());
@@ -1878,13 +1906,13 @@
       } else if (ferry.sailing) {
         const port = ferry.step(dt);
         if (port) land(port); else standOnDeck();
-      } else if (player === ethan) { if (soccer.playing) soccer.drive(dt, keys); else walk(dt); } else if (player.heli) hover(player, dt); else if (player.plane) fly(player, dt); else if (player === digger) site.drive(dt, keys, digStop); else if (player.moto) moto.drive(dt, keys); else if (player !== train) {
+      } else if (player === ethan) { if (soccer.playing) soccer.drive(dt, keys); else walk(dt); } else if (player.heli) hover(player, dt); else if (player.plane) { if (!air.hold(player, dt)) fly(player, dt); } else if (player === digger) site.drive(dt, keys, digStop); else if (player.moto) moto.drive(dt, keys); else if (player !== train) {
         // on the grid nobody moves until the count is over
         if (duel.phase !== 'count') drive(player, dt);
         timeLap(player, dt);
       }
       if (!fleet.includes(player) && !$('lap').hidden) { stopLap(); showLap(false); }
-      runDuel(dt); starChase.update(dt); moto.update(dt); soccer.update(dt); hazards.update(dt);
+      runDuel(dt); starChase.update(dt); moto.update(dt); soccer.update(dt); air.update(dt); hazards.update(dt);
       updateDoor();
       seatPeople(); movePets(dt);
       tellFriend(dt);
@@ -1895,7 +1923,7 @@
       if (marker.visible) marker.position.set(followed.x, 1, followed.z);
       if (!chart.open) renderer.render(scene, aim(followed, dt));
     } else {
-      runDuel(dt); starChase.update(dt); moto.update(dt); soccer.update(dt); hazards.update(dt);   // the others may be racing
+      runDuel(dt); starChase.update(dt); moto.update(dt); soccer.update(dt); air.update(dt); hazards.update(dt);   // the others may be racing
       seatPeople(); movePets(dt);
       tellFriend(dt);
       spin += dt * .08;
@@ -1909,5 +1937,5 @@
   // keeps the game installable and playable offline (not possible from a file:// page)
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
-  window.toycity = { volcano, site, moto, soccer, chase: starChase, get hour() { return hour; }, set hour(h) { hour = h; }, get ticket() { return ticket; }, cpu, crossings, get pillion() { return pillion; }, hazards, keys, pet, crew, get friend() { return crew.find(f => f.linked) || crew[1]; }, get friendPet() { return this.friend.companion; }, bodyOf, nameOf, lookOf, duel, race, cable, chart, get camera() { return { swing, tilt, panX, panZ }; }, liners, topAt, scene, planes, surface, cranes, setTarget, get path() { return path; }, ferry, get trainD() { return trainD; }, get conductor() { return conductor; }, setTrain: f => { trainD = f * trackLength; }, train, get player() { return player; }, inSea, ground, wagons, get hour() { return hour; }, setTime: h => { hour = h; }, fleet, ethan, solids, onRoad };
+  window.toycity = { volcano, site, moto, soccer, air, chase: starChase, get hour() { return hour; }, set hour(h) { hour = h; }, get ticket() { return ticket; }, cpu, crossings, get pillion() { return pillion; }, hazards, keys, pet, crew, get friend() { return crew.find(f => f.linked) || crew[1]; }, get friendPet() { return this.friend.companion; }, bodyOf, nameOf, lookOf, duel, race, cable, chart, get camera() { return { swing, tilt, panX, panZ }; }, liners, topAt, scene, planes, surface, cranes, setTarget, get path() { return path; }, ferry, get trainD() { return trainD; }, get conductor() { return conductor; }, setTrain: f => { trainD = f * trackLength; }, train, get player() { return player; }, inSea, ground, wagons, get hour() { return hour; }, setTime: h => { hour = h; }, fleet, ethan, solids, onRoad };
 })();

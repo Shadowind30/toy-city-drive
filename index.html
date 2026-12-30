@@ -12,7 +12,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=54">
+<link rel="stylesheet" href="style.css?v=55">
 </head>
 <body>
 <canvas id="view" data-i18n-label="view" aria-label="Toy city seen from the game camera"></canvas>
@@ -38,7 +38,7 @@
       $('loadAgain').textContent = es ? 'Intentar de nuevo' : 'Try again'; $('loadAgain').hidden = false;
     };
     $('loadAgain').onclick = () => location.reload();
-    document.addEventListener('load', e => { if (e.target.tagName === 'SCRIPT') bar(Math.min(.9, ++done / 30)); }, true);
+    document.addEventListener('load', e => { if (e.target.tagName === 'SCRIPT') bar(Math.min(.9, ++done / 31)); }, true);
     addEventListener('error', e => { if (e.target === window || e.target.tagName === 'SCRIPT') failed(); }, true);
     window.LOADING = { failed, ready() { if (over) return; over = true; bar(1); $('loading').hidden = true; } };
   })();
@@ -116,6 +116,17 @@
     <b id="penRole"></b><b id="penTime"></b><p id="penScore"></p>
     <button id="penQuit" data-i18n="starQuit">✖ Leave the game</button>
   </div>
+  <div id="air" role="status" hidden>
+    <p id="airSays"></p>
+    <div id="airRoutes"><button id="airRoute"></button></div>
+    <div id="airRivals"><button id="airCount"></button><button id="airLevel"></button></div>
+    <div id="airStart"><button id="air1"></button><button id="air3"></button></div>
+  </div>
+  <div id="airHud" hidden>
+    <b id="airLap"></b><b id="airTime"></b><p id="airScore"></p>
+    <button id="airQuit" data-i18n="duelQuit">✖ Leave the race</button>
+  </div>
+  <div id="airArrow" aria-hidden="true" hidden><i id="airWay">⬆</i><b id="airUp"></b></div>
   <div id="power" hidden><i></i><b id="powerNow"></b></div>
   <button id="kick" data-i18n="kick" hidden>⚽ Hold to kick</button>
   <p id="count" role="status" hidden></p>
@@ -163,33 +174,34 @@
 </div>
 
 <script src="vendor/three.min.js"></script>
-<script src="city.js?v=54"></script>
-<script src="mountain.js?v=54"></script>
-<script src="stars.js?v=54"></script>
-<script src="motocross.js?v=54"></script>
-<script src="country.js?v=54"></script>
-<script src="ferry.js?v=54"></script>
-<script src="volcano.js?v=54"></script>
-<script src="cranes.js?v=54"></script>
-<script src="viaduct.js?v=54"></script>
-<script src="airports.js?v=54"></script>
-<script src="westside.js?v=54"></script>
-<script src="river.js?v=54"></script>
-<script src="football.js?v=54"></script>
-<script src="map.js?v=54"></script>
-<script src="digger.js?v=54"></script>
-<script src="cars.js?v=54"></script>
-<script src="sfx.js?v=54"></script>
-<script src="net.js?v=54"></script>
-<script src="nav.js?v=54"></script>
-<script src="i18n.js?v=54"></script>
-<script src="ethan.js?v=54"></script>
-<script src="pets.js?v=54"></script>
-<script src="hazards.js?v=54"></script>
-<script src="crossings.js?v=54"></script>
-<script src="rivals.js?v=54"></script>
-<script src="daynight.js?v=54"></script>
-<script src="game.js?v=54"></script>
-<script src="version.js?v=54"></script>
+<script src="city.js?v=55"></script>
+<script src="mountain.js?v=55"></script>
+<script src="stars.js?v=55"></script>
+<script src="motocross.js?v=55"></script>
+<script src="country.js?v=55"></script>
+<script src="ferry.js?v=55"></script>
+<script src="volcano.js?v=55"></script>
+<script src="cranes.js?v=55"></script>
+<script src="viaduct.js?v=55"></script>
+<script src="airports.js?v=55"></script>
+<script src="westside.js?v=55"></script>
+<script src="river.js?v=55"></script>
+<script src="airrace.js?v=55"></script>
+<script src="football.js?v=55"></script>
+<script src="map.js?v=55"></script>
+<script src="digger.js?v=55"></script>
+<script src="cars.js?v=55"></script>
+<script src="sfx.js?v=55"></script>
+<script src="net.js?v=55"></script>
+<script src="nav.js?v=55"></script>
+<script src="i18n.js?v=55"></script>
+<script src="ethan.js?v=55"></script>
+<script src="pets.js?v=55"></script>
+<script src="hazards.js?v=55"></script>
+<script src="crossings.js?v=55"></script>
+<script src="rivals.js?v=55"></script>
+<script src="daynight.js?v=55"></script>
+<script src="game.js?v=55"></script>
+<script src="version.js?v=55"></script>
 </body>
 </html>
