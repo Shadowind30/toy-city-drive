@@ -4,7 +4,7 @@ A 3D toy car game on a play-rug city: pick one of ten cars and drive around.
 
 ## Play
 
-https://shadowind30.github.io/toy-city-drive/
+https://toy-city-drive.pages.dev/
 
 Or open `index.html` in any modern browser. No build step.
 
