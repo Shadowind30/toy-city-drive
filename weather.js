@@ -37,7 +37,7 @@ const WEATHER = (() => {
   const moonOf = day => ((day + 4) % 8 + 8) % 8;   // full on the first night
   function text(time, cold, below) {
     const hour = time % 24, m = Math.floor(hour * 60) % 1440, w = at(time), day = hour >= DAYNIGHT.DAWN && hour < DAYNIGHT.DUSK;
-    const icon = below ? '🚇' : cold && w.wet > .3 ? '🌨️' : KINDS[w.kind].icon || (day ? '☀️' : MOONS[moonOf(Math.floor((time - 12) / 24))]);
+    const icon = below ? below : cold && w.wet > .3 ? '🌨️' : KINDS[w.kind].icon || (day ? '☀️' : MOONS[moonOf(Math.floor((time - 12) / 24))]);
     return icon + ' ' + String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
   }
 

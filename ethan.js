@@ -291,7 +291,7 @@ const ETHAN = (() => {
   function pose(mesh, swing) {
     const { legs, arms } = mesh.userData;
     legs.forEach((l, i) => { l.rotation.x = (i ? -1 : 1) * swing * .6; l.rotation.z = 0; });
-    arms.forEach((a, i) => { a.rotation.x = (i ? 1 : -1) * swing * .7; });
+    arms.forEach((a, i) => { a.rotation.x = (i ? 1 : -1) * swing * .7 - Math.max(0, Math.abs(swing) - 1) * .8; });
   }
 
   // in the water: `t` is a clock in seconds; the crawl when going somewhere, otherwise treading water

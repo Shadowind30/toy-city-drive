@@ -110,6 +110,11 @@ a missed one costs 3 seconds; an arrow shows the way to the next. `↻` puts the
 
 **Swimming:** on foot, walk into the sea, the river or a lake and you swim; walk out again anywhere. Pets paddle along.
 
+**Running:** tap 🏃 (or hold Shift) to run, or to swim fast, until out of breath; the bar round the button shows how much is left. Rest to get it back.
+
+**Going inside:** eight buildings can be walked into, by the sign beside their door (on the map too): house, school, hospital, police, fire station,
+barn, igloo and circus. Each has something to play with (`X`), and friends see each other in there.
+
 **Jet skis:** seven lie at a jetty on the south beach (🚤 on the map). Get on from the jetty or out of the water and go wherever there is open water,
 or race through floating arches on one of four routes (south bay, sunset coast, round the volcano, whole island), 1 or 3 laps, against friends, the
 computer's riders or both. An arch gives a boost, a missed one costs 3 seconds. Floating ramps throw you into the air.
@@ -142,7 +147,7 @@ Android / desktop Chrome: browser menu → Install app (or Add to Home screen). 
 
 ## Files
 
-`map.js` the original rug, `weather.js` the weather, sun, moon and clouds, `city.js` the districts around it, `country.js` the countryside, `volcano.js` the volcanic land, `stars.js` the star chase, `motocross.js` the motocross course and its bikes, `football.js` the football ground and penalties, `airrace.js` the plane races, `jetski.js` the jet skis and their races, `transit.js` the train platforms, buses and subway, `digger.js` the digging ground and its excavator, `ferry.js` the coastline, docks and ferries, `net.js` the connection between the devices, `nav.js` minimap and routes, `sfx.js` sounds, `airports.js` the airports and plane model, `mountain.js` the mountain and its race course, `westside.js` the western districts and cable car, `river.js` the river and bridges, `cranes.js` the dock cranes, `viaduct.js` the elevated highway and rail, `cars.js` the ten cars and four motorbikes, `pets.js` the pets, `crossings.js` the barriers at the level crossings, `rivals.js` the computer's drivers, `hazards.js` the oil and rocks of a race, `ethan.js` the walking characters, `daynight.js` the clock and lighting, `game.js` driving, cameras and menus.
+`map.js` the original rug, `weather.js` the weather, sun, moon and clouds, `city.js` the districts around it, `country.js` the countryside, `volcano.js` the volcanic land, `stars.js` the star chase, `motocross.js` the motocross course and its bikes, `football.js` the football ground and penalties, `airrace.js` the plane races, `jetski.js` the jet skis and their races, `transit.js` the train platforms, buses and subway, `interiors.js` the rooms inside buildings, `digger.js` the digging ground and its excavator, `ferry.js` the coastline, docks and ferries, `net.js` the connection between the devices, `nav.js` minimap and routes, `sfx.js` sounds, `airports.js` the airports and plane model, `mountain.js` the mountain and its race course, `westside.js` the western districts and cable car, `river.js` the river and bridges, `cranes.js` the dock cranes, `viaduct.js` the elevated highway and rail, `cars.js` the ten cars and four motorbikes, `pets.js` the pets, `crossings.js` the barriers at the level crossings, `rivals.js` the computer's drivers, `hazards.js` the oil and rocks of a race, `ethan.js` the walking characters, `daynight.js` the clock and lighting, `game.js` driving, cameras and menus.
 3D rendering by [three.js](https://threejs.org) r160 (MIT), vendored in `vendor/` along with PeerJS and qrcode-generator (both MIT).
 
 `sw.js` lists the files saved for offline play; add new files there.

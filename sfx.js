@@ -62,6 +62,8 @@ const SFX = (() => {
     ship() { for (const when of [0, .9]) { tone(110, .7, { type: 'sawtooth', vol: .3, when }); tone(138, .7, { type: 'sawtooth', vol: .2, when }); } noise(3, 500, .12, .4); },
     whistle(vol = 1) { for (const f of [587, 698, 880]) tone(f, .8, { type: 'triangle', vol: .09 * vol, to: f * 1.03 }); noise(.8, 3000, .06 * vol); },
     crane() { for (let i = 0; i < 9; i++) tone(70 + (i % 2) * 8, 1.1, { type: 'sawtooth', vol: .1, when: i * 1.15 }); noise(.15, 600, .4, 1.7); },
+    siren() { for (let i = 0; i < 6; i++) tone(i % 2 ? 660 : 880, .36, { type: 'triangle', vol: .12, when: i * .38 }); },
+    moo() { tone(150, 1.1, { type: 'sawtooth', vol: .12, to: 105 }); tone(300, .9, { type: 'triangle', vol: .08, to: 200 }); for (const when of [1.3, 1.5, 1.8]) tone(900, .09, { type: 'triangle', vol: .08, to: 600, when }); },
     chuff(vol) { noise(.12, 700, .18 * vol); },
     rumble(vol) { noise(1.9, 55, .8 * vol); noise(1.3, 110, .35 * vol, .15); },
     scoop(way) { tone(way < 0 ? 95 : 130, .5, { type: 'sawtooth', vol: .07 }); noise(.45, 420, .3, .35); noise(.35, 220, .35, .6); },
