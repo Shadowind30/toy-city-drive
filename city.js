@@ -66,9 +66,7 @@ const CITY = (() => {
   function paintGround(ctx) {
     // beach first, so the sea covers its outer half
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-    seaPath(ctx); ctx.fillStyle = '#a9cbe0'; ctx.fill('evenodd');
-    ctx.beginPath(); CITY.coast.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
-    ctx.closePath(); ctx.strokeStyle = '#e9d9a6'; ctx.lineWidth = 90; ctx.stroke();
+    paintSea(ctx);
     ctx.fillStyle = '#c3c2cc'; ctx.fillRect(130, -800, 2030, 570);   // downtown pavement
     ctx.fillStyle = '#d8c39a'; ctx.fillRect(1640, 2380, 330, 120);   // construction site
     ctx.fillStyle = '#c4dba8'; ctx.fillRect(130, 2370, 300, 130);    // sheep field
@@ -79,6 +77,12 @@ const CITY = (() => {
       }
     }
   }
+  // the strip of sand along the coast; the mask uses the same shape, so sand is always land
+  function paintBeach(ctx, color) {
+    ctx.beginPath(); CITY.coast.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+    ctx.closePath(); ctx.strokeStyle = color; ctx.lineWidth = 90; ctx.stroke();
+  }
+  const paintSea = ctx => { seaPath(ctx); ctx.fillStyle = '#a9cbe0'; ctx.fill('evenodd'); paintBeach(ctx, '#e9d9a6'); };
   const paintPiers = ctx => { for (const [x, y, w, h] of piers) { ctx.fillStyle = '#a5805c'; ctx.fillRect(x, y, w, h); ctx.fillStyle = '#86654a'; for (let i = x + 12; i < x + w; i += 28) ctx.fillRect(i, y, 6, h); } };
 
   // ---------- 3D ----------
@@ -207,5 +211,5 @@ const CITY = (() => {
     for (const [x, y] of [[2500,-750],[2700,-750],[2450,2350],[2700,2380],[2150,2250],[900,2420],[1350,2430],[60,-700],[-200,-550],[-220,2150],[1960,-100]]) tree(x, y, 3.8, 0x5a9a80);
   }
 
-  return { bounds, hills, height, roads, rail, piers, seaPath, paintGround, paintPiers, build };
+  return { paintBeach, paintSea, bounds, hills, height, roads, rail, piers, seaPath, paintGround, paintPiers, build };
 })();

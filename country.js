@@ -91,9 +91,10 @@ const COUNTRY = (() => {
     [['#c9c46a',3050,450],['#8db45e',3400,500],['#d8b45c',3050,720],['#7fae66',4150,800],['#c9c46a',4480,780],['#8db45e',3000,-750],['#d8b45c',4150,-800]]
       .forEach(([c, x, y]) => { ctx.fillStyle = c; ctx.fillRect(x, y, 300, 220); ctx.fillStyle = '#00000018'; for (let i = 20; i < 220; i += 40) ctx.fillRect(x, y + i, 300, 10); });
     for (const q of hills) for (const [k, a] of [[1, '66'], [.7, 'aa'], [.45, 'ff']]) { ctx.beginPath(); ctx.arc(q.x, q.y, q.r * k, 0, 7); ctx.fillStyle = q.tint + a; ctx.fill(); }
-    for (const l of lakes) { oval(ctx, l, 40, '#e9d9a6'); oval(ctx, l, 0, '#8ec1e0'); }
+    for (const l of lakes) { oval(ctx, l, 40, '#e9d9a6'); } paintLakes(ctx);
     oval(ctx, ice, 20, '#d5e6f5'); oval(ctx, ice, 0, '#bfe0f4');
   }
+  const paintLakes = ctx => { for (const l of lakes) oval(ctx, l, 0, '#8ec1e0'); };
   const paintWater = ctx => { for (const l of lakes) oval(ctx, l, 0, '#0f0'); };
 
   // ---------- 3D ----------
@@ -215,5 +216,5 @@ const COUNTRY = (() => {
     }
   }
 
-  return { paint, paintWater, build };
+  return { paint, paintLakes, paintWater, build };
 })();

@@ -30,7 +30,8 @@ const RIVER = (() => {
     for (const b of branches) { ctx.lineWidth = b.w + grow; ctx.stroke(new Path2D(svg(b.p))); }
   }
   const svg = p => `M${p[0]}` + p.slice(1, -1).map((q, i) => `Q${q} ${[(q[0] + p[i + 2][0]) / 2, (q[1] + p[i + 2][1]) / 2]}`).join('') + `L${p[p.length - 1]}`;
-  const paint = ctx => { draw(ctx, 60, '#e9d9a6'); draw(ctx, 0, '#7fb6dd'); draw(ctx, -70, '#93c3e6'); };
+  // its banks stop where it meets the lake or the sea
+  const paint = ctx => { draw(ctx, 60, '#e9d9a6'); CITY.paintSea(ctx); COUNTRY.paintLakes(ctx); draw(ctx, 0, '#7fb6dd'); draw(ctx, -70, '#93c3e6'); };
   const paintWater = ctx => draw(ctx, 0, '#0f0');
 
   const mats = new Map();

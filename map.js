@@ -104,6 +104,7 @@ const MAP = (() => {
     const b = CITY.bounds;
     ctx.fillStyle = '#000'; ctx.fillRect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0);
     CITY.seaPath(ctx); ctx.fillStyle = '#0f0'; ctx.fill('evenodd');
+    CITY.paintBeach(ctx, '#000');     // the sand is land, on both sides of the coast line
     poly(ctx, [[0,0],[985,0],[975,230],[860,470],[620,620],[330,640],[150,520],[0,660]], '#0f0');
     COUNTRY.paintWater(ctx);
     RIVER.paintWater(ctx);
