@@ -97,11 +97,18 @@ const NAV = (() => {
     return picture;
   }
   // draws the island with rug pixel (cx, cy) in the middle, k screen pixels to a rug pixel
-  function draw(canvas, { cx, cy, k, who, path, target, star, friends = [], places = [], dot = 1 }) {
+  function draw(canvas, { cx, cy, k, who, path, target, star, friends = [], places = [], buses, dot = 1 }) {
     const b = CITY.bounds, g = canvas.getContext('2d'), w = canvas.width, h = canvas.height;
     const sx = x => w / 2 + (x - cx) * k, sy = y => h / 2 + (y - cy) * k;
     g.fillStyle = '#a9cbe0'; g.fillRect(0, 0, w, h);
     g.drawImage(island(), sx(b.x0), sy(b.y0), (b.x1 - b.x0) * k, (b.y1 - b.y0) * k);
+    // the bus lines in their colours, with their stops once they are far enough apart
+    if (buses) {
+      g.lineJoin = 'round'; g.lineWidth = 2.5 * dot; g.globalAlpha = .75;
+      for (const l of buses.busWays) { g.beginPath(); for (let i = 0; i < l.pts.length; i += 3) i ? g.lineTo(sx(l.pts[i][0]), sy(l.pts[i][1])) : g.moveTo(sx(l.pts[0][0]), sy(l.pts[0][1])); g.closePath(); g.strokeStyle = l.css; g.stroke(); }
+      g.globalAlpha = 1; const small = k / dot < .12; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `800 ${11 * dot}px system-ui, sans-serif`;
+      for (const [x, y, css, n] of buses.busStops) { g.beginPath(); g.arc(sx(x), sy(y), (small ? 4 : 9) * dot, 0, 7); g.fillStyle = css; g.fill(); g.lineWidth = 1.5 * dot; g.strokeStyle = '#fff'; g.stroke(); if (!small) { g.fillStyle = '#fff'; g.fillText(n, sx(x), sy(y) + dot); } }
+    }
     if (path.length) {
       g.beginPath(); path.forEach(([x, y], i) => i ? g.lineTo(sx(x), sy(y)) : g.moveTo(sx(x), sy(y)));
       g.strokeStyle = '#e0218a'; g.lineWidth = 5 * dot; g.lineJoin = 'round'; g.lineCap = 'round'; g.stroke();
