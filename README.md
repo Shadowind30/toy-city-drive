@@ -121,13 +121,13 @@ game ends early once nobody can catch the leader, and a tie is settled by one mo
 outside, walk in through the gap and get on one of its seven bikes. They stay on the course and really fly: the faster up a ramp, the longer
 the jump. In the orange paddock you can start a race of 3 or 5 laps with friends, the computer's riders or both. `↻` puts the bike back on the track.
 
-**1 Million Baseball:** the stadium (⚾ on the map) stands on the north west shore and faces the city. The further a ball goes the further away it lands, up to the far shore; one of more than 22,000 feet goes round the world and comes down in the city. Walk on to home plate and tap **Bat!** Watch the ball, move the bat
+**1 Million Baseball:** the stadium (⚾ on the map) stands on the north west shore and faces the city. The further a ball goes the further away it lands, up to the far shore; one of more than 22,000 feet goes up far above the map and comes down in the city. Walk on to home plate and tap **Bat!** Watch the ball, move the bat
 to where it comes (arrows, mouse or a finger) and swing with ⚾, Space or a click just as it gets to you. A pet you brought along is the catcher. What the ball does once it
 is down depends on how fast, how steep and how it spins when it touches the ground, and on whether that is grass, earth, road, a roof, sand,
 snow or water; it comes off walls, trees and buildings. Only the way over the
 ground counts: a ball hit straight up is 0 feet, however high it goes. What it gains forwards on the ground counts too; what it comes back does not. How far the ball goes
-depends on your timing and on where you hit it: under the ball it flies high, over it it rolls along the ground, early it goes left and late right, and the middle of the bat gives the most. The camera follows it until it comes down. The feet of every hit are saved: change them
-for money, and spend that on power, a better bat, a sharper eye or more fans (more money per foot). A million feet or more reaches outer space.
+depends on your timing and on where you hit it: under the ball it flies high, over it it rolls along the ground, early it goes left and late right, and the middle of the bat gives the most. The camera follows it until it comes down, from just above the ball once that is high up. The feet of every hit are saved: change them
+for money, and spend that on power, a better bat, a sharper eye or more fans (more money per foot).
 Everything is kept on the device. Friends can all bat at once and see each other's longest hits.
 
 **Penalties:** the football ground (⚽ on the map) lies south of the car park, with stands on two sides; the raised road bends round it. Walk

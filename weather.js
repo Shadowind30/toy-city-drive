@@ -171,6 +171,7 @@ const WEATHER = (() => {
       const top = cam.isOrthographicCamera, open = !o.below && !top; sky.visible = open; heap.visible = open && !o.menu;
       scene.fog.color.copy(scene.background);
       const f = o.below || o.menu || top ? 0 : now.fog; scene.fog.near = f || open ? mix(620, 14, Math.min(1, f * 1.05)) : 1e5; scene.fog.far = f || open ? mix(1500, 190, f) : 2e5; if (o.menu) { scene.fog.near = 1e5; scene.fog.far = 2e5; }
+      { const up = Math.max(0, cam.position.y - 220); if (open && up) { scene.fog.near += up; scene.fog.far += up * 2; } }   // the ground stays in sight from high above it
       if (open) { sky.position.copy(cam.position); if (heap.visible) drift(o.time, now.cover, cam.position); }
       fall(o.dt, mid, o.below || o.sheltered || o.menu ? 0 : now.wet, o.cold);
     }

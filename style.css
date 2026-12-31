@@ -174,7 +174,6 @@ button{font:inherit;font-weight:800;border:0;cursor:pointer;color:#23304a;backgr
 #batShow{position:fixed;left:0;right:0;top:34%;text-align:center;pointer-events:none;z-index:6}
 #batFt{display:block;font-size:min(12vw,76px);line-height:1.05;font-weight:900;font-style:italic;color:#ffcf33;-webkit-text-stroke:2px #14233a;paint-order:stroke fill;text-shadow:0 5px 0 #0004;font-variant-numeric:tabular-nums}
 #batWord{margin:0 0 6px;font-size:12px;line-height:1.35;color:#8fd3ff;white-space:pre-line}
-#batWhite{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none}
 #batHud:not([hidden]) ~ #keysHelp#keysHelp{display:none}   /* nothing over home plate */
 /* on a phone held sideways the box is wide and low, so that it stays clear of the button under it */
 @media (max-height:560px){#batHud:not([hidden]){display:grid;grid-template-columns:auto auto;column-gap:10px;align-items:center;max-width:290px}#batScore{grid-column:1;margin:0;font-size:11px;line-height:1.15}#batWord{grid-column:1;margin:0;font-size:11px;line-height:1.15}#batQuit{grid-column:2;grid-row:2/4}}
