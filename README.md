@@ -43,6 +43,10 @@ planes are airports. Whatever you drive holds still while the map is open.
 mountain and the volcano; avenues with two lanes each way run around the old town and the west side; the rest are streets.
 Big junctions have traffic lights, side roads have stop signs, and there are zebra crossings in town. Buses stop for red.
 
+**Traffic:** cars, taxis, vans, pickups and trucks keep to their lane and stop for lights, stop signs, trains, buses, players
+and pets. There are more in town and by day. Bump one and it honks, waits and drives on. Friends see the same ones; the host
+drives them. There are none on the race courses, and fewer during star chase.
+
 **Elevated roads:** a highway crosses the south of the rug above the streets and the car parks, and the train's
 southern stretch runs on a viaduct with roads passing underneath.
 
@@ -159,7 +163,7 @@ Android / desktop Chrome: browser menu → Install app (or Add to Home screen). 
 
 ## Files
 
-`map.js` the original rug, `weather.js` the weather, sun, moon and clouds, `city.js` the districts around it, `country.js` the countryside, `volcano.js` the volcanic land, `stars.js` the star chase, `motocross.js` the motocross course and its bikes, `football.js` the football ground and penalties, `airrace.js` the plane races, `jetski.js` the jet skis and their races, `transit.js` the train platforms, buses and subway, `interiors.js` the rooms inside buildings, `roads.js` the kinds of road, their lines, junctions and traffic lights, `digger.js` the digging ground and its excavator, `ferry.js` the coastline, docks and ferries, `net.js` the connection between the devices, `nav.js` minimap and routes, `sfx.js` sounds, `airports.js` the airports and plane model, `mountain.js` the mountain and its race course, `westside.js` the western districts and cable car, `river.js` the river and bridges, `cranes.js` the dock cranes, `viaduct.js` the elevated highway and rail, `cars.js` the ten cars and four motorbikes, `pets.js` the pets, `crossings.js` the barriers at the level crossings, `rivals.js` the computer's drivers, `hazards.js` the oil and rocks of a race, `ethan.js` the walking characters, `daynight.js` the clock and lighting, `game.js` driving, cameras and menus.
+`map.js` the original rug, `weather.js` the weather, sun, moon and clouds, `city.js` the districts around it, `country.js` the countryside, `volcano.js` the volcanic land, `stars.js` the star chase, `motocross.js` the motocross course and its bikes, `football.js` the football ground and penalties, `airrace.js` the plane races, `jetski.js` the jet skis and their races, `transit.js` the train platforms, buses and subway, `interiors.js` the rooms inside buildings, `roads.js` the kinds of road, their lines, junctions and traffic lights, `traffic.js` the traffic, `digger.js` the digging ground and its excavator, `ferry.js` the coastline, docks and ferries, `net.js` the connection between the devices, `nav.js` minimap and routes, `sfx.js` sounds, `airports.js` the airports and plane model, `mountain.js` the mountain and its race course, `westside.js` the western districts and cable car, `river.js` the river and bridges, `cranes.js` the dock cranes, `viaduct.js` the elevated highway and rail, `cars.js` the ten cars and four motorbikes, `pets.js` the pets, `crossings.js` the barriers at the level crossings, `rivals.js` the computer's drivers, `hazards.js` the oil and rocks of a race, `ethan.js` the walking characters, `daynight.js` the clock and lighting, `game.js` driving, cameras and menus.
 3D rendering by [three.js](https://threejs.org) r160 (MIT), vendored in `vendor/` along with PeerJS and qrcode-generator (both MIT).
 
 `sw.js` lists the files saved for offline play; add new files there.

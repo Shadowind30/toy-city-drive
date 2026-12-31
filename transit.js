@@ -260,7 +260,7 @@ const TRANSIT = (() => {
       if (q.ghost > 0) return '';
       for (let d = 4.6; d <= far; d += 1.6) {
         const [x, z] = line.at(q.s + d), yaw = line.facing(q.s + d), ax = x + Math.cos(yaw) * q.side, az = z - Math.sin(yaw) * q.side;
-        for (const o of who) if (o !== q && Math.abs((o.y || 0) - q.y) < 4 && Math.hypot(o.x - ax, o.z - az) < (o.kind === 'bus' ? 2.7 : o.wide || 2.3)) return o.kind === 'bus' ? 'bus' : 'other';
+        for (const o of who) if (o !== q && Math.abs((o.y || 0) - q.y) < 4 && Math.hypot(o.x - ax, o.z - az) < (o.kind === 'bus' ? 2.7 : o.wide || 2.3)) return o.traffic ? 'queue' : o.kind === 'bus' ? 'bus' : 'other';
       }
       return '';
     }
@@ -271,7 +271,7 @@ const TRANSIT = (() => {
         if (lead) {
           const why = blocked(q, all); q.ghost = Math.max(0, q.ghost - dt); q.swerve = Math.max(0, q.swerve - dt);
           // it waits for whatever is in the way, then tries the other side of the road, and in the end carries on
-          if (q.v < .3 && !q.hold && why && why !== 'gate') { q.stuck += dt; if (q.stuck > 2.5 && q.swerve <= 0 && q.stuck < 4) { q.swerve = 5; g.horn(q); } if (q.stuck > 7) { q.ghost = 4; q.stuck = 0; } } else if (!why) q.stuck = 0;
+          if (q.v < .3 && !q.hold && why && why !== 'gate') { q.stuck += why === 'queue' ? dt * .12 : dt; if (q.stuck > 2.5 && q.swerve <= 0 && q.stuck < 4) { q.swerve = 5; g.horn(q); } if (q.stuck > 7) { q.ghost = 4; q.stuck = 0; } } else if (!why) q.stuck = 0;
           const want = q.swerve > 0 ? 4.2 : 0; q.side += clamp(want - q.side, -2.6 * dt, 2.6 * dt);
           advance(q, dt, q.line.loop, !!why && !(q.swerve > 0 && q.side < 3.9 && why === 'other' && q.stuck > 2.5 && false));
         } else { q.s = (q.s + q.v * dt) % q.line.long; if (q.told) { const gap = ((q.told[0] - q.s) % q.line.long + q.line.long * 1.5) % q.line.long - q.line.long / 2; q.s = (q.s + (Math.abs(gap) > 15 ? gap : gap * (1 - Math.exp(-dt * 6))) + q.line.long) % q.line.long; q.told[0] += q.told[1] * dt; q.side += (q.told[4] - q.side) * (1 - Math.exp(-dt * 6)); q.hold = Math.max(0, q.hold - dt); } }
