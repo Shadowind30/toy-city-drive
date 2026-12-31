@@ -85,8 +85,6 @@ hairpins to the summit and down again. Follow the arrows; crossing the finish li
 Lanes at both ends of the finishing straight join the ring road round the foot. A tunnel runs straight through underneath,
 and the ferry calls at the eastern shore.
 
-**Weather:** it can change every six hours of the city's clock, with one spell of rain and one storm in four days. A tap on the clock shows the next 24 hours.
-
 **Coming back:** the last place, vehicle, character and pet are remembered on the device; **Continue** goes on from there. Only places one can simply appear in
 are kept, so never the middle of a race, a flight or a ride.
 
@@ -141,7 +139,8 @@ are the throttle and the brake or reverse; the track does the steering. Slow dow
 The city has a day and night cycle: one real second is one game minute, so a day lasts 24 minutes. After
 dark, windows light up, the lighthouse sweeps its beam and your car's headlights come on. Driving off the road is slower. The nine cars you did not pick stay parked as obstacles.
 
-**Weather:** it changes every three game hours or so (three real minutes): clear, cloudy, rain, thunderstorms and fog, in a different order each day.
+**Weather:** it can change every six game hours (six real minutes): mostly clear or cloudy, with one spell of rain, one storm and one foggy stretch in four days.
+A tap on the clock shows the next 24 hours and how likely rain is.
 In the north and high up it snows instead of raining, and a rainbow may follow the rain. The sun and the moon cross the sky from east to west, and the
 moon goes through its phases. It is only for looks, everything drives the same. Friends in a room share the same sky.
 

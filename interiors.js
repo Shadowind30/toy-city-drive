@@ -150,7 +150,8 @@ const INTERIORS = (() => {
       if (inside(o)) { const r = roomOf(o); return Math.abs(o.x - r.x) < 1.7 && o.z - r.z > r.d / 2 - 2.1 ? { room: r, out: true } : null; }
       const n = o.y > -3 ? doors.findIndex(p => Math.hypot(p.x - o.x, p.z - o.z) < 1.9) : -1; return n < 0 ? null : { room: rooms[n], out: false };
     }
-    function take(w) { const { room: r, out } = w, p = doors[r.n]; return out ? { x: p.x, y: ground(p.x, p.z), z: p.z, yaw: p.yaw } : { x: r.x, y: Y, z: r.z + r.d / 2 - 1.5, yaw: Math.PI }; }
+    // coming out one looks back at the house: the camera is behind, and would be in the wall the other way round
+    function take(w) { const { room: r, out } = w, p = doors[r.n]; return out ? { x: p.x, y: ground(p.x, p.z), z: p.z, yaw: p.yaw + Math.PI } : { x: r.x, y: Y, z: r.z + r.d / 2 - 1.5, yaw: Math.PI }; }
     // the thing to play with, if it is within reach
     const toyNear = o => { if (!inside(o)) return null; const r = roomOf(o); return Math.hypot(o.x - r.x - r.spot[0], o.z - r.z - r.spot[1]) < 1.7 ? r : null; };
     let where = null, time = 0;

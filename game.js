@@ -589,6 +589,7 @@
     if (!player) { if (e.code === 'Escape' && !e.repeat && e.target.tagName !== 'INPUT') closeMenu(); return; }
     // with the map open the keys belong to it
     if (chart.open) { if (e.code === 'Escape' || e.code === 'KeyM') closeChart(); return; }
+    if (e.code === 'Escape') extras(false);
     if (e.code === 'KeyM' && !e.repeat) openChart();
     else if (KEYMAP[e.code]) { keys[KEYMAP[e.code]] = true; e.preventDefault(); }
     else if (e.code === 'KeyC' && !e.repeat) toggleView();
@@ -1555,6 +1556,16 @@
     if (view === 'chase') zoomMini = clampStep(zoomMini); else zoomBird = clampStep(zoomBird);
     drawMini = 0;
   }
+  // the buttons one seldom needs are behind ☰ where there is no room for all of them
+  const extras = open => { $('extras').classList.toggle('open', open); $('more').setAttribute('aria-expanded', open); };
+  $('more').onclick = () => extras(!$('extras').classList.contains('open'));
+  addEventListener('pointerdown', e => {
+    if (e.pointerType === 'touch') document.body.classList.add('touch');
+    if (!e.target.closest || !e.target.closest('#extras,#more')) extras(false);
+  }, true);
+  $('extras').addEventListener('click', e => { if (['cam', 'reset', 'full'].includes(e.target.id)) extras(false); });
+  // the arrows on the screen stay away where there is a mouse, and so a keyboard, until somebody touches the screen
+  if (!matchMedia('(hover: hover) and (pointer: fine)').matches) document.body.classList.add('touch');
   $('in').onclick = () => zoomBy(-1);
   $('out').onclick = () => zoomBy(1);
   $('clear').onclick = $('chartClear').onclick = () => setTarget(null);
@@ -1974,7 +1985,7 @@
       return { foot: !!s.foot, at: pose(s.at), car: s.car, park: good(s.park) && safeSpot(pose(s.park)) ? pose(s.park) : null };
     } catch { return null; }
   }
-  let resume = null;
+  let resume = null, helped = false;
   const resuming = () => !!resume && (onFoot ? resume.foot : !resume.foot && chosen === resume.car);
   function comeBack() {
     const { foot, at, car, park: left } = resume, q = fleet[car], stand = foot ? left : at;
@@ -1996,6 +2007,7 @@
   function closeMenu() {
     if ($('select').hidden) return;
     if (resuming()) comeBack();
+    if (!helped) { helped = true; $('keysHelp').hidden = false; setTimeout(() => { $('keysHelp').hidden = true; }, 40000); }
     if (!onFoot) {
       start(chosen);
       if (!player) { openRoom(true); $('select').scrollTop = 0; }   // somebody has it: the reason is at the top
@@ -2128,6 +2140,7 @@
     const followed = pillion || (cable.riding ? cable.rider : ferry.sailing ? boat : cranes.riding ? rider : player);
     transit.update(dt, player && !rooms.inside(followed) ? followed : null); rooms.update(dt, player ? followed : null); runVolcano(real);
     const under = !!player && transit.below(followed), skyNow = { time: day * 24 + hour, dt, below: under, menu: !player, cold: player ? coldAt(followed.x, followed.z, followed.y) : 0, sheltered: !!player && inTunnel(followed.x, followed.z, followed.y), sfx: SFX };
+    const silent = !player || player === ethan; if ($('horn').hidden !== silent) $('horn').hidden = silent;   // nothing to hoot with on foot
     if ($('mini').hidden !== under) $('mini').hidden = under;   // the street map says nothing about a room under the ground
     const label = WEATHER.text(skyNow.time, skyNow.cold, under && (rooms.inside(followed) ? rooms.roomOf(followed).icon : '🚇'));
     if ($('clock').textContent !== label) { $('clock').textContent = label; if (!$('forecast').hidden) showForecast(); }
