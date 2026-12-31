@@ -1949,17 +1949,60 @@
     $('select').hidden = true; $('hud').hidden = false; labels();
     if (shared) board(fleet[n]);
   }
+  // ---------- where one was, for the next visit ----------
+  // Only a place one can simply appear in again is kept: roaming freely, on the ground, by oneself. During anything else the last such
+  // place stays. Inside a building it is the spot before its door.
+  function saveSpot() {
+    if (!player || pillion || flung || racing() || inGame() || !$('result').hidden || cable.riding || ferry.sailing || cranes.riding) return;
+    const foot = player === ethan;
+    if (!foot && (!fleet.includes(player) || player.racer)) return;
+    const room = foot && rooms.inside(player), at = room ? rooms.take({ room: rooms.roomOf(player), out: true }) : player;
+    if (!safeSpot(at, foot) || (!room && Math.abs(at.y - ground(at.x, at.z)) > .6)) return;
+    const car = foot ? lastCar : player, near = car && fleet.includes(car) && !car.racer && !taken(car) && safeSpot(car) && Math.abs(car.y - ground(car.x, car.z)) < .6 ? car : null, r = v => +v.toFixed(2);
+    store.set('spot', JSON.stringify({ foot, at: [r(at.x), r(at.z), r(at.yaw)], car: car && fleet.includes(car) && !car.racer ? fleet.indexOf(car) : -1, park: near ? [r(near.x), r(near.z), r(near.yaw)] : null }));
+  }
+  function safeSpot(o, foot) {
+    const size = foot ? BODY : 1.7;
+    return o.x > edge.x0 + 2 && o.x < edge.x1 - 2 && o.z > edge.z0 + 2 && o.z < edge.z1 - 2 && !inSea(o.x, o.z) && Math.hypot(o.x - volcano.x, o.z - volcano.z) * 10 > VOLCANO.TICKLE + 100 && !solids.some(s => (s.y === undefined || s.y < 3) && (s.r !== undefined
+      ? Math.hypot(s.x - o.x, s.z - o.z) < s.r + size : Math.hypot(Math.max(0, Math.abs(o.x - s.x) - s.hx), Math.max(0, Math.abs(o.z - s.z) - s.hz)) < size));
+  }
+  // what was kept, or null if there is nothing or it no longer fits this city
+  function readSpot() {
+    try {
+      const s = JSON.parse(store.get('spot')), good = p => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite), pose = p => ({ x: p[0], z: p[1], yaw: p[2] });
+      if (!s || !good(s.at) || !Number.isInteger(s.car) || s.car >= CARS.list.length || (!s.foot && s.car < 0) || !safeSpot(pose(s.at), !!s.foot)) return null;
+      return { foot: !!s.foot, at: pose(s.at), car: s.car, park: good(s.park) && safeSpot(pose(s.park)) ? pose(s.park) : null };
+    } catch { return null; }
+  }
+  let resume = null;
+  const resuming = () => !!resume && (onFoot ? resume.foot : !resume.foot && chosen === resume.car);
+  function comeBack() {
+    const { foot, at, car, park: left } = resume, q = fleet[car], stand = foot ? left : at;
+    if (q && stand && !taken(q) && !fleet.some(o => o !== q && Math.hypot(o.x - stand.x, o.z - stand.z) < 3.6)) { Object.assign(q, stand, { v: 0, steer: 0, y: ground(stand.x, stand.z) }); place(q); }
+    if (foot) { Object.assign(ethan, at, { y: ground(at.x, at.z), stride: 0, swing: 0 }); lastCar = q || null; }
+  }
+  for (const [o, k] of [[window, 'pagehide'], [document, 'visibilitychange']]) o.addEventListener(k, () => { if (k === 'pagehide' || document.hidden) saveSpot(); });
+
+  // the weather of the coming day, on a tap on the clock
+  function showForecast() {
+    const o = player || { x: 0, z: 0, y: 0 };
+    $('forecastList').innerHTML = WEATHER.forecast(day * 24 + hour, coldAt(o.x, o.z, o.y)).map((f, i) => `<li${f.wet ? ' class="wet"' : ''}><span>${i ? String(f.hour).padStart(2, '0') + ':00' : I18N.t('now')}</span><i>${f.icon}</i><b>${f.chance}%</b></li>`).join('');
+  }
+  $('clock').onclick = $('forecast').onclick = () => { const open = $('forecast').hidden; if (open) showForecast(); $('forecast').hidden = !open; $('clock').setAttribute('aria-expanded', open); };
+
   // a tap on a card only picks it; the close button starts the game
-  function pickRide(n) { chosen = n; onFoot = false; markRide(); }
+  function pickRide(n) { chosen = n; onFoot = false; markRide(); if (resume) $('close').textContent = I18N.t(resuming() ? 'resume' : 'play'); }
   const markRide = () => [...$('cars').children].forEach((b, n) => { const on = n === chosen && !onFoot; b.classList.toggle('last', on); b.setAttribute('aria-pressed', on); });
   function closeMenu() {
     if ($('select').hidden) return;
+    if (resuming()) comeBack();
     if (!onFoot) {
       start(chosen);
       if (!player) { openRoom(true); $('select').scrollTop = 0; }   // somebody has it: the reason is at the top
+      else resume = null;
       return;
     }
-    player = ethan; ethan.mesh.visible = true; bump(ethan); placeEthan();
+    resume = null; player = ethan; ethan.mesh.visible = true; bump(ethan); placeEthan();
     $('flight').hidden = true; clearKeys(); snap = true;
     $('select').hidden = true; $('hud').hidden = false; labels(); updateDoor();
   }
@@ -2063,6 +2106,10 @@
   }
   $('close').textContent = I18N.t('play');
   choose();
+  if ((resume = readSpot())) {
+    if (resume.foot) onFoot = true; else chosen = resume.car;
+    markRide(); $('close').textContent = I18N.t(resuming() ? 'resume' : 'play');
+  }
   // opened from the other device's QR code
   {
     const room = NET.clean(new URLSearchParams(location.search).get('room') || '');
@@ -2076,14 +2123,14 @@
     const real = Math.max(0, Math.min(1, (now - prev) / 1000)), dt = Math.min(.05, real); prev = now;
     // the clock follows real time even when frames are slow
     passTime(real / 60);
-    if ((saveIn -= real) < 0) { saveIn = 2; store.set('time', hour.toFixed(3)); store.set('day', String(day)); }
+    if ((saveIn -= real) < 0) { saveIn = 2; store.set('time', hour.toFixed(3)); store.set('day', String(day)); saveSpot(); }
     runTrains(dt); runCrossings(dt); runBuses(dt);
     const followed = pillion || (cable.riding ? cable.rider : ferry.sailing ? boat : cranes.riding ? rider : player);
     transit.update(dt, player && !rooms.inside(followed) ? followed : null); rooms.update(dt, player ? followed : null); runVolcano(real);
     const under = !!player && transit.below(followed), skyNow = { time: day * 24 + hour, dt, below: under, menu: !player, cold: player ? coldAt(followed.x, followed.z, followed.y) : 0, sheltered: !!player && inTunnel(followed.x, followed.z, followed.y), sfx: SFX };
     if ($('mini').hidden !== under) $('mini').hidden = under;   // the street map says nothing about a room under the ground
     const label = WEATHER.text(skyNow.time, skyNow.cold, under && (rooms.inside(followed) ? rooms.roomOf(followed).icon : '🚇'));
-    if ($('clock').textContent !== label) $('clock').textContent = label;
+    if ($('clock').textContent !== label) { $('clock').textContent = label; if (!$('forecast').hidden) showForecast(); }
     sky.apply(under ? 12 : hour, pillion ? (isRide(pillion) ? null : pillion) : player && player !== ethan && !player.plane && !ferry.sailing && !cranes.riding ? player : null, dt, under ? 0 : WEATHER.at(skyNow.time).grey * .55 - .1);
     weather.apply(skyNow);
     // tell the rider why the train will not move

@@ -88,12 +88,12 @@ const COUNTRY = (() => {
     soil ||= blend(bb);
     ctx.drawImage(soil, bb.x0, bb.y0, bb.x1 - bb.x0, bb.y1 - bb.y0);
     // patchwork fields
-    [['#c9c46a',3050,450],['#8db45e',3400,500],['#d8b45c',3050,720],['#7fae66',4150,800],['#c9c46a',4480,780],['#8db45e',3000,-750],['#d8b45c',4150,-800]]
-      .forEach(([c, x, y]) => { ctx.fillStyle = c; ctx.fillRect(x, y, 300, 220); ctx.fillStyle = '#00000018'; for (let i = 20; i < 220; i += 40) ctx.fillRect(x, y + i, 300, 10); });
+    fields.forEach(([c, x, y]) => { ctx.fillStyle = c; ctx.fillRect(x, y, 300, 220); ctx.fillStyle = '#00000018'; for (let i = 20; i < 220; i += 40) ctx.fillRect(x, y + i, 300, 10); });
     for (const q of hills) for (const [k, a] of [[1, '66'], [.7, 'aa'], [.45, 'ff']]) { ctx.beginPath(); ctx.arc(q.x, q.y, q.r * k, 0, 7); ctx.fillStyle = q.tint + a; ctx.fill(); }
     for (const l of lakes) { oval(ctx, l, 40, '#e9d9a6'); } paintLakes(ctx);
     oval(ctx, ice, 20, '#d5e6f5'); oval(ctx, ice, 0, '#bfe0f4');
   }
+  const fields = [['#c9c46a',3050,450],['#8db45e',3400,500],['#d8b45c',3050,720],['#7fae66',4150,800],['#c9c46a',4480,780],['#8db45e',3000,-750],['#d8b45c',4150,-800]];   // each 300 by 220
   const paintLakes = ctx => { for (const l of lakes) oval(ctx, l, 0, '#8ec1e0'); };
   const paintWater = ctx => { for (const l of lakes) oval(ctx, l, 0, '#0f0'); };
 
@@ -155,6 +155,8 @@ const COUNTRY = (() => {
     function plant(x, y) {
       const { snow, desert } = biome(x, y), pick = rnd();
       if (!open(x, y)) return;
+      // nothing wild among the crops; the draw it would have taken still counts, or everything after it would stand elsewhere
+      if (fields.some(([, a, b]) => x > a - 25 && x < a + 325 && y > b - 25 && y < b + 245)) { if (!(desert > .7 ? pick >= .65 : desert > .25 && pick < .3)) rnd(); return; }
       if (desert > .7) { if (pick < .45) cactus(x, y); else if (pick < .65) rock(x, y, 1 + rnd() * 2, 0xb08060); }
       else if (desert > .25) {
         if (pick < .3) acacia(x, y); else if (pick < .7) bush(x, y, 0x9a9a50); else if (pick < .8) cactus(x, y); else rock(x, y, .8 + rnd(), 0xa89070);

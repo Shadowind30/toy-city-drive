@@ -7,7 +7,7 @@ const CROSSINGS = (() => {
     const N = 3000, line = Array.from({ length: N + 1 }, (_, i) => track.getPointAt(i / N % 1));
     // where roads and railway meet
     const meets = [];
-    for (const r of CITY.roads) for (let i = 0; i < r.p.length - 1; i++) {
+    for (const r of MAP.roads) for (let i = 0; i < r.p.length - 1; i++) {
       const [ax, az] = [MAP.wx(r.p[i][0]), MAP.wz(r.p[i][1])], [bx, bz] = [MAP.wx(r.p[i + 1][0]), MAP.wz(r.p[i + 1][1])];
       const rx = bx - ax, rz = bz - az, len = Math.hypot(rx, rz);
       for (let k = 0; k < N; k++) {

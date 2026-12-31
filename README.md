@@ -85,6 +85,11 @@ hairpins to the summit and down again. Follow the arrows; crossing the finish li
 Lanes at both ends of the finishing straight join the ring road round the foot. A tunnel runs straight through underneath,
 and the ferry calls at the eastern shore.
 
+**Weather:** it can change every six hours of the city's clock, with one spell of rain and one storm in four days. A tap on the clock shows the next 24 hours.
+
+**Coming back:** the last place, vehicle, character and pet are remembered on the device; **Continue** goes on from there. Only places one can simply appear in
+are kept, so never the middle of a race, a flight or a ride.
+
 **Vehicles:** every type drives in its own way; the bars in the menu show top speed, acceleration, turning and how well it does off the road, and the line
 above them its best side. Competitions are fair: the mountain race has seven equal race cars in the pit, which take over from whatever one came in, and in
 a star chase every vehicle drives with the same figures.

@@ -124,17 +124,18 @@ const CITY = (() => {
     }
     for (const px of [2100, 2190]) tower(px, -740, 8, 9, 18, px % 5);
 
-    // emergency services, marked by symbols so they read in any language
+    // emergency services, marked by symbols so they read in any language: doors on the avenue, their backs to the railway
     function station(px, py, wall, mark) {
-      add(box(14, 7, 9), wall, wx(px), 3.5, wz(py));
-      add(box(14.6, .7, 9.6), 0xf2f0ea, wx(px), 7.3, wz(py));
-      for (const dx of [-4, 4]) add(box(3.6, 3.8, .3), 0x3a3f55, wx(px) + dx, 1.9, wz(py) + 4.5);
-      mark(wx(px), 5.3, wz(py) + 4.6);
-      solid(px, py, 14, 9);
+      add(box(14, 7, 7), wall, wx(px), 3.5, wz(py));
+      add(box(14.6, .7, 7.6), 0xf2f0ea, wx(px), 7.3, wz(py));
+      for (const dx of [-4, 4]) add(box(3.6, 3.8, .3), 0x3a3f55, wx(px) + dx, 1.9, wz(py) - 3.5);
+      for (const dx of [-4.5, 0, 4.5]) add(box(2, 1.4, .2), 0x9fc4dc, wx(px) + dx, 4.4, wz(py) + 3.5);
+      mark(wx(px), 5.3, wz(py) - 3.6);
+      solid(px, py, 14, 7);
     }
-    station(330, -285, 0xf4f4f4, (x, y, z) => { add(box(2.8, .9, .3), 0xd8362c, x, y, z); add(box(.9, 2.8, .3), 0xd8362c, x, y, z); });
-    station(560, -285, 0x3a62b0, (x, y, z) => { add(cyl(1.4, 1.4, .3), 0xf2c94c, x, y, z).rotation.x = Math.PI / 2; });
-    station(1280, -285, 0xc23b30, (x, y, z) => { add(cone(1.3, 2.8, 8), 0xffb020, x, y, z + .2); });
+    station(330, -265, 0xf4f4f4, (x, y, z) => { add(box(2.8, .9, .3), 0xd8362c, x, y, z); add(box(.9, 2.8, .3), 0xd8362c, x, y, z); });
+    station(560, -265, 0x3a62b0, (x, y, z) => { add(cyl(1.4, 1.4, .3), 0xf2c94c, x, y, z).rotation.x = Math.PI / 2; });
+    station(1280, -265, 0xc23b30, (x, y, z) => { add(cone(1.3, 2.8, 8), 0xffb020, x, y, z - .2); });
 
     // fountain plaza
     add(cyl(4.6, 5, 1.2, 28), 0xdadce4, wx(1780), .6, wz(-280));
@@ -160,8 +161,8 @@ const CITY = (() => {
     });
 
     // ----- south side -----
-    house(250, 2250, 0xb8483a, 0x6a4a3a, 11, 8, 6);
-    add(cyl(2.6, 2.6, 11), 0xc9ced6, wx(380), 5.5, wz(2245)); add(cone(2.8, 3), 0xb8483a, wx(380), 12.5, wz(2245)); circle(380, 2245, 2.6);
+    house(60, 2270, 0xb8483a, 0x6a4a3a, 11, 8, 6);
+    add(cyl(2.6, 2.6, 11), 0xc9ced6, wx(-50), 5.5, wz(2275)); add(cone(2.8, 3), 0xb8483a, wx(-50), 12.5, wz(2275)); circle(-50, 2275, 2.6);
     for (const [x, y] of [[170,2410],[260,2460],[330,2400],[390,2450],[200,2480]]) {
       add(ball(1.3), 0xf6f3ea, wx(x), 1.5, wz(y)); add(ball(.65), 0x2c2a2a, wx(x) + 1.3, 2, wz(y));
       circle(x, y, 1.2);

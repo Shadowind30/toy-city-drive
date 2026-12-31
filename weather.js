@@ -1,7 +1,7 @@
 // The weather, and what is up in the sky: sun, moon, stars, clouds and a rainbow. All of it follows from the day and the hour, which
 // friends share, so everybody has the same sky without a word being sent about it. It is there to look at: nothing drives differently.
 const WEATHER = (() => {
-  const SLOT = 3, CHANGE = .2;   // the weather may change every three hours; how much of that the change takes
+  const SLOT = 6, CHANGE = .15, DAYS = 4;   // the weather may change every six hours; how much of that the change takes; days planned at a time
   const KINDS = {   // cloud cover, how grey, rain, fog, thunder
     clear:  { icon: '',  cover: .22, grey: 0,   wet: 0,  fog: 0, storm: 0 },
     cloudy: { icon: '☁️', cover: .7,  grey: .4,  wet: 0,  fog: .1, storm: 0 },
@@ -10,22 +10,28 @@ const WEATHER = (() => {
     fog:    { icon: '🌫️', cover: .45, grey: .55, wet: 0,  fog: 1, storm: 0 },
   };
   const MOONS = ['🌑', '🌒', '🌓', '🌔', '🌕', '🌖', '🌗', '🌘'];
-  const FIRST = ['clear', 'fog', 'clear', 'cloudy', 'rain', 'clear', 'cloudy', 'storm'], BAG = ['clear', 'clear', 'clear', 'cloudy', 'cloudy', 'rain', 'storm', 'fog'];
+  const FIRST = ['clear', 'clear', 'cloudy', 'clear', 'clear', 'fog', 'clear', 'cloudy', 'cloudy', 'rain', 'clear', 'clear', 'clear', 'clear', 'cloudy', 'storm'];
+  const BAG = ['clear', 'clear', 'clear', 'clear', 'clear', 'clear', 'clear', 'clear', 'clear', 'cloudy', 'cloudy', 'cloudy', 'cloudy', 'fog', 'rain', 'storm'];
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }, mix = (a, b, t) => a + (b - a) * t;
   const chance = n => { let h = Math.imul(n ^ 0x5bd1e995, 0x27d4eb2d); h = Math.imul(h ^ (h >>> 15), 0x85ebca6b); return ((h ^ (h >>> 13)) >>> 0) / 4294967296; };
 
-  // every day has some of everything, each day in another order
+  // four days together have some of everything, each time in another order: one spell of rain and one storm, never one after the other
   const plans = new Map();
-  function plan(day) {
-    if (day <= 0) return FIRST;
-    if (!plans.has(day)) {
+  function plan(block) {
+    if (block <= 0) return FIRST;
+    if (!plans.has(block)) {
       if (plans.size > 8) plans.clear();
-      const list = [...BAG]; for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(chance(day * 31 + i) * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
-      plans.set(day, list);
+      const list = [...BAG], many = list.length, wet = k => k === 'rain' || k === 'storm';
+      for (let turn = 0; turn < 20; turn++) {
+        for (let i = many - 1; i > 0; i--) { const j = Math.floor(chance(block * 977 + turn * 31 + i) * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
+        // dry at both ends as well, so that two plans in a row cannot join their rain up
+        if (!wet(list[0]) && !wet(list[many - 1]) && !list.some((k, i) => i && wet(k) && wet(list[i - 1]))) break;
+      }
+      plans.set(block, list);
     }
-    return plans.get(day);
+    return plans.get(block);
   }
-  const kindOf = slot => plan(Math.floor(slot / 8))[((slot % 8) + 8) % 8];
+  const PLAN = DAYS * 24 / SLOT, kindOf = slot => plan(Math.floor(slot / PLAN))[((slot % PLAN) + PLAN) % PLAN];
   // `time` is hours since the beginning of day 0
   function at(time) {
     const slot = Math.floor(time / SLOT), f = time / SLOT - slot, was = kindOf(slot - 1), is = kindOf(slot), t = ease(f / CHANGE), a = KINDS[was], b = KINDS[is], hour = time % 24, out = { kind: t < .5 ? was : is };
@@ -34,10 +40,21 @@ const WEATHER = (() => {
     out.bow = a.wet > 0 && !b.wet && b.fog < .5 ? ease((f - .12) / .15) * ease((.8 - f) / .25) * ease((hour - 6.5) / 1) * ease((18.5 - hour) / 1) : 0;
     return out;
   }
+  const iconAt = (time, cold) => {
+    const hour = time % 24, w = at(time);
+    return cold && w.wet > .3 ? '🌨️' : KINDS[w.kind].icon || (hour >= DAYNIGHT.DAWN && hour < DAYNIGHT.DUSK ? '☀️' : MOONS[moonOf(Math.floor((time - 12) / 24))]);
+  };
+  // the next 24 hours, one entry every three hours: when, what it will look like and how likely rain (or snow) is
+  function forecast(time, cold) {
+    return Array.from({ length: 8 }, (_, i) => {
+      const when = i ? Math.floor(time) + i * 3 : time, w = at(when), luck = chance(Math.floor(when / 3) * 13 + 5), near = at(when + 3).wet > .3 || at(Math.max(0, when - 3)).wet > .3;
+      const wet = w.wet > .3, odds = wet ? (i ? 80 + luck * 15 : 100) : near ? 25 + luck * 20 : w.kind === 'cloudy' ? 10 + luck * 15 : luck * 6;
+      return { hour: Math.floor(when) % 24, icon: iconAt(when, cold), chance: Math.round(odds / 5) * 5, wet };
+    });
+  }
   const moonOf = day => ((day + 4) % 8 + 8) % 8;   // full on the first night
   function text(time, cold, below) {
-    const hour = time % 24, m = Math.floor(hour * 60) % 1440, w = at(time), day = hour >= DAYNIGHT.DAWN && hour < DAYNIGHT.DUSK;
-    const icon = below ? below : cold && w.wet > .3 ? '🌨️' : KINDS[w.kind].icon || (day ? '☀️' : MOONS[moonOf(Math.floor((time - 12) / 24))]);
+    const hour = time % 24, m = Math.floor(hour * 60) % 1440, icon = below || iconAt(time, cold);
     return icon + ' ' + String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
   }
 
@@ -158,5 +175,5 @@ const WEATHER = (() => {
     }
     return { apply, place, get now() { return now; }, get sky() { return { disc, moon, stars, bow, heap, rain, snow, bolt }; }, get flash() { return flash; } };
   }
-  return { make, at, text, plan, moonOf, KINDS };
+  return { make, at, text, forecast, plan, moonOf, KINDS };
 })();

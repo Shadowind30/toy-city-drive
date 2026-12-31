@@ -251,9 +251,9 @@ const MAP = (() => {
 
     // village around the apple tree
     const walls = [0x6e93c0, 0xc4503f, 0xf0ebe0, 0xa85a48, 0xd9a066];
-    [[915,545],[1022,492],[1108,485],[1178,525],[1232,590],[1262,660],[885,665],[885,750],[900,800]]
+    [[940,528],[1022,492],[1108,485],[1178,525],[1232,590],[1262,660],[885,652],[885,718],[885,784]]
       .forEach(([x, y], i) => house(x, y, walls[i % 5], walls[(i + 4) % 5], 5.4, 4.6, 3.6, i > 5 ? Math.PI / 2 : 0));
-    tree(1060, 690, 4.6, 0x2f6b5c); tree(890, 590, 3);
+    tree(1060, 690, 4.6, 0x2f6b5c);
 
     // middle island
     house(1025, 1055, 0xf0ebe0, 0xd9a066, 5.4, 4.6, 3.6);
@@ -281,7 +281,7 @@ const MAP = (() => {
       add(new THREE.CylinderGeometry(12.5, 12.5, 5, 3, 1, true, a, da), c, cx, 2.5, cz);
       add(new THREE.ConeGeometry(13.5, 9, 3, 1, true, a, da), c, cx, 9.5, cz);
     }
-    add(box(4, 3.6, .6), 0x333a55, cx, 1.8, cz + 12.4);
+    add(box(4, 3.6, .6), 0x333a55, cx + Math.sin(-1.35) * 12.4, 1.8, cz + Math.cos(-1.35) * 12.4).rotation.y = -1.35;   // the way in, from the loop road
     add(cyl(.2, .2, 4, 6), 0x555555, cx, 15.5, cz); add(box(2.6, 1.4, .1), 0xcc4a40, cx + 1.3, 16.6, cz);
     circle(505, 1230, 12.8);
     add(box(7, 4, 5), 0xeeeeee, wx(312), 2.4, wz(1368));

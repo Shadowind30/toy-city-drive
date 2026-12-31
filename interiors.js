@@ -6,12 +6,12 @@ const INTERIORS = (() => {
   const ROOMS = [
     { key: 'home', icon: '🏠', at: [1120, 100], door: [0, 4.7], size: [16, 11, 5], walls: 0xf3dfc0, floor: 0xb98a5a, toy: { icon: '📺', at: [5.2, -2.4] } },
     { key: 'school', icon: '🏫', at: [100, 775], turn: .45, door: [0, 4.8], size: [18, 13, 5.4], walls: 0xcfe3f2, floor: 0xc9a878, toy: { icon: '🔔', at: [6.6, -4.2] }, front: 3.5 },
-    { key: 'hospital', icon: '🏥', at: [330, -285], door: [0, 5.9], size: [18, 12, 5], walls: 0xeaf5f2, floor: 0xc6d8d8, toy: { icon: '🩻', at: [6.2, -3.6] }, front: 4.5 },
-    { key: 'police', icon: '🚓', at: [560, -285], door: [0, 5.9], size: [18, 12, 5], walls: 0xc6d2ea, floor: 0x8a90a4, toy: { icon: '🔑', at: [1.6, -1.6] }, front: 4.5 },
-    { key: 'fire', icon: '🚒', at: [1280, -285], door: [0, 5.9], size: [20, 14, 6.4], walls: 0xf0d2c4, floor: 0x9a9ca6, toy: { icon: '🚨', at: [7.4, -2] }, front: 4.5 },
-    { key: 'barn', icon: '🐮', at: [250, 2250], door: [0, 5.4], size: [18, 13, 6.4], walls: 0xb5673f, floor: 0xd9b860, toy: { icon: '🐮', at: [-3.4, -1.6] } },
+    { key: 'hospital', icon: '🏥', at: [330, -265], turn: Math.PI, door: [0, 5], size: [18, 12, 5], walls: 0xeaf5f2, floor: 0xc6d8d8, toy: { icon: '🩻', at: [6.2, -3.6] }, front: 3.5 },
+    { key: 'police', icon: '🚓', at: [560, -265], turn: Math.PI, door: [0, 5], size: [18, 12, 5], walls: 0xc6d2ea, floor: 0x8a90a4, toy: { icon: '🔑', at: [1.6, -1.6] }, front: 3.5 },
+    { key: 'fire', icon: '🚒', at: [1280, -265], turn: Math.PI, door: [0, 5], size: [20, 14, 6.4], walls: 0xf0d2c4, floor: 0x9a9ca6, toy: { icon: '🚨', at: [7.4, -2] }, front: 3.5 },
+    { key: 'barn', icon: '🐮', at: [60, 2270], door: [0, 5.4], size: [18, 13, 6.4], walls: 0xb5673f, floor: 0xd9b860, toy: { icon: '🐮', at: [-3.4, -1.6] } },
     { key: 'igloo', icon: '🧊', at: [1750, -2250], door: [0, 6.6], size: [12, 11, 5], walls: 0xdcecf8, floor: 0xeef5fb, toy: { icon: '🔥', at: [0, 1.4] } },
-    { key: 'circus', icon: '🎪', at: [505, 1230], door: [0, 14], size: [24, 18, 9], walls: 0xf4efe6, floor: 0xd9b27a, toy: { icon: '🎉', at: [0, 1.2] } },
+    { key: 'circus', icon: '🎪', at: [505, 1230], turn: -1.35, door: [0, 14], size: [24, 18, 9], walls: 0xf4efe6, floor: 0xd9b27a, toy: { icon: '🎉', at: [0, 1.2] } },
   ];
   const doors = ROOMS.map(r => {
     const c = Math.cos(r.turn || 0), s = Math.sin(r.turn || 0), [a, b] = r.door;
