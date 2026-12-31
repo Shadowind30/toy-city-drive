@@ -195,8 +195,9 @@ const BASEBALL = (() => {
     // ---------- a turn at bat ----------
     // whoever catches: the pet, behind the plate; friends' pets each have their own place there
     const CATCH = .1, post = (nth = 0) => out({ x: nth * 1.3, z: -2.4, yaw: FACE });
+    const grip = new THREE.Vector3(), held = new THREE.Vector3();
     const flood = new THREE.HemisphereLight(0xfff6df, 0x9a9a88, 0); scene.add(flood);   // the floodlights, for whoever bats at night
-    let on = false, phase = 'wait', clock = 0, pitch = null, aim = { x: 0, y: 1.5 }, hit = null, swung = -1, landed = false, word = '', sub = '', high = false, ghost = null, pressed = false, camAt = new THREE.Vector3(), camTo = new THREE.Vector3(), fresh = true, dirty = true, party = -1, above = 0;
+    let on = false, phase = 'wait', clock = 0, pitch = null, aim = { x: 0, y: 1.5 }, hit = null, swung = -1, landed = false, word = '', sub = '', high = false, ghost = null, pressed = false, camAt = new THREE.Vector3(), camTo = new THREE.Vector3(), fresh = true, dirty = true, party = -1, since = 0;
     const rise = angle => Math.tan(clamp(angle, 12, 78) * Math.PI / 180) / 4, peak = h => h.feet >= GOAL ? 330000 * clamp(rise(h.angle) / rise(BEST), .8, 1.4) : Math.min(h.high, 45000);   // only a million feet reaches space
     const next = () => { phase = 'wait'; clock = 0; swung = -1; hit = null; high = false; word = ''; ball.visible = false; fresh = true; pressed = false; pitch = { x: +(Math.random() * 1.3 - .65).toFixed(2), y: +(.85 + Math.random() * 1.15).toFixed(2), time: skill(me.lv).time * (.92 + Math.random() * .16) }; };
     function start() { if (on || !atPlate()) return; on = true; aim = { x: 0, y: 1.4 }; next(); wood.color.setHex(BATS[me.lv.bat]); sub = ''; g.ready(); }
@@ -210,7 +211,7 @@ const BASEBALL = (() => {
       hit.feet = hit.carry + Math.round(hit.roll * FEET);   // what it hops and rolls counts too
       g.send({ t: 'bat', feet: hit.feet, carry: r.feet, mph: r.mph, turn: +r.turn.toFixed(2), angle: r.angle });
     }
-    const trail = h => { const a = h.turn - FACE; h.dx = -Math.sin(a); h.dz = Math.cos(a); h.long = h.carry / FEET; h.high = highOf(h.angle, h.mph); h.top = h.high / FEET; };
+    const trail = h => { const a = h.turn - FACE; h.dx = -Math.sin(a); h.dz = Math.cos(a); h.long = h.carry / FEET; h.high = highOf(h.angle, h.mph); h.top = h.high / FEET; h.arc = h.view = undefined; };
     // ---------- on the ground ----------
     const landAt = (x, z) => {
       if (g.wet(x, z)) return 'water'; if (g.top(x, z) > g.ground(x, z) + .8) return 'roof'; if (g.road(x, z)) return 'road';
@@ -277,14 +278,19 @@ const BASEBALL = (() => {
       if (h.long > FAR) for (let k = 0; k <= 20; k++) for (const s of [1, -1]) { to(a + s * k * .01); if (good(h.x, h.z)) return; }   // a few degrees aside, if that keeps it dry
       to(a);
     }
-    const place = (h, u, to) => { const d = h.long * u * (1.3 - .3 * u), x = X + h.dx * d, z = Z + h.dz * d; to.set(x, Math.max(g.top(x, z) + .2, 1.3 * (1 - u) + 4 * h.top * u * (1 - u)), z); return to; };
+    // one smooth arc from the bat to where it lands, as high as it takes to pass over what stands in its way
+    const alongOf = u => u * (1.3 - .3 * u), place = (h, u, to) => {
+      const d = h.long * alongOf(u), x = X + h.dx * d, z = Z + h.dz * d;
+      if (h.arc === undefined) { h.end = g.top(X + h.dx * h.long, Z + h.dz * h.long) + .2; h.arc = h.top; for (let v = .06; v < .9; v += .01) { const w = h.long * alongOf(v), high = g.top(X + h.dx * w, Z + h.dz * w) + 1; if (high > 2) h.arc = Math.max(h.arc, (high - mix(1.3, h.end, v)) / (4 * v * (1 - v))); } }
+      return to.set(x, Math.max(g.ground(x, z) + .2, mix(1.3, h.end, u) + 4 * h.arc * u * (1 - u)), z);
+    };
     // where the ball is, c seconds after it was hit
     function where(h, c, to) {
       const part = partOf(h, c);
       if (part === 'roll') { const at = clamp((c - fall(h)) / STEP, 0, h.way.length - 1), n = Math.floor(at), a = h.way[n], b = h.way[Math.min(n + 1, h.way.length - 1)], f = at - n; return to.set(mix(a[0], b[0], f), mix(a[1], b[1], f), mix(a[2], b[2], f)); }
       if (part === 'real') return place(h, Math.min(1, c / h.time), to);
-      if (part === 'up' || part === 'over') {   // half the way on the climb, the rest high over the city, to where it starts to drop
-        const back = h.fast * DOWN, ex = h.x - h.dx * back, ez = h.z - h.dz * back, top = clamp(h.high / FEET * .55, 130, 210), s = Math.min(1, c / UP), v = clamp((c - UP) / h.time, 0, 1), f = part === 'up' ? .5 * s : .5 + .5 * v;
+      if (part === 'up' || part === 'over') {   // up, and high over the city to where it starts to drop, slowing down evenly to the speed it drops with
+        const back = h.fast * DOWN, ex = h.x - h.dx * back, ez = h.z - h.dz * back, top = clamp(h.high / FEET * .55, 130, 210), s = Math.min(1, c / UP), v = clamp((c - UP) / h.time, 0, 1), way = Math.hypot(ex - X, ez - Z), all = UP + h.time, k = clamp(1 - h.fast * all / Math.max(1, way), -1, 1), q = clamp(c / all, 0, 1), f = q * (1 + k - k * q);
         const drop = g.top(h.x, h.z) + .2 + 34 * DOWN + 10 * DOWN * DOWN; return to.set(mix(X, ex, f), part === 'up' ? 1.3 + top * s * (1.6 - .6 * s) : mix(top + 1.3, drop, v * v) + 90 * v * (1 - v), mix(Z, ez, f));
       }
       const s = 1 - Math.min(1, (c - UP - h.time) / DOWN), low = g.top(h.x, h.z) + .2, left = s * DOWN; return to.set(h.x - h.dx * h.fast * left, low + 34 * left + 10 * left * left, h.z - h.dz * h.fast * left);
@@ -304,7 +310,7 @@ const BASEBALL = (() => {
     }
     const at = new THREE.Vector3(), want = new THREE.Vector3(), aimAt = new THREE.Vector3();
     function drive(dt, keys) {   // this player's own turn
-      clock += dt; const s = skill(me.lv);
+      clock += dt; since += dt; const s = skill(me.lv);
       if (keys.left) aim.x -= 3 * dt; if (keys.right) aim.x += 3 * dt; if (keys.up) aim.y += 3 * dt; if (keys.down) aim.y -= 3 * dt; aim.x = clamp(aim.x, -1.1, 1.1); aim.y = clamp(aim.y, .4, 2.5);
       if (phase === 'wait') { arm.rotation.x = -clock * 3; if (clock > 1.15) { phase = 'fly'; clock = 0; arm.rotation.x = 1.2; sfx.swish(); ball.visible = true; } }
       if (phase === 'fly') {
@@ -325,11 +331,11 @@ const BASEBALL = (() => {
       // the batter stands to the left of the plate as one looks at the city, turned towards it
       const w = swung < 0 || swung >= 9 ? 0 : clamp(swung / .16, 0, 1), tw = swung >= 0 && swung < 9 ? Math.sin(w * Math.PI / 2) : 0;
       const m = g.place(out({ x: 1.5 - aim.x * .8, z: -.15, yaw: FACE - Math.PI / 2 + tw * .7 }));
-      bat.visible = true; bat.position.set(1.0 - aim.x * .8 - tw * .15, mix(1.55 + (aim.y - 1.4) * .45, aim.y, tw), -.3 + tw * .35);   // the bat is held where one aims: there is nothing else to see it by
-      bat.rotation.set(0, 0, 0, 'YXZ');
-      // held up over the shoulder, then level and round in front
-      bat.rotation.y = Math.PI + mix(-2.2, 1.2, tw); bat.rotation.x = 0; bat.rotation.z = mix(-.5, -1.5, Math.min(1, w * 2)) ;
-      g.arms(m, -1.35, tw);
+      // held in both hands up over the shoulder, moved with the aim, for there is nothing else to see it by; then level and round in front
+      g.arms(m, -1.35 - (aim.y - 1.4) * .35 * (1 - tw)); m.updateMatrixWorld(true); grip.set(0, 0, 0); for (const a of m.userData.arms) grip.add(held.set(0, -m.userData.hand, 0).applyMatrix4(a.matrixWorld)); park.worldToLocal(grip.multiplyScalar(.5));
+      const size = clamp(m.scale.y * 2, .8, 1.1), level = Math.asin(clamp((aim.y - grip.y) / 1.3, -.9, .9)); bat.visible = true; bat.scale.setScalar(size);
+      bat.rotation.set(0, Math.PI + mix(-2.2, 1.2, tw), mix(-.5, level - Math.PI / 2, Math.min(1, w * 2)), 'YXZ');
+      bat.position.copy(held.set(0, -.3 * size, 0).applyEuler(bat.rotation)).add(grip);
     }
     // friends see each other's hits when they stand near
     function hear(m, seat) {
@@ -343,23 +349,50 @@ const BASEBALL = (() => {
       if (ghost) { ghost.t += dt; if (ghost.t >= whole(ghost) + 1 || on || partOf(ghost, ghost.t) === 'sky') { ghost = null; if (!on) ball.visible = false; } else { ball.visible = true; where(ghost, Math.min(ghost.t, whole(ghost)), ball.position); turnBall(ghost, ghost.t, dt); } }
       flood.intensity = on && g.night() ? .75 : 0; showAll();
     }
+    // What the camera must do on the way, worked out once for each hit and smoothed, so that it never has to jump: how much higher it has to
+    // go to pass over what is under it, and when a building behind the ball makes it look down from above instead. One value every TICK seconds.
+    const TICK = .05;
+    function viewOf(h) {
+      if (h.view) return h.view; const n = Math.ceil(whole(h) / TICK) + 2, p = new THREE.Vector3(), lift = [], shut = [];
+      for (let i = 0; i < n; i++) {
+        const c = Math.min(i * TICK, whole(h)), part = partOf(h, c); where(h, c, p); const tops = [.35, .7, 1].map(f => g.top(p.x - h.dx * 9 * f, p.z - h.dz * 9 * f)), down = part === 'roll' || part === 'down' && c > fall(h) - .6;
+        shut.push(down && Math.max(...tops) > p.y + 2.6 ? 1 : 0); lift.push(part === 'sky' || down ? 0 : Math.max(0, ...tops.map(t => t + 2.4 - p.y - 3.2)));
+      }
+      const widest = (a, k) => a.map((_, i) => { let m = 0; for (let j = Math.max(0, i - k); j <= Math.min(n - 1, i + k); j++) m = Math.max(m, a[j]); return m; });
+      const soft = (a, k) => a.map((_, i) => { let m = 0; for (let j = i - k; j <= i + k; j++) m += a[clamp(j, 0, n - 1)]; return m / (2 * k + 1); });
+      // where it is awaited when it comes out of the sky: behind the landing, on the lowest spot there, for up on a roof the ball would whizz past
+      const stand = new THREE.Vector3(0, 1e9, 0), way = Math.atan2(h.dx, h.dz);
+      for (const d of [15, 11, 19]) for (const a of [0, .3, -.3, .6, -.6, .9, -.9, 1.2, -1.2]) { const x = h.x - Math.sin(way + a) * d, z = h.z - Math.cos(way + a) * d, y = Math.max(g.top(x, z), g.top(x + 1.5, z), g.top(x - 1.5, z), g.top(x, z + 1.5), g.top(x, z - 1.5)) + 6; if (y < stand.y - 1) stand.set(x, y, z); }
+      return h.view = { stand, lift: soft(soft(widest(lift, 16), 8), 8), shut: soft(soft(widest(shut, 12), 6), 6) };
+    }
+    const seen = (a, c) => { const t = clamp(c / TICK, 0, a.length - 1), i = Math.floor(t); return mix(a[i], a[Math.min(i + 1, a.length - 1)], t - i); };
+    // it hangs on the ball by a spring that keeps up with its speed and softens every knock
+    const rig = new THREE.Vector3(), speed = new THREE.Vector3(), was = new THREE.Vector3(), from = new THREE.Vector3(), fromTo = new THREE.Vector3(), knock = new THREE.Vector3(), PULL = 12;
     const smooth = v => { const u = clamp(v, 0, 1); return u * u * (3 - 2 * u); };
     function camera(cam) {
       const narrow = cam.aspect < 1;
-      if (phase !== 'hit') { out(want.set(narrow ? .45 : .1, narrow ? 2.6 : 2.35, narrow ? -5.9 : -4.6)); out(aimAt.set(narrow ? .35 : 0, narrow ? .7 : 1.9, 8)); }
-      else {
-        where(hit, clock, at); aimAt.copy(at);
-        // coming back down it is seen from where it will land
-        const part = partOf(hit, clock); let over = part === 'up' ? smooth((clock - 1) / 1.2) : part === 'over' ? 1 : part === 'down' && !aloft(hit) ? smooth((UP + hit.time + DOWN - clock) / .9) : 0;
-        const falls = part === 'down' && aloft(hit), on2 = falls ? hit : at, low = falls ? g.top(hit.x, hit.z) : at.y;
-        // where a building would stand in the way, it stays above the ball
-        const shut = part !== 'over' && part !== 'up' && [.35, .7, 1].some(f => g.top(on2.x - hit.dx * f * (falls ? 15 : 9), on2.z - hit.dz * f * (falls ? 15 : 9)) > low + 2.6);
-        above = fresh ? +shut : above + (shut - above) * .15; if (!falls) over = Math.max(over, smooth(above));
-        if (falls && !shut) { want.set(hit.x - hit.dx * 15, 0, hit.z - hit.dz * 15); want.y = g.top(want.x, want.z) + 6; } else {
-          // behind the ball; once that is high over the city, right above it and looking down
-          want.set(at.x - hit.dx * mix(9, 1.6, over), at.y + mix(3.2, 6.5 + 4 * above, over), at.z - hit.dz * mix(9, 1.6, over)); want.y = Math.max(want.y, g.top(want.x, want.z) + 1.8); }
+      if (phase !== 'hit') {
+        out(want.set(narrow ? .45 : .1, narrow ? 2.6 : 2.35, narrow ? -5.9 : -4.6)); out(aimAt.set(narrow ? .35 : 0, narrow ? .7 : 1.9, 8));
+        const k = fresh ? 1 : .2; camAt.lerp(want, k); camTo.lerp(aimAt, k); from.copy(camAt); fromTo.copy(camTo); fresh = false; since = 0; rig.set(0, -99, 0);
+      } else {
+        if (!hit.view) fresh = true; const v = viewOf(hit), part = partOf(hit, clock); where(hit, Math.min(clock, whole(hit)), at);
+        if (fresh || rig.y < -50) { rig.copy(at); was.copy(at); speed.set(0, 0, 0); fresh = false; }
+        if (since > 0) {
+          knock.copy(at).sub(was).divideScalar(since); const steps = Math.ceil(since / .009), dt = since / steps;   // how fast the ball goes
+          for (let i = 1; i <= steps; i++) for (const k of ['x', 'y', 'z']) { const goal = mix(was[k], at[k], i / steps); speed[k] += ((goal - rig[k]) * PULL * PULL + (knock[k] - speed[k]) * 2 * PULL) * dt; rig[k] += speed[k] * dt; }
+          was.copy(at); since = 0;
+        }
+        // behind the ball; once that is high over the city, just above it and looking down
+        const shut = smooth(seen(v.shut, clock)), over = Math.max(shut, part === 'up' ? smooth((clock - 1) / 1.4) : part === 'over' ? 1 : part === 'down' && !aloft(hit) ? smooth((fall(hit) - clock) / 1.1) : 0);
+        want.set(rig.x - hit.dx * mix(9, 1.6, over), rig.y + mix(3.2, 6.5 + 4 * shut, over) + seen(v.lift, clock) * (1 - over), rig.z - hit.dz * mix(9, 1.6, over)); want.y = Math.max(want.y, g.ground(want.x, want.z) + 1.2); aimAt.lerpVectors(rig, at, .4);
+        if (clock < 1.1 && part !== 'sky') { const k = smooth(clock / 1.1); want.lerpVectors(from, want, k); aimAt.lerpVectors(fromTo, aimAt, smooth(clock / .35)); }
+        // out of the sky it is seen from where it will land
+        if (aloft(hit) && tall(hit) && clock > UP + hit.time) {
+          const k = Math.max(shut, smooth((clock - fall(hit)) / 1.2)); knock.copy(v.stand); want.lerpVectors(knock, want, k);
+        }
+        camAt.copy(want); camTo.copy(aimAt);
       }
-      const k = fresh ? 1 : phase === 'hit' ? Math.min(tall(hit) && !landed && clock < fall(hit) ? .8 : .35, .1 + clock * .5) : .2; fresh = false; camAt.lerp(want, k); camTo.lerp(aimAt, phase === 'hit' ? Math.min(1, .3 + clock * 2) : k * 1.6); cam.position.copy(camAt); cam.lookAt(camTo); return cam;
+      cam.position.copy(camAt); cam.lookAt(camTo); return cam;
     }
     // pointing at it: with a mouse the ring follows the pointer, a finger drags it
     function point(x, y, cam) {

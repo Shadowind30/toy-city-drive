@@ -1107,8 +1107,9 @@
     hide(id, on) { if ($(id).hidden !== on) $(id).hidden = on; }, able(id, on) { $(id).disabled = !on; }, glow(id, on) { $(id).classList.toggle('glow', on); },
     result(title, lines) { write('resultTitle', title); write('resultTimes', lines); $('result').hidden = false; },
     place(p) { Object.assign(ethan, { x: p.x, y: 0, z: p.z, yaw: p.yaw, swing: 0 }); placeEthan(); return ethan.mesh; },
-    arms(m, x) { ETHAN.pose(m, 0); for (const a of m.userData.arms) a.rotation.x = x; },
-    free() { ethan.yaw = BASEBALL.FACE; placeEthan(); ETHAN.pose(ethan.mesh, 0); clearKeys(); snap = true; },
+    // both arms forward and the hands together, as round a bat; without x they hang as before
+    arms(m, x) { ETHAN.pose(m, 0); const { arms, hand, shoulder } = m.userData; arms.forEach((a, i) => { const side = i ? 1 : -1; a.userData.hang ??= a.rotation.z; if (x !== undefined) a.rotation.x = x; a.rotation.z = x === undefined ? a.userData.hang : -side * Math.asin((shoulder - .09) / hand); }); },
+    free() { ethan.yaw = BASEBALL.FACE; placeEthan(); this.arms(ethan.mesh); clearKeys(); snap = true; },
   });
   $('batGo').textContent = I18N.t('batGo'); $('batGo').onclick = () => park1.start(); $('batChange').onclick = () => park1.change(); $('batQuit').onclick = () => park1.quit();
   BASEBALL.UPS.forEach((u, i) => { $('batUp' + i).onclick = () => park1.buy(i); });

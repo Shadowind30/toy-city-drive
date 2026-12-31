@@ -96,7 +96,7 @@ const ETHAN = (() => {
     }
     put(ball(.075), pink, 0, 3.9, .79).scale.set(1.3, .8, .8);
     bow(-.42, 4.72, .28, 1.35).rotation.z = .35;
-    g.userData = { legs, arms };
+    g.userData = { legs, arms, hand: 1.1, shoulder: .52 };
     return g;
   }
 
@@ -184,7 +184,7 @@ const ETHAN = (() => {
       for (const [x, y, z, r] of [[.74, 3.86, -.12, .24], [.93, 3.78, -.14, .23], [1.03, 3.58, -.12, .2], [.92, 3.55, -.2, .19], [1.02, 3.38, -.14, .14]]) put(ball(r), hair, side * x, y, z);
       bow(side * .72, 4.02, .3, 1.05).rotation.z = side * -.35;
     }
-    g.userData = { legs, arms, hip: 1.3 };
+    g.userData = { legs, arms, hip: 1.3, hand: .9, shoulder: .48 };
     return g;
   }
 
@@ -264,7 +264,7 @@ const ETHAN = (() => {
     if (who.buzz) {   // shaved right down: no more than a shadow, with a straight line over the forehead
       const crown = new THREE.SphereGeometry(.673, 30, 18, 0, Math.PI * 2, 0, Math.PI * .5); crown.rotateX(-.5);
       put(crown, hair, 0, 4.12, 0).scale.set(.95, 1.05, .95);   // the shape of the head itself
-      g.userData = { legs, arms };
+      g.userData = { legs, arms, hand: 1.4, shoulder: .66 };
       return g;
     }
     // short curls: a cap tipped back off the forehead, then small bumps over it
@@ -276,7 +276,7 @@ const ETHAN = (() => {
       put(ball(.13), hair, v.x, 4.19 + v.y, -.03 + v.z);
     }
 
-    g.userData = { legs, arms };
+    g.userData = { legs, arms, hand: 1.4, shoulder: .66 };
     return g;
   }
 
