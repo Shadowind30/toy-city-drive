@@ -82,6 +82,8 @@ const SFX = (() => {
     bell(vol) { tone(1050, .22, { type: 'triangle', vol: .16 * vol, to: 1030 }); },
     beep(go) { tone(go ? 880 : 440, go ? .7 : .22, { vol: .16 }); },
     fanfare() { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, i === 5 ? .6 : .15, { vol: .13, when: i * .14 })); },
+    crack(force) { noise(.09, 1900, .7 * force); tone(900, .07, { type: 'triangle', vol: .3 * force, to: 260 }); },
+    swish() { noise(.22, 900, .16); },
     cheer() { noise(1.6, 1100, .3); noise(1.2, 700, .25, .1); [523, 659, 784].forEach((f, i) => tone(f, .25, { type: 'square', vol: .06, when: i * .1 })); },
     chime() { [660, 880, 1320].forEach((f, i) => tone(f, .18, { type: 'sine', vol: .2, when: i * .12 })); },
   };

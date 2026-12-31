@@ -52,7 +52,7 @@ const MAP = (() => {
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     const b = CITY.bounds;
     ctx.fillStyle = '#a9c99a'; ctx.fillRect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0);
-    (ctx => { COUNTRY.paint(ctx); MOUNTAIN.paint(ctx); VOLCANO.paint(ctx); })(ctx);
+    (ctx => { COUNTRY.paint(ctx); MOUNTAIN.paint(ctx); VOLCANO.paint(ctx); BASEBALL.paintLand(ctx); })(ctx);
     CITY.paintGround(ctx);
     WEST.paint(ctx);
     RIVER.paint(ctx);
@@ -93,7 +93,7 @@ const MAP = (() => {
     for (let i = 0; i <= 5; i++) { const x = 1140 + i * 95, y = 1640 + i * 22; ctx.beginPath(); ctx.moveTo(x + 22, y - 75); ctx.lineTo(x - 12, y + 80); ctx.stroke(); }
     for (let x = 640; x <= 905; x += 53) { ctx.beginPath(); ctx.moveTo(x, 1500); ctx.lineTo(x, 1605); ctx.stroke(); }
 
-    FOOTBALL.paint(ctx);
+    FOOTBALL.paint(ctx); BASEBALL.paint(ctx);
   }
 
   // the train follows the same curve that the track is painted from
@@ -336,6 +336,7 @@ const MAP = (() => {
       animate: f => animations.push(f),
     };
     CITY.build(kit);
+    BASEBALL.build(kit);
     MOUNTAIN.build(kit); STARS.build(kit);
     VOLCANO.build(kit);
     COUNTRY.build(kit);
