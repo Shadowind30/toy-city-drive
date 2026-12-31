@@ -175,7 +175,12 @@ button{font:inherit;font-weight:800;border:0;cursor:pointer;color:#23304a;backgr
 #batFt{display:block;font-size:min(12vw,76px);line-height:1.05;font-weight:900;font-style:italic;color:#ffcf33;-webkit-text-stroke:2px #14233a;paint-order:stroke fill;text-shadow:0 5px 0 #0004;font-variant-numeric:tabular-nums}
 #batWord{margin:0 0 6px;font-size:12px;line-height:1.35;color:#8fd3ff;white-space:pre-line}
 #batWhite{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none}
-@media (max-height:560px){#swing{bottom:calc(92px + env(safe-area-inset-bottom));width:80px;height:80px}#batShow{top:12%}#batFt{font-size:44px}}
+#batHud:not([hidden]) ~ #keysHelp#keysHelp{display:none}   /* nothing over home plate */
+/* on a phone held sideways the box is wide and low, so that it stays clear of the button under it */
+@media (max-height:560px){#batHud:not([hidden]){display:grid;grid-template-columns:auto auto;column-gap:10px;align-items:center;max-width:290px}#batScore{grid-column:1;margin:0;font-size:11px;line-height:1.15}#batWord{grid-column:1;margin:0;font-size:11px;line-height:1.15}#batQuit{grid-column:2;grid-row:2/4}}
+@media (max-height:560px){#swing{bottom:calc(98px + env(safe-area-inset-bottom));width:80px;height:80px}#batShow{top:12%}#batFt{font-size:44px}}
+/* very low screens: a smaller button in the same place, and only one's own record in the box */
+@media (max-height:350px){#swing{width:66px;height:66px;font-size:34px}#batScore{height:1.15em;overflow:hidden}}
 @media (max-height:560px) and (min-width:600px){#batUps{grid-template-columns:repeat(4,1fr);gap:6px}#batUps button{font-size:12px;padding:2px}#batSays{margin-bottom:6px}}
 /* plane races */
 #airRoutes,#jetRoutes{margin-top:10px}
