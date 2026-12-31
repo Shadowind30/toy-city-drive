@@ -10,7 +10,7 @@ const INTERIORS = (() => {
     { key: 'police', icon: '🚓', at: [560, -265], turn: Math.PI, door: [0, 5], size: [18, 12, 5], walls: 0xc6d2ea, floor: 0x8a90a4, toy: { icon: '🔑', at: [1.6, -1.6] }, front: 3.5 },
     { key: 'fire', icon: '🚒', at: [1280, -265], turn: Math.PI, door: [0, 5], size: [20, 14, 6.4], walls: 0xf0d2c4, floor: 0x9a9ca6, toy: { icon: '🚨', at: [7.4, -2] }, front: 3.5 },
     { key: 'barn', icon: '🐮', at: [60, 2270], door: [0, 5.4], size: [18, 13, 6.4], walls: 0xb5673f, floor: 0xd9b860, toy: { icon: '🐮', at: [-3.4, -1.6] } },
-    { key: 'igloo', icon: '🧊', at: [1750, -2250], door: [0, 6.6], size: [12, 11, 5], walls: 0xdcecf8, floor: 0xeef5fb, toy: { icon: '🔥', at: [0, 1.4] } },
+    { key: 'igloo', icon: '🧊', at: [1690, -2170], door: [0, 6.6], size: [12, 11, 5], walls: 0xdcecf8, floor: 0xeef5fb, toy: { icon: '🔥', at: [0, 1.4] } },
     { key: 'circus', icon: '🎪', at: [505, 1230], turn: -1.35, door: [0, 14], size: [24, 18, 9], walls: 0xf4efe6, floor: 0xd9b27a, toy: { icon: '🎉', at: [0, 1.2] } },
   ];
   const doors = ROOMS.map(r => {

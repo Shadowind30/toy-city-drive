@@ -16,10 +16,10 @@ const VOLCANO = (() => {
     [9900,2950],[9750,3350],[9650,4200],[9600,5200],[9200,6150],[8400,6650],[7300,6700],[6300,6250],[5800,5400],[5650,4400],[5500,3500],[5200,3050]);
 
   CITY.roads.push(
-    { w: 100, p: Array.from({ length: 61 }, (_, i) => { const a = i / 60 * Math.PI * 2; return [CX + Math.cos(a) * 1380, CY + Math.sin(a) * 1380]; }) },
-    { w: 100, p: [[8400,2750],[8350,3050],[8180,3320],[7990,3591]] },                 // from the ring road of the mountain
-    { w: 100, p: [[4550,2000],[4800,2350],[5150,2750],[5700,3300],[6200,3700],[6774,3974]] },   // from the desert
-    { w: 170, p: [[9080,4990],[9180,5000],[9280,5000]] },                             // the viewpoint
+    { kind: 'highway', w: 210, p: Array.from({ length: 61 }, (_, i) => { const a = i / 60 * Math.PI * 2; return [CX + Math.cos(a) * 1380, CY + Math.sin(a) * 1380]; }) },
+    { kind: 'highway', w: 210, p: [[8400,2750],[8350,3050],[8180,3320],[7990,3591]] },                 // from the ring road of the mountain
+    { kind: 'highway', w: 210, p: [[4550,2000],[4800,2350],[5150,2750],[5700,3300],[6200,3700],[6774,3974]] },   // from the desert
+    { quiet: 1, w: 170, p: [[9080,4990],[9180,5000],[9280,5000]] },                             // the viewpoint
   );
 
   const slope = (x, y) => {

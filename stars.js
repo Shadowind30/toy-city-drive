@@ -5,7 +5,7 @@ const STARS = (() => {
   const FIRST = 30, BREAK = 15, LIMIT = 90, LOST = 3;  // seconds before the first star, before the others, to find one; stars missed in a row until it ends
   const NEAR = 4;                                      // how close a car has to get, in units
   const BOT = 10;                                      // players are known by their seat, the computer's cars by 10 + their number in the fleet
-  CITY.roads.push({ w: MEET.r * 2, p: [[MEET.x - 5, MEET.y], [MEET.x, MEET.y], [MEET.x + 5, MEET.y]] }, { w: 80, p: [[MEET.x + 120, MEET.y], [1900, 2838], [2010, 2850]] });
+  CITY.roads.push({ quiet: 1, w: MEET.r * 2, p: [[MEET.x - 5, MEET.y], [MEET.x, MEET.y], [MEET.x + 5, MEET.y]] }, { quiet: 1, w: 80, p: [[MEET.x + 120, MEET.y], [1900, 2838], [2010, 2850]] });
 
   const points = (r, inner) => Array.from({ length: 10 }, (_, i) => { const a = i * Math.PI / 5, q = i % 2 ? inner : r; return [Math.sin(a) * q, Math.cos(a) * q]; });
   function paint(ctx) {

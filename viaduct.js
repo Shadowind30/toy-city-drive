@@ -18,8 +18,8 @@ const VIADUCT = (() => {
 
   // the ground roads that lead onto the two ramps
   CITY.roads.push(
-    { w: 100, p: [[-60,1650],[10,1650],[90,1650]] },
-    { w: 100, p: [[1915,1650],[2120,1650],[2310,1600]] },
+    { quiet: 1, w: 100, p: [[-60,1650],[10,1650],[90,1650]] },
+    { quiet: 1, w: 100, p: [[1915,1650],[2120,1650],[2310,1600]] },
   );
 
   const roadHeight = px => road.height * clamp(Math.min(px - road.from, road.to - px) / road.ramp);

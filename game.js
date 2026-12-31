@@ -254,10 +254,14 @@
   });
   solids.push(...transit.solids);
   for (const w of transit.ways) for (const dx of [-3, 0, 3]) for (const dz of [-3, 0, 3]) { const i = Math.floor((w.z + dz - edge.z0) / CELL) * cols + Math.floor((w.x + dx - edge.x0) / CELL); tops[i] = Math.max(tops[i], 11); }
+  // ---------- traffic lights and stop signs ----------
+  const lights = ROADS.make({ scene, ground, onRoad, inSea, solids });
+  solids.push(...lights.posts);
   const runBuses = dt => transit.runBuses(dt, leads(), [...fleet, player === ethan && !pillion && ethan, ...afoot(), ...planes.filter(q => q.y < 4)].filter(Boolean));
   let bellIn = 0;
   function runCrossings(dt) {
     const who = [...fleet, player === ethan && !pillion && ethan, ...afoot(), ...transit.buses].filter(o => o && Math.abs(o.y) < 3);
+    lights.update(transit.clock);
     crossings.update(dt, trains.map(q => ({ head: q.d, tail: TAIL, v: q.waiting ? 0 : q.v })), who);
     const near = player ? 1 - crossings.ringing(followed().x, followed().z) / 45 : 0;
     if ((bellIn -= dt) <= 0 && near > 0) { bellIn = .42; SFX.bell(near); }

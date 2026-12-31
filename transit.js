@@ -11,11 +11,11 @@ const TRANSIT = (() => {
   const name = key => PLACES[key][I18N.lang === 'es' ? 1 : 0];
 
   // ---------- the train's stops: how far along the line the middle of the platform is, and on which side ----------
-  const HALTS = [{ d: 131, side: 1, key: 'garden' }, { d: 484, side: 1, key: 'beach' }, { d: 630, side: -1, key: 'southshore' }, { d: 900, side: -1, key: 'westcoast' }, { d: 1082, side: -1, key: 'hills' }, { d: 1336, side: -1, key: 'downtown' }];
+  const HALTS = [{ d: 131, side: 1, key: 'garden' }, { d: 484, side: 1, key: 'beach' }, { d: 630, side: -1, key: 'southshore' }, { d: 900, side: -1, key: 'westcoast' }, { d: 1082, side: -1, key: 'hills' }, { d: 1343, side: -1, key: 'downtown' }];
   // ---------- the subway: the two ways in, one on each side of the street ----------
   const STATIONS = [
     { key: 'airport', in: [[2000,3250],[2240,3205]] }, { key: 'harbour', in: [[465,2425],[600,2425]] }, { key: 'westend', in: [[-1695,1345],[-1695,1135]] }, { key: 'hills', in: [[-1540,-765],[-1300,-765]] },
-    { key: 'downtown', in: [[885,-765],[900,-510]] }, { key: 'snow', in: [[955,-2650],[925,-2425]] }, { key: 'race', in: [[5475,1020],[5595,810]] }, { key: 'volcano', in: [[6510,3700],[6390,3910]] },
+    { key: 'downtown', in: [[900,-810],[900,-570]] }, { key: 'snow', in: [[955,-2700],[925,-2385]] }, { key: 'race', in: [[5475,1020],[5595,810]] }, { key: 'volcano', in: [[6510,3700],[6366,3962]] },
   ];
   // ---------- the bus lines: the way round, and the stops near these places in this order ----------
   const LINES = [
@@ -92,8 +92,9 @@ const TRANSIT = (() => {
       };
       const soft = (pts, r) => pts.map((_, i) => { let x = 0, y = 0; for (let k = -r; k <= r; k++) { const q = pts[(i + k + pts.length * 2) % pts.length]; x += q[0]; y += q[1]; } return [x / (2 * r + 1), y / (2 * r + 1)]; });
       p = soft(soft(even(p, 10), 3), 3);
-      // on the right hand side of the road
-      p = even(soft(p.map((q, i) => { const a = p[(i + p.length - 2) % p.length], b = p[(i + 2) % p.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [q[0] - (b[1] - a[1]) / l * 21, q[1] + (b[0] - a[0]) / l * 21]; }), 3), 10);
+      // on the right hand side of the road, in the outer lane
+      const raw = p.map(([x, y]) => ROADS.outer(x, y)), lanes = raw.map((_, i) => { let s = 0; for (let k = -6; k <= 6; k++) s += raw[(i + k + raw.length) % raw.length]; return s / 13; });
+      p = even(soft(p.map((q, i) => { const a = p[(i + p.length - 2) % p.length], b = p[(i + 2) % p.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; const o = lanes[i]; return [q[0] - (b[1] - a[1]) / l * o, q[1] + (b[0] - a[0]) / l * o]; }), 3), 10);
       const pts = p.map(([x, y]) => [wx(x), wz(y)]), N = pts.length;
       let long = 0; for (let i = 0; i < N; i++) long += Math.hypot(pts[(i + 1) % N][0] - pts[i][0], pts[(i + 1) % N][1] - pts[i][1]);
       const at = s => { const f = ((s / long) % 1 + 1) % 1 * N, i = Math.floor(f) % N, t = f - Math.floor(f), a = pts[i], b = pts[(i + 1) % N]; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; };
@@ -130,6 +131,13 @@ const TRANSIT = (() => {
       // where the railway is in the way
       const bars = crossings.list.map(c => { let best = 0, d = 99; for (let s = 0; s < long; s += .5) { const q = at(s), e = Math.hypot(q[0] - c.x, q[1] - c.z); if (e < d) { d = e; best = s; } } return { c, d, s: best }; });
       const gates = []; for (const { c } of bars) { let last = -99; for (let s = 0; s < long; s += 1) { const q = at(s); if (Math.hypot(q[0] - c.x, q[1] - c.z) < c.half + .5 && s - last > 40) { let e = s, d = 99; for (let k = 0; k < 20; k += .5) { const w = at(s + k), r = Math.hypot(w[0] - c.x, w[1] - c.z); if (r < d) { d = r; e = s + k; } } gates.push({ c, s: e, back: 4.6 / c.skew + 7 }); last = s; } } }
+      // the traffic lights on the way: the stop line in front of each
+      for (const n of ROADS.network().nodes) if (n.rule === 'lights') for (const { e: road, dir, axis } of n.arms) {
+        const [px, py, ux, uy] = ROADS.lane(road, -dir, 0, road.long - road.stop[dir > 0 ? 0 : 1]), x = wx(px), z = wz(py); let best = 3.5, where = -1, last = -99;
+        const keepIt = () => { if (where >= 0) gates.push({ c: { get shut() { return ROADS.light(n, axis, clock) !== 2; } }, s: where, back: 5.2 }); where = -1; best = 3.5; };
+        for (let s = 0; s < long; s += .5) { const q = at(s), d = Math.hypot(q[0] - x, q[1] - z); if (d > 3.5) { if (s - last > 5) keepIt(); continue; } last = s; const r = at(s + 1), l = Math.hypot(r[0] - q[0], r[1] - q[1]) || 1; if (d < best && ((r[0] - q[0]) * ux + (r[1] - q[1]) * uy) / l > .8) { best = d; where = s; } }
+        keepIt();
+      }
       return { ...line, n, css, pts, long, at, facing, stops, loop, table, gates };
     });
     const buses = lines.flatMap(line => Array.from({ length: EACH }, (_, i) => {

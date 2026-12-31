@@ -17,7 +17,7 @@ const AIRPORTS = (() => {
   );
   for (const a of list) {
     const [x0, x1, y] = a.runway, [p0, p1, py] = a.apron;
-    CITY.roads.push({ w: 150, p: [[x0,y],[x1,y]] }, { w: 260, p: [[p0,py],[p1,py]] }, { w: 110, p: [[p0 + 40,py],[p0 + 40,y]] });
+    CITY.roads.push({ quiet: 1, w: 150, p: [[x0,y],[x1,y]] }, { quiet: 1, w: 260, p: [[p0,py],[p1,py]] }, { quiet: 1, w: 110, p: [[p0 + 40,py],[p0 + 40,y]] });
   }
 
   const SAFE = 58; // clear of the towers and mountains

@@ -72,7 +72,8 @@ const MAP = (() => {
     for (const r of roads) stroke(ctx, r.p, r.w + 12, '#6f7283');
     poly(ctx, lot, '#9598a8');
     for (const r of roads) stroke(ctx, r.p, r.w, '#9598a8');
-    for (const r of roads) if (r.w > 60) stroke(ctx, r.p, 6, '#e8e8ee', [30, 36]);
+    for (const r of roads) if (r.quiet && r.w > 60) stroke(ctx, r.p, 6, '#e8e8ee', [30, 36]);
+    ROADS.paint(ctx);
     MOUNTAIN.paintTrack(ctx); STARS.paint(ctx); MOTO.paint(ctx); AIRRACE.paint(ctx);
 
     // railway, drawn over the roads as level crossings

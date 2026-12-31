@@ -107,16 +107,16 @@ const MOUNTAIN = (() => {
 
   // ---------- roads ----------
   const smooth = (list, every) => list.filter((_, i) => i % every === 0).map(p => [p.x, p.y]);
-  const circuit = { w: ROAD, p: [...smooth(track, 5), [track[0].x, track[0].y]] };
-  const ringRoad = { w: 110, p: Array.from({ length: 133 }, (_, i) => { const a = i / 132 * Math.PI * 2, r = FOOT + 150; return [CX + Math.cos(a) * r, CY + Math.sin(a) * r]; }) };
-  const roads = [circuit, ringRoad, ...links.map(l => ({ w: LINK, p: [...smooth(l, 5), [l[70].x, l[70].y]] })),
-    { w: 100, p: [from(2750), from(2850), from(2950)] }, { w: meet.r * 2, p: [from(3035), from(3040), from(3045)] },
+  const circuit = { quiet: 1, w: ROAD, p: [...smooth(track, 5), [track[0].x, track[0].y]] };
+  const ringRoad = { kind: 'highway', w: 200, p: Array.from({ length: 133 }, (_, i) => { const a = i / 132 * Math.PI * 2, r = FOOT + 150; return [CX + Math.cos(a) * r, CY + Math.sin(a) * r]; }) };
+  const roads = [circuit, ringRoad, ...links.map(l => ({ quiet: 1, w: LINK, p: [...smooth(l, 5), [l[70].x, l[70].y]] })),
+    { quiet: 1, w: 100, p: [from(2750), from(2850), from(2950)] }, { quiet: 1, w: meet.r * 2, p: [from(3035), from(3040), from(3045)] },
     // the ways into the tunnel
-    ...[-1, 1].map(side => ({ w: 100, p: [[CX + side * FOOT, CY], [CX + side * (FOOT + 75), CY], [CX + side * (FOOT + 150), CY]] }))];
+    ...[-1, 1].map(side => ({ quiet: 1, w: 100, p: [[CX + side * FOOT, CY], [CX + side * (FOOT + 75), CY], [CX + side * (FOOT + 150), CY]] }))];
   CITY.roads.push(...roads,
     // from the green countryside
-    { w: 100, p: [[4400,150],[5000,150],[5350,40],[5650,0]] },
-    { w: 90, p: [[4800,-500],[5300,-700],[5850,-1150],[6450,-1960]] });
+    { kind: 'highway', w: 210, p: [[4400,150],[5000,150],[5350,90],[5650,0]] },
+    { w: 90, p: [[4800,-500],[5250,-640],[5550,-800],[5802,-900]] });
 
   const flat = CITY.height;
   CITY.height = (x, y) => Math.max(flat(x, y), height(x, y));

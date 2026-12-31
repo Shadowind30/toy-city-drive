@@ -27,7 +27,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=67">
+<link rel="stylesheet" href="style.css?v=68">
 </head>
 <body>
 <canvas id="view" data-i18n-label="view" aria-label="Toy city seen from the game camera"></canvas>
@@ -53,7 +53,7 @@
       $('loadAgain').textContent = es ? 'Intentar de nuevo' : 'Try again'; $('loadAgain').hidden = false;
     };
     $('loadAgain').onclick = () => location.reload();
-    document.addEventListener('load', e => { if (e.target.tagName === 'SCRIPT') bar(Math.min(.9, ++done / 35)); }, true);
+    document.addEventListener('load', e => { if (e.target.tagName === 'SCRIPT') bar(Math.min(.9, ++done / 36)); }, true);
     addEventListener('error', e => { if (e.target === window || e.target.tagName === 'SCRIPT') failed(); }, true);
     window.LOADING = { failed, ready() { if (over) return; over = true; bar(1); $('loading').hidden = true; } };
   })();
@@ -218,38 +218,39 @@
 </div>
 
 <script src="vendor/three.min.js"></script>
-<script src="city.js?v=67"></script>
-<script src="mountain.js?v=67"></script>
-<script src="stars.js?v=67"></script>
-<script src="motocross.js?v=67"></script>
-<script src="country.js?v=67"></script>
-<script src="ferry.js?v=67"></script>
-<script src="volcano.js?v=67"></script>
-<script src="cranes.js?v=67"></script>
-<script src="viaduct.js?v=67"></script>
-<script src="airports.js?v=67"></script>
-<script src="westside.js?v=67"></script>
-<script src="river.js?v=67"></script>
-<script src="airrace.js?v=67"></script>
-<script src="jetski.js?v=67"></script>
-<script src="football.js?v=67"></script>
-<script src="map.js?v=67"></script>
-<script src="digger.js?v=67"></script>
-<script src="cars.js?v=67"></script>
-<script src="sfx.js?v=67"></script>
-<script src="net.js?v=67"></script>
-<script src="nav.js?v=67"></script>
-<script src="i18n.js?v=67"></script>
-<script src="ethan.js?v=67"></script>
-<script src="pets.js?v=67"></script>
-<script src="hazards.js?v=67"></script>
-<script src="crossings.js?v=67"></script>
-<script src="rivals.js?v=67"></script>
-<script src="daynight.js?v=67"></script>
-<script src="weather.js?v=67"></script>
-<script src="transit.js?v=67"></script>
-<script src="interiors.js?v=67"></script>
-<script src="game.js?v=67"></script>
-<script src="version.js?v=67"></script>
+<script src="city.js?v=68"></script>
+<script src="mountain.js?v=68"></script>
+<script src="stars.js?v=68"></script>
+<script src="motocross.js?v=68"></script>
+<script src="country.js?v=68"></script>
+<script src="ferry.js?v=68"></script>
+<script src="volcano.js?v=68"></script>
+<script src="cranes.js?v=68"></script>
+<script src="viaduct.js?v=68"></script>
+<script src="airports.js?v=68"></script>
+<script src="westside.js?v=68"></script>
+<script src="river.js?v=68"></script>
+<script src="airrace.js?v=68"></script>
+<script src="jetski.js?v=68"></script>
+<script src="football.js?v=68"></script>
+<script src="map.js?v=68"></script>
+<script src="roads.js?v=68"></script>
+<script src="digger.js?v=68"></script>
+<script src="cars.js?v=68"></script>
+<script src="sfx.js?v=68"></script>
+<script src="net.js?v=68"></script>
+<script src="nav.js?v=68"></script>
+<script src="i18n.js?v=68"></script>
+<script src="ethan.js?v=68"></script>
+<script src="pets.js?v=68"></script>
+<script src="hazards.js?v=68"></script>
+<script src="crossings.js?v=68"></script>
+<script src="rivals.js?v=68"></script>
+<script src="daynight.js?v=68"></script>
+<script src="weather.js?v=68"></script>
+<script src="transit.js?v=68"></script>
+<script src="interiors.js?v=68"></script>
+<script src="game.js?v=68"></script>
+<script src="version.js?v=68"></script>
 </body>
 </html>
