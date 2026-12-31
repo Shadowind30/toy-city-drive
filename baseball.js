@@ -219,7 +219,8 @@ const BASEBALL = (() => {
     // Every touch depends on how it comes in, how it spins and what it falls on. Worked out in one go: one place for each 60th of a second.
     const STEP = 1 / 60, G = 32.2 / FEET, SIZE = .12 / FEET;
     function bounce(p, dx, dz, along, up, spin) {
-      let { x, y, z } = p, far = 0, rolling = false, low = g.top(x, z); const way = [[x, y, z, dx, dz, spin]], touches = [], things = g.solids.filter(s => Math.hypot(s.x - x, s.z - z) < 260 && Math.hypot(s.x - robot3.x, s.z - robot3.z) > 1.5);
+      const ox = dx, oz = dz; let { x, y, z } = p, far = 0,   // far: how much further on it got, the way it was hit; what it comes back does not count
+        rolling = false, low = g.top(x, z); const way = [[x, y, z, dx, dz, spin]], touches = [], things = g.solids.filter(s => Math.hypot(s.x - x, s.z - z) < 260 && Math.hypot(s.x - robot3.x, s.z - robot3.z) > 1.5);
       const wall = (nx, nz, keep) => {   // off something upright that faces (nx, nz)
         let a = dx * along, b = dz * along; const into = a * nx + b * nz; if (into >= 0) return; a -= (1 + keep) * into * nx; b -= (1 + keep) * into * nz; along = Math.hypot(a, b) * .85; if (along > .01) { dx = a / (along / .85); dz = b / (along / .85); } spin *= -.4; touches.push([way.length, 'wall', -into]);
       };
@@ -228,7 +229,7 @@ const BASEBALL = (() => {
         if (h > y + .5 && h > low + .5) { const ex = g.top(a, z) > y + .5, ez = g.top(x, b) > y + .5; wall(ex || !ez ? -Math.sign(dx * along) : 0, ez && !ex ? -Math.sign(dz * along) : 0, .4); }
         else {
           const s = y - low < 3 && things.find(s => Math.hypot(a - s.x, b - s.z) < s.r + .2 && Math.hypot(x - s.x, z - s.z) >= Math.hypot(a - s.x, b - s.z));
-          if (s) { const d = Math.hypot(x - s.x, z - s.z) || 1; wall((x - s.x) / d, (z - s.z) / d, .4); } else { far += Math.abs(along) * STEP; x = a; z = b; if (rolling && h < low - .4) { rolling = false; up = 0; } low = h; }
+          if (s) { const d = Math.hypot(x - s.x, z - s.z) || 1; wall((x - s.x) / d, (z - s.z) / d, .4); } else { x = a; z = b; far = Math.max(far, (x - p.x) * ox + (z - p.z) * oz); if (rolling && h < low - .4) { rolling = false; up = 0; } low = h; }
         }
         if (!rolling) { up -= G * STEP; y += up * STEP; }
         if (rolling || y <= low + .2) {
@@ -259,7 +260,7 @@ const BASEBALL = (() => {
       else { const x = X + h.dx * h.long, z = Z + h.dz * h.long; r = bounce({ x, y: g.top(x, z) + .2, z }, h.dx, h.dz, Math.min(45, v * .7 * Math.cos(a)), -Math.min(45, v * .8 * Math.sin(a)), spin * .8); }
       h.way = r.way; h.touches = r.touches; h.roll = r.far; h.run = (r.way.length - 1) * STEP; return h;
     }
-    const ran = (h, c) => { const i = Math.floor(clamp((c - fall(h)) / STEP, 0, h.way.length - 1)); if (!h.sum) { h.sum = [0]; for (let k = 1; k < h.way.length; k++) h.sum[k] = h.sum[k - 1] + Math.hypot(h.way[k][0] - h.way[k - 1][0], h.way[k][2] - h.way[k - 1][2]); } return h.sum[i]; };
+    const ran = (h, c) => { const i = Math.floor(clamp((c - fall(h)) / STEP, 0, h.way.length - 1)); if (!h.sum) { h.sum = [0]; for (let k = 1; k < h.way.length; k++) h.sum[k] = Math.max(h.sum[k - 1], (h.way[k][0] - h.way[0][0]) * h.dx + (h.way[k][2] - h.way[0][2]) * h.dz); } return h.sum[i]; };
     // Up to FAR units a ball really flies there. Anything longer leaves the picture after UP seconds, goes through the sky, and drops back on the city in DOWN seconds
     const FAR = 430, UP = .8, DOWN = 1.5, tall = h => h.long > FAR, fall = h => h.time + (tall(h) ? UP + DOWN : 0), whole = h => fall(h) + h.run, partOf = (h, c) => c >= fall(h) ? 'roll' : !tall(h) ? 'real' : c < UP ? 'up' : c < UP + h.time ? 'sky' : 'down';
     function aimFor(h) {   // somewhere dry in the city, roughly the way it went
