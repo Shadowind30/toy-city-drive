@@ -27,6 +27,19 @@ const BASEBALL = (() => {
   ];
   // how long a hit is in the air: as gravity has it, as long as that is not too long to wait for
   const airtime = (feet, angle, mph) => angle < 8 ? Math.min(3.2, 1 + feet / 160) : Math.min(2 * mph * 1.467 * Math.sin(angle * Math.PI / 180) / 32.2, 3.4 + .8 * Math.max(0, Math.log10(feet / 400)));
+  // how it spins, in turns a minute, + for backspin: a ball hit from below spins backwards, one hit from above forwards
+  const spinOf = (angle, mph) => Math.round(clamp((angle - 6) * 75, -1800, 3600) * clamp(mph / 90, .5, 1.6) / 10) * 10;
+  // What the ground does to a ball. bounce: how much of its speed down comes back up; grip: how hard it holds on to a sliding ball,
+  // which is what turns spin into speed and back; drag: how fast it slows one that rolls; bumps: how far it kicks it aside
+  const LAND = {
+    grass: { bounce: .42, grip: .38, drag: 4.2, bumps: .07 }, dirt: { bounce: .5, grip: .5, drag: 3, bumps: .12 }, road: { bounce: .62, grip: .34, drag: 2, bumps: .01 },
+    roof: { bounce: .56, grip: .4, drag: 2.4, bumps: .02 }, sand: { bounce: .1, grip: .8, drag: 15, bumps: .1 }, snow: { bounce: .14, grip: .45, drag: 9, bumps: .05 },
+  };
+  // what the ground of the park itself is at a place measured from home plate; null outside it
+  function parkLand(x, z) {
+    const r = Math.hypot(x, z), a = Math.atan2(x, z); if (r < 6.2 || Math.hypot(x, z - MOUND) < 3.2) return 'dirt'; if (Math.abs(a) > Math.PI / 4 + .06) return r < 21 ? 'grass' : null;
+    if (r > fence(a)) return null; if (r > fence(a) - 4.5) return 'dirt'; const u = (z + x) * Math.SQRT1_2, v = (z - x) * Math.SQRT1_2; return r < 39.5 && !(u > 3 && v > 3 && u < 24.3 && v < 24.3) ? 'dirt' : 'grass';
+  }
   const GOAL = 1e6, price = (i, level) => Math.round(UPS[i].cost * Math.pow(UPS[i].grow, level));
   const strength = lv => 90 * Math.pow(1.36, lv.power) * Math.pow(1.62, lv.bat), rate = lv => .1 * Math.pow(1.3, lv.fans);
   const skill = lv => ({ window: .23 + .02 * lv.eye, reach: 1 + .08 * lv.eye, time: .68 + .05 * lv.eye });
@@ -126,7 +139,7 @@ const BASEBALL = (() => {
     for (const s of [-1, 1]) { part(new THREE.SphereGeometry(.13, 10, 8), 0x14233a, s * .25, 2.55, .46); part(new THREE.CylinderGeometry(.35, .35, .3, 14), 0x333a48, s * .7, .5, .1).rotation.z = Math.PI / 2; }
     part(new THREE.CylinderGeometry(.55, .55, .12, 16), 0xe0362c, 0, 2.92, 0); part(new THREE.BoxGeometry(.7, .08, .5), 0xe0362c, 0, 2.88, .6);
     const arm = new THREE.Group(); arm.position.set(.8, 1.8, 0); robot.add(arm); part(new THREE.CylinderGeometry(.13, .13, 1.2, 8), 0x8f929e, 0, .55, 0, arm); part(new THREE.SphereGeometry(.24, 10, 8), 0xffcf33, 0, 1.15, 0, arm);
-    robot.scale.setScalar(1.3); robot.position.set(0, 0, MOUND + .9); robot.rotation.y = Math.PI; park.add(robot);
+    robot.scale.setScalar(1.3); const robot3 = out(new THREE.Vector3(0, 0, MOUND + .9)); robot.position.set(0, 0, MOUND + .9); robot.rotation.y = Math.PI; park.add(robot);
 
     const stitched = () => { const o = new THREE.Group(); o.add(new THREE.Mesh(new THREE.SphereGeometry(.2, 18, 14), mat(0xffffff))); for (const s of [-1, 1]) { const m = new THREE.Mesh(new THREE.TorusGeometry(.17, .014, 6, 20), mat(0xe0362c)); m.position.x = s * .1; m.rotation.y = Math.PI / 2; o.add(m); } return o; };
     const ball = stitched(); ball.visible = false; ball.traverse(o => { o.castShadow = true; }); scene.add(ball);
@@ -191,27 +204,89 @@ const BASEBALL = (() => {
       const off = clock - pitch.time, r = swing(me.lv, off, aim.x - pitch.x, aim.y - pitch.y); if (clock < .15) return;   // hardly thrown yet
       swung = 0; sfx.swish();
       if (!r) { sub = t(Math.abs(off) >= skill(me.lv).window ? off < 0 ? 'batEarly' : 'batLate' : 'batWide'); return; }
-      sfx.crack(r.perfect ? 1 : .6); hit = { ...r, time: airtime(r.feet, r.angle, r.mph), night: g.night() }; landed = false; phase = 'hit'; clock = 0; ball.visible = true; word = '';
-      trail(hit); aimFor(hit); g.send({ t: 'bat', feet: r.feet, turn: +r.turn.toFixed(2), angle: r.angle });
+      sfx.crack(r.perfect ? 1 : .6); hit = send({ ...r, night: g.night() }); landed = false; phase = 'hit'; clock = 0; ball.visible = true; word = '';
+      hit.feet = hit.carry + Math.round(hit.roll * FEET);   // what it hops and rolls counts too
+      g.send({ t: 'bat', feet: hit.feet, carry: r.feet, mph: r.mph, turn: +r.turn.toFixed(2), angle: r.angle });
     }
-    const trail = h => { const a = h.turn - FACE; h.dx = -Math.sin(a); h.dz = Math.cos(a); h.long = h.feet / FEET; h.top = h.angle < 8 ? 0 : Math.min(h.long * Math.tan(h.angle * Math.PI / 180) / 4, 70 + h.long * .05); };
+    const trail = h => { const a = h.turn - FACE; h.dx = -Math.sin(a); h.dz = Math.cos(a); h.long = h.carry / FEET; h.top = Math.min(h.long * Math.tan(Math.max(8, h.angle) * Math.PI / 180) / 4, 70 + h.long * .05); };
+    // ---------- on the ground ----------
+    const landAt = (x, z) => {
+      if (g.wet(x, z)) return 'water'; if (g.top(x, z) > g.ground(x, z) + .8) return 'roof'; if (g.road(x, z)) return 'road';
+      const a = x - X, b = z - Z, own = parkLand(a * COS - b * SIN, a * SIN + b * COS); if (own) return own;
+      if ([[8, 0], [-8, 0], [0, 8], [0, -8]].some(([i, j]) => g.wet(x + i, z + j))) return 'sand'; return g.cold(x, z) ? 'snow' : 'grass';
+    };
+    // Where a ball goes that meets the ground at p, going `along` (dx, dz) and `up` units a second, turning `spin` radians a second (+: backwards).
+    // Every touch depends on how it comes in, how it spins and what it falls on. Worked out in one go: one place for each 60th of a second.
+    const STEP = 1 / 60, G = 32.2 / FEET, SIZE = .12 / FEET;
+    function bounce(p, dx, dz, along, up, spin) {
+      let { x, y, z } = p, far = 0, rolling = false, low = g.top(x, z); const way = [[x, y, z, dx, dz, spin]], touches = [], things = g.solids.filter(s => Math.hypot(s.x - x, s.z - z) < 260 && Math.hypot(s.x - robot3.x, s.z - robot3.z) > 1.5);
+      const wall = (nx, nz, keep) => {   // off something upright that faces (nx, nz)
+        let a = dx * along, b = dz * along; const into = a * nx + b * nz; if (into >= 0) return; a -= (1 + keep) * into * nx; b -= (1 + keep) * into * nz; along = Math.hypot(a, b) * .85; if (along > .01) { dx = a / (along / .85); dz = b / (along / .85); } spin *= -.4; touches.push([way.length, 'wall', -into]);
+      };
+      for (let n = 0; n < 480; n++) {
+        const a = x + dx * along * STEP, b = z + dz * along * STEP, h = g.top(a, b);
+        if (h > y + .5 && h > low + .5) { const ex = g.top(a, z) > y + .5, ez = g.top(x, b) > y + .5; wall(ex || !ez ? -Math.sign(dx * along) : 0, ez && !ex ? -Math.sign(dz * along) : 0, .4); }
+        else {
+          const s = y - low < 3 && things.find(s => Math.hypot(a - s.x, b - s.z) < s.r + .2 && Math.hypot(x - s.x, z - s.z) >= Math.hypot(a - s.x, b - s.z));
+          if (s) { const d = Math.hypot(x - s.x, z - s.z) || 1; wall((x - s.x) / d, (z - s.z) / d, .4); } else { far += Math.abs(along) * STEP; x = a; z = b; if (rolling && h < low - .4) { rolling = false; up = 0; } low = h; }
+        }
+        if (!rolling) { up -= G * STEP; y += up * STEP; }
+        if (rolling || y <= low + .2) {
+          const kind = landAt(x, z); y = low + .2;
+          if (kind === 'water') { touches.push([way.length, kind, Math.abs(up)]); way.push([x, y - .6, z, dx, dz, 0]); break; }
+          const land = LAND[kind];
+          if (!rolling) {
+            const down = Math.max(0, -up); up = down * land.bounce * (1 - Math.min(.4, down / 110)); touches.push([way.length, kind, down]);
+            const slip = along + spin * SIZE, change = Math.sign(slip) * Math.min(land.grip * (down + up), Math.abs(slip) * 2 / 7); along -= change; spin -= change * 2.5 / SIZE;   // the ground holds on to the ball until it no longer slides
+            const chance = Math.sin(x * 12.99 + z * 78.23) * 43758.5, kick = (chance - Math.floor(chance) - .5) * 2 * land.bumps * Math.min(1, down / 12), c = Math.cos(kick), s = Math.sin(kick);[dx, dz] = [dx * c - dz * s, dz * c + dx * s];
+            if (up < .9) { rolling = true; up = 0; }
+          } else {
+            const slip = along + spin * SIZE; if (Math.abs(slip) > .3) { const change = Math.sign(slip) * Math.min(land.grip * G * STEP, Math.abs(slip) * 2 / 7); along -= change; spin -= change * 2.5 / SIZE; } else spin = -along / SIZE;
+            const slow = land.drag * STEP * (1 + n / 110); if (Math.abs(along) <= slow) { way.push([x, y, z, dx, dz, 0]); break; } along -= Math.sign(along) * slow;
+          }
+        }
+        way.push([x, y, z, dx, dz, spin]);
+      }
+      return { way, touches, far };
+    }
+    // everything about a hit that follows from how it left the bat: { feet, angle, turn, mph }
+    function send(h) {
+      h.spin = spinOf(h.angle, h.mph); h.carry = h.feet; h.time = airtime(h.feet, h.angle, h.mph); trail(h); aimFor(h); const spin = h.spin / 60 * Math.PI * 2; let r;
+      h.low = h.angle < 8 && !tall(h);   // along the ground, or nearly: it meets the ground all the way
+      const v = Math.min(75, h.mph * 1.467 / FEET), a = h.angle * Math.PI / 180;
+      if (h.low) { h.carry = h.time = 0; r = bounce({ x: X, y: 1.3, z: Z }, h.dx, h.dz, v * Math.cos(a), v * Math.sin(a), spin); }
+      else if (tall(h)) r = bounce({ x: h.x, y: g.top(h.x, h.z) + .2, z: h.z }, h.dx, h.dz, h.fast, -34, spin * .7);
+      else { const x = X + h.dx * h.long, z = Z + h.dz * h.long; r = bounce({ x, y: g.top(x, z) + .2, z }, h.dx, h.dz, Math.min(45, v * .7 * Math.cos(a)), -Math.min(45, v * .8 * Math.sin(a)), spin * .8); }
+      h.way = r.way; h.touches = r.touches; h.roll = r.far; h.run = (r.way.length - 1) * STEP; return h;
+    }
+    const ran = (h, c) => { const i = Math.floor(clamp((c - fall(h)) / STEP, 0, h.way.length - 1)); if (!h.sum) { h.sum = [0]; for (let k = 1; k < h.way.length; k++) h.sum[k] = h.sum[k - 1] + Math.hypot(h.way[k][0] - h.way[k - 1][0], h.way[k][2] - h.way[k - 1][2]); } return h.sum[i]; };
     // Up to FAR units a ball really flies there. Anything longer leaves the picture after UP seconds, goes through the sky, and drops back on the city in DOWN seconds
-    const FAR = 430, UP = .8, DOWN = 1.5, tall = h => h.long > FAR, whole = h => h.time + (tall(h) ? UP + DOWN : 0), partOf = (h, c) => !tall(h) ? 'real' : c < UP ? 'up' : c < UP + h.time ? 'sky' : 'down';
+    const FAR = 430, UP = .8, DOWN = 1.5, tall = h => h.long > FAR, fall = h => h.time + (tall(h) ? UP + DOWN : 0), whole = h => fall(h) + h.run, partOf = (h, c) => c >= fall(h) ? 'roll' : !tall(h) ? 'real' : c < UP ? 'up' : c < UP + h.time ? 'sky' : 'down';
     function aimFor(h) {   // somewhere dry in the city, roughly the way it went
       if (!tall(h)) return; for (let i = 0; i < 40; i++) { const d = 250 + Math.random() * 175, a = h.turn - FACE + (Math.random() - .5) * .3 * (i / 10), x = X - Math.sin(a) * d, z = Z + Math.cos(a) * d; h.x = x; h.z = z; if (!g.wet(x, z) && g.top(x, z) < 1) break; }
+      h.fast = 22 * clamp((78 - h.angle) / 49, .08, 1.4);
     }
-    const place = (h, u, to) => { const d = h.long * (1 - Math.pow(1 - u, h.top ? 1.25 : 2)), x = X + h.dx * d, z = Z + h.dz * d; to.set(x, Math.max(g.top(x, z) + .2, h.top ? 1.3 * (1 - u) + 4 * h.top * u * (1 - u) : g.ground(x, z) + .2 + Math.abs(Math.cos(Math.sqrt(u) * 14)) * 1.2 * (1 - u) * (1 - u)), z); return to; };   // low ones bounce along
+    const place = (h, u, to) => { const d = h.long * u * (1.3 - .3 * u), x = X + h.dx * d, z = Z + h.dz * d; to.set(x, Math.max(g.top(x, z) + .2, 1.3 * (1 - u) + 4 * h.top * u * (1 - u)), z); return to; };
     // where the ball is, c seconds after it was hit
     function where(h, c, to) {
-      const part = partOf(h, c); if (part === 'real') return place(h, Math.min(1, c / h.time), to);
+      const part = partOf(h, c);
+      if (part === 'roll') { const at = clamp((c - fall(h)) / STEP, 0, h.way.length - 1), n = Math.floor(at), a = h.way[n], b = h.way[Math.min(n + 1, h.way.length - 1)], f = at - n; return to.set(mix(a[0], b[0], f), mix(a[1], b[1], f), mix(a[2], b[2], f)); }
+      if (part === 'real') return place(h, Math.min(1, c / h.time), to);
       if (part !== 'down') { const s = Math.min(1, c / UP); return to.set(X + h.dx * 130 * s, 1.3 + (h.angle < 8 ? 40 : 75) * s, Z + h.dz * 130 * s); }
-      const s = 1 - Math.min(1, (c - UP - h.time) / DOWN), low = g.top(h.x, h.z) + .2; return to.set(h.x - h.dx * 70 * s, low + 85 * s * (2 - s) * .8, h.z - h.dz * 70 * s);
+      const s = 1 - Math.min(1, (c - UP - h.time) / DOWN), low = g.top(h.x, h.z) + .2, left = s * DOWN; return to.set(h.x - h.dx * h.fast * left, low + 34 * left + 10 * left * left, h.z - h.dz * h.fast * left);
     }
     function land() {
       landed = true; const before = me.best; me.bank += hit.feet; me.best = Math.max(me.best, hit.feet); save(); dirty = true; score();
-      word = (hit.feet > before ? '🏆 ' : '') + num(hit.feet) + ' ft'; sub = `📐 ${hit.angle}°  🎯 ${hit.barrel}%\n💨 ${num(hit.mph)} mph`;
+      word = (hit.feet > before ? '🏆 ' : '') + num(hit.feet) + ' ft'; sub = `📐 ${hit.angle}°  🎯 ${hit.barrel}%\n💨 ${num(hit.mph)} mph\n🌀 ${num(Math.abs(hit.spin))} · 🌱 +${num(hit.roll * FEET)} ft`;
       if (hit.feet >= GOAL) { sfx.fanfare(); sfx.cheer(); party = 0; }
       else if (hit.feet >= 400 || hit.feet > before) sfx.cheer(); else sfx.bump(.3);
+    }
+    // it spins as it was hit while it flies, and on the ground it turns as fast as it goes
+    const axle = new THREE.Vector3(), stepOf = (h, c) => Math.floor(Math.max(0, c - fall(h)) / STEP);
+    const heard = (h, c, dt) => { if (c < fall(h)) return; for (const [n, kind, hard] of h.touches) if (n <= stepOf(h, c) && (n > stepOf(h, c - dt) || c - dt < fall(h))) if (kind === 'water') sfx.splash(.4); else if (hard > 1.5) sfx.bump(Math.min(.5, hard / 60) * (LAND[kind] ? .5 + LAND[kind].bounce : 1)); };
+    function turnBall(h, c, dt) {
+      if (c >= whole(h)) return; const now = c >= fall(h) ? h.way[Math.min(stepOf(h, c), h.way.length - 1)] : [0, 0, 0, h.dx, h.dz, h.spin / 60 * 6.283];
+      axle.set(now[4], 0, -now[3]); ball.rotateOnWorldAxis(axle, -dt * clamp(now[5] * .18, -40, 40));   // about a fifth of its real spin: a real one is too fast to be seen
     }
     const at = new THREE.Vector3(), want = new THREE.Vector3(), aimAt = new THREE.Vector3();
     function drive(dt, keys) {   // this player's own turn
@@ -226,9 +301,9 @@ const BASEBALL = (() => {
       }
       if (phase === 'hit') {
         const all = whole(hit), sky = partOf(hit, clock) === 'sky'; if (sky !== high) { high = sky; if (sky) trip.start(0); else fresh = true; }
-        where(hit, Math.min(clock, all), ball.position); ball.rotation.x += dt * (landed ? 0 : 16);
+        where(hit, Math.min(clock, all), ball.position); turnBall(hit, clock, dt); heard(hit, clock, dt);
         if (sky) { const u = mix(.03, .97, (clock - UP) / hit.time); trip.update(dt, u, peak(hit) * 4 * u * (1 - u), hit.night); }
-        if (clock >= all) { if (!landed) land(); ball.position.y += Math.abs(Math.sin((clock - all) * 6)) * .8 * Math.max(0, 1 - (clock - all)); }
+        if (clock >= all) { if (!landed) land(); }
         if (clock > all + (hit.feet >= GOAL ? 4.5 : 2.3) && !g.open()) next();
       }
       if (party >= 0 && (party += dt) > 12) party = -1;
@@ -245,12 +320,13 @@ const BASEBALL = (() => {
     // friends see each other's hits when they stand near
     function hear(m, seat) {
       if (!Number.isFinite(m.feet) || m.feet < 1 || m.feet > 5e6 || !Number.isFinite(m.turn) || Math.abs(m.turn) > .7 || !Number.isFinite(m.angle) || Math.abs(m.angle) > 90) return;
+      const ok = v => Number.isFinite(v) && v >= 1 && v <= 5e6, far = ok(m.carry) ? m.carry : m.feet;
       const f = g.crew[seat]; f.batBest = Math.max(f.batBest || 0, Math.round(m.feet)); dirty = true;
-      if (!on && g.near(X, Z, 170)) { ghost = { feet: m.feet, turn: m.turn, angle: m.angle, time: airtime(m.feet, m.angle, Math.sqrt(m.feet * 32.2 / Math.max(.3, Math.sin(2 * Math.max(8, m.angle) * Math.PI / 180))) / 1.467), t: 0 }; trail(ghost); sfx.crack(.4); }
+      if (!on && g.near(X, Z, 170)) { ghost = send({ feet: far, turn: m.turn, angle: m.angle, mph: ok(m.mph) ? m.mph : Math.sqrt(far * 32.2) / 1.467 }); ghost.t = 0; sfx.crack(.4); }
     }
     const atPlate = () => { const p = g.player(); return !!p && p === g.walker() && Math.hypot(p.x - X, p.z - Z) < HOME.r; };
     function update(dt) {
-      if (ghost) { ghost.t += dt; if (ghost.t >= ghost.time || on || partOf(ghost, ghost.t) === 'sky') { ghost = null; if (!on) ball.visible = false; } else { ball.visible = true; where(ghost, ghost.t, ball.position); } }
+      if (ghost) { ghost.t += dt; if (ghost.t >= whole(ghost) + 1 || on || partOf(ghost, ghost.t) === 'sky') { ghost = null; if (!on) ball.visible = false; } else { ball.visible = true; where(ghost, Math.min(ghost.t, whole(ghost)), ball.position); turnBall(ghost, ghost.t, dt); } }
       flood.intensity = on && g.night() ? .75 : 0; showAll();
     }
     function camera(cam) {
@@ -280,7 +356,7 @@ const BASEBALL = (() => {
     function showAll() {
       g.hide('batHud', !on); g.hide('swing', !on || phase === 'hit');
       const flying = on && phase === 'hit'; g.hide('batFt', !(on && (flying || word))); robot.visible = !(flying && clock > .3);
-      if (on) { g.write('batFt', flying && !landed ? num(hit.feet * Math.min(1, clock / whole(hit))) + ' ft' : word); g.write('batWord', sub); }
+      if (on) { g.write('batFt', flying && !landed ? num(Math.min(hit.feet, hit.carry * Math.min(1, clock / (fall(hit) || 1)) + ran(hit, clock) * FEET)) + ' ft' : word); g.write('batWord', sub); }
       const here = !on && atPlate() && g.mayStart(); g.hide('bat', !here); if (here !== panel) { panel = here; dirty = true; }
       if (!dirty) return; dirty = false; score();
       const rows = g.crew.filter(f => f.linked && f.batBest).map(f => `${g.name(f)}: ${num(f.batBest)} ft`);
@@ -292,9 +368,9 @@ const BASEBALL = (() => {
     }
     score();
     return {
-      update, drive, camera, post, start, quit, strike, hear, change, buy, point, drag, me, trip, ball, get playing() { return on; }, get batting() { return on && phase !== 'hit'; }, get sky() { return on && high; }, get white() { return on && phase === 'hit' && tall(hit) ? Math.max(0, 1 - Math.min(Math.abs(clock - UP), Math.abs(clock - UP - hit.time)) / .3) : 0; }, get party() { return party; }, get flown() { return hit ? whole(hit) : 0; },
+      update, drive, camera, post, bounce, landAt, send, start, quit, strike, hear, change, buy, point, drag, me, trip, ball, get playing() { return on; }, get batting() { return on && phase !== 'hit'; }, get sky() { return on && high; }, get white() { return on && phase === 'hit' && tall(hit) ? Math.max(0, 1 - Math.min(Math.abs(clock - UP), Math.abs(clock - UP - hit.time)) / .3) : 0; }, get party() { return party; }, get flown() { return hit ? whole(hit) : 0; },
       get phase() { return phase; }, get pitch() { return pitch; }, get aim() { return aim; }, set aim(v) { aim = v; }, get clock() { return clock; }, set clock(v) { clock = v; }, get hit() { return hit; }, get landed() { return landed; }, refresh() { dirty = true; },
     };
   }
-  return { HOME, FACE, turned, UPS, GOAL, warm, paintLand, paint, build, make, swing, strength, rate, price, skill };
+  return { HOME, FACE, turned, LAND, UPS, GOAL, warm, paintLand, paint, build, make, swing, strength, rate, price, skill };
 })();

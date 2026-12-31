@@ -1099,7 +1099,7 @@
 
   // ---------- one million baseball ----------
   const park1 = BASEBALL.make({
-    scene, ground, top: (x, z) => Math.max(ground(x, z), topAt(x, z)), wet: inSea, get crew() { return crew; }, t: I18N.t, lang: I18N.lang, hint: s => hint(s), sfx: SFX, name: f => nameOf(f), write: (id, text) => write(id, text),
+    scene, ground, top: (x, z) => Math.max(ground(x, z), topAt(x, z)), wet: inSea, road: onRoad, cold: (x, z) => coldAt(x, z) > 0, solids, get crew() { return crew; }, t: I18N.t, lang: I18N.lang, hint: s => hint(s), sfx: SFX, name: f => nameOf(f), write: (id, text) => write(id, text),
     load: () => store.get('baseball'), save: v => store.set('baseball', v), night: () => hour < DAYNIGHT.DAWN || hour > DAYNIGHT.DUSK,
     player: () => player, walker: () => ethan, send: m => { if (NET.on) NET.send(m); }, busy: () => racing() || inGame(), mayStart: () => $('result').hidden && !pillion,
     ready() { $('result').hidden = true; closeChart(); clearKeys(); snap = true; }, open: () => !$('result').hidden, pet: () => petPicked >= 0,
