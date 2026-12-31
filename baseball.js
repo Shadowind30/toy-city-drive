@@ -26,7 +26,8 @@ const BASEBALL = (() => {
     { key: 'fans', icon: '📣', max: 6, cost: 45, grow: 5.5 },
   ];
   // how long a hit is in the air: as gravity has it, as long as that is not too long to wait for
-  const airtime = (feet, angle, mph) => angle < 8 ? Math.min(3.2, 1 + feet / 160) : Math.min(2 * mph * 1.467 * Math.sin(angle * Math.PI / 180) / 32.2, 3.4 + .8 * Math.max(0, Math.log10(feet / 400)));
+  const highOf = (angle, mph) => Math.pow(mph * 1.467 * Math.sin(Math.max(8, angle) * Math.PI / 180), 2) / 64.4;   // feet up at its highest
+  const airtime = (feet, angle, mph) => angle < 8 ? Math.min(3.2, 1 + feet / 160) : Math.min(2 * mph * 1.467 * Math.sin(angle * Math.PI / 180) / 32.2, 3.4 + .8 * Math.max(0, Math.log10(Math.max(feet, highOf(angle, mph) * 7) / 400)));
   // how it spins, in turns a minute, + for backspin: a ball hit from below spins backwards, one hit from above forwards
   const spinOf = (angle, mph) => Math.round(clamp((angle - 6) * 75, -1800, 3600) * clamp(mph / 90, .5, 1.6) / 10) * 10;
   // What the ground does to a ball. bounce: how much of its speed down comes back up; grip: how hard it holds on to a sliding ball,
@@ -49,9 +50,10 @@ const BASEBALL = (() => {
   // Under the ball sends it up high, over it sends it along the ground; the further from the middle of the bat, the less of the strength gets through.
   function swing(lv, off, dx, dy) {
     const miss = Math.hypot(dx, dy), s = skill(lv), a = 1 - Math.abs(off) / s.window, b = 1 - miss / s.reach; if (a <= 0 || b <= 0) return null;
-    const perfect = a > .75 && b > .65, angle = Math.round(clamp(BEST - dy / s.reach * 48 - off / s.window * 9, -25, 82));
-    const carry = 1 - .5 * clamp((Math.abs(angle - BEST) - 14) / 40, 0, 1), feet = Math.max(5, Math.round(strength(lv) * (.15 + .85 * a) * (.15 + .85 * b) * carry * (perfect ? 1.5 : 1)));
-    return { feet, perfect, angle, barrel: Math.round(b * 100), mph: Math.round(Math.sqrt(feet * 32.2 / Math.max(.3, Math.sin(2 * Math.max(8, angle) * Math.PI / 180))) / 1.467), turn: clamp(off / s.window, -1, 1) * .42 };
+    const perfect = a > .75 && b > .65, angle = Math.round(clamp(BEST - dy / s.reach * (dy < 0 ? 61 : 48) - off / s.window * 9, -25, 90));
+    // only the way over the ground counts: one that goes steeper goes higher but less far, and one straight up goes nowhere
+    const carry = angle > BEST ? Math.cos((angle - BEST) / (90 - BEST) * Math.PI / 2) : 1 - .5 * clamp((BEST - angle - 14) / 40, 0, 1), force = strength(lv) * (.15 + .85 * a) * (.15 + .85 * b) * (perfect ? 1.5 : 1), feet = Math.round(force * carry);
+    return { feet, perfect, angle, barrel: Math.round(b * 100), mph: Math.round(Math.sqrt(force * 32.2 / Math.sin(2 * BEST * Math.PI / 180)) / 1.467), turn: clamp(off / s.window, -1, 1) * .42 };
   }
 
   // ---------- the ground ----------
@@ -194,8 +196,8 @@ const BASEBALL = (() => {
     // whoever catches: the pet, behind the plate; friends' pets each have their own place there
     const CATCH = .1, post = (nth = 0) => out({ x: nth * 1.3, z: -2.4, yaw: FACE });
     const flood = new THREE.HemisphereLight(0xfff6df, 0x9a9a88, 0); scene.add(flood);   // the floodlights, for whoever bats at night
-    let on = false, phase = 'wait', clock = 0, pitch = null, aim = { x: 0, y: 1.5 }, hit = null, swung = -1, landed = false, word = '', sub = '', high = false, ghost = null, pressed = false, camAt = new THREE.Vector3(), camTo = new THREE.Vector3(), fresh = true, dirty = true, party = -1;
-    const rise = angle => Math.tan(clamp(angle, 12, 78) * Math.PI / 180) / 4, peak = h => h.feet >= GOAL ? 330000 * clamp(rise(h.angle) / rise(BEST), .8, 1.4) : Math.min(h.feet * rise(h.angle), 45000);   // only a million feet reaches space
+    let on = false, phase = 'wait', clock = 0, pitch = null, aim = { x: 0, y: 1.5 }, hit = null, swung = -1, landed = false, word = '', sub = '', high = false, ghost = null, pressed = false, camAt = new THREE.Vector3(), camTo = new THREE.Vector3(), fresh = true, dirty = true, party = -1, above = 0;
+    const rise = angle => Math.tan(clamp(angle, 12, 78) * Math.PI / 180) / 4, peak = h => h.feet >= GOAL ? 330000 * clamp(rise(h.angle) / rise(BEST), .8, 1.4) : Math.min(h.high, 45000);   // only a million feet reaches space
     const next = () => { phase = 'wait'; clock = 0; swung = -1; hit = null; high = false; word = ''; ball.visible = false; fresh = true; pressed = false; pitch = { x: +(Math.random() * 1.3 - .65).toFixed(2), y: +(.85 + Math.random() * 1.15).toFixed(2), time: skill(me.lv).time * (.92 + Math.random() * .16) }; };
     function start() { if (on || !atPlate()) return; on = true; aim = { x: 0, y: 1.4 }; next(); wood.color.setHex(BATS[me.lv.bat]); sub = ''; g.ready(); }
     function quit() { if (!on) return; if (hit && !landed) land(); on = false; party = -1; ball.visible = bat.visible = false; high = false; dirty = true; g.free(); showAll(); }
@@ -208,7 +210,7 @@ const BASEBALL = (() => {
       hit.feet = hit.carry + Math.round(hit.roll * FEET);   // what it hops and rolls counts too
       g.send({ t: 'bat', feet: hit.feet, carry: r.feet, mph: r.mph, turn: +r.turn.toFixed(2), angle: r.angle });
     }
-    const trail = h => { const a = h.turn - FACE; h.dx = -Math.sin(a); h.dz = Math.cos(a); h.long = h.carry / FEET; h.top = Math.min(h.long * Math.tan(Math.max(8, h.angle) * Math.PI / 180) / 4, 70 + h.long * .05); };
+    const trail = h => { const a = h.turn - FACE; h.dx = -Math.sin(a); h.dz = Math.cos(a); h.long = h.carry / FEET; h.high = highOf(h.angle, h.mph); h.top = h.high / FEET; };
     // ---------- on the ground ----------
     const landAt = (x, z) => {
       if (g.wet(x, z)) return 'water'; if (g.top(x, z) > g.ground(x, z) + .8) return 'roof'; if (g.road(x, z)) return 'road';
@@ -260,12 +262,14 @@ const BASEBALL = (() => {
       else { const x = X + h.dx * h.long, z = Z + h.dz * h.long; r = bounce({ x, y: g.top(x, z) + .2, z }, h.dx, h.dz, Math.min(45, v * .7 * Math.cos(a)), -Math.min(45, v * .8 * Math.sin(a)), spin * .8); }
       h.way = r.way; h.touches = r.touches; h.roll = r.far; h.run = (r.way.length - 1) * STEP; return h;
     }
+    const gone = (h, c) => { const u = Math.min(1, c / (fall(h) || 1)); return tall(h) ? u : u * (1.3 - .3 * u); };   // how much of the way through the air it has come
     const ran = (h, c) => { const i = Math.floor(clamp((c - fall(h)) / STEP, 0, h.way.length - 1)); if (!h.sum) { h.sum = [0]; for (let k = 1; k < h.way.length; k++) h.sum[k] = Math.max(h.sum[k - 1], (h.way[k][0] - h.way[0][0]) * h.dx + (h.way[k][2] - h.way[0][2]) * h.dz); } return h.sum[i]; };
-    // Up to FAR units a ball really flies there. Anything longer leaves the picture after UP seconds, goes through the sky, and drops back on the city in DOWN seconds
-    const FAR = 430, UP = .8, DOWN = 1.5, tall = h => h.long > FAR, fall = h => h.time + (tall(h) ? UP + DOWN : 0), whole = h => fall(h) + h.run, partOf = (h, c) => c >= fall(h) ? 'roll' : !tall(h) ? 'real' : c < UP ? 'up' : c < UP + h.time ? 'sky' : 'down';
+    // Up to FAR units away and HIGH feet up a ball really flies there. Anything more climbs for UP seconds, passes over the city, and drops on it in DOWN seconds;
+    // from SKY feet up it leaves the city below and goes through the sky in between
+    const FAR = 700, HIGH = 800, SKY = 3000, UP = 3, DOWN = 1.6, tall = h => h.long > FAR || h.high > HIGH, fall = h => h.time + (tall(h) ? UP + DOWN : 0), whole = h => fall(h) + h.run, partOf = (h, c) => c >= fall(h) ? 'roll' : !tall(h) ? 'real' : c < UP ? 'up' : c < UP + h.time ? h.high > SKY ? 'sky' : 'over' : 'down';
     function aimFor(h) {   // somewhere dry in the city, roughly the way it went
-      if (!tall(h)) return; for (let i = 0; i < 40; i++) { const d = 250 + Math.random() * 175, a = h.turn - FACE + (Math.random() - .5) * .3 * (i / 10), x = X - Math.sin(a) * d, z = Z + Math.cos(a) * d; h.x = x; h.z = z; if (!g.wet(x, z) && g.top(x, z) < 1) break; }
-      h.fast = 22 * clamp((78 - h.angle) / 49, .08, 1.4);
+      if (!tall(h)) return; h.fast = 22 * Math.cos(h.angle * Math.PI / 180) / Math.cos(BEST * Math.PI / 180); if (h.long <= FAR) { h.x = X + h.dx * h.long; h.z = Z + h.dz * h.long; return; }   // very high, but not so far
+      for (let i = 0; i < 40; i++) { const d = 280 + Math.random() * 160, a = h.turn - FACE + (Math.random() - .5) * .3 * (i / 10), x = X - Math.sin(a) * d, z = Z + Math.cos(a) * d; h.x = x; h.z = z; if (!g.wet(x, z) && g.top(x, z) < 1) break; }
     }
     const place = (h, u, to) => { const d = h.long * u * (1.3 - .3 * u), x = X + h.dx * d, z = Z + h.dz * d; to.set(x, Math.max(g.top(x, z) + .2, 1.3 * (1 - u) + 4 * h.top * u * (1 - u)), z); return to; };
     // where the ball is, c seconds after it was hit
@@ -273,7 +277,10 @@ const BASEBALL = (() => {
       const part = partOf(h, c);
       if (part === 'roll') { const at = clamp((c - fall(h)) / STEP, 0, h.way.length - 1), n = Math.floor(at), a = h.way[n], b = h.way[Math.min(n + 1, h.way.length - 1)], f = at - n; return to.set(mix(a[0], b[0], f), mix(a[1], b[1], f), mix(a[2], b[2], f)); }
       if (part === 'real') return place(h, Math.min(1, c / h.time), to);
-      if (part !== 'down') { const s = Math.min(1, c / UP); return to.set(X + h.dx * 130 * s, 1.3 + (h.angle < 8 ? 40 : 75) * s, Z + h.dz * 130 * s); }
+      if (part === 'up' || part === 'over') {   // half the way on the climb, the rest high over the city, to where it starts to drop
+        const back = h.fast * DOWN, ex = h.x - h.dx * back, ez = h.z - h.dz * back, top = clamp(h.high / FEET * .55, 130, 210), s = Math.min(1, c / UP), v = clamp((c - UP) / h.time, 0, 1), f = part === 'up' ? .5 * s : .5 + .5 * v;
+        const drop = g.top(h.x, h.z) + .2 + 34 * DOWN + 10 * DOWN * DOWN; return to.set(mix(X, ex, f), part === 'up' ? 1.3 + top * s * (1.6 - .6 * s) : mix(top + 1.3, drop, v * v) + 90 * v * (1 - v), mix(Z, ez, f));
+      }
       const s = 1 - Math.min(1, (c - UP - h.time) / DOWN), low = g.top(h.x, h.z) + .2, left = s * DOWN; return to.set(h.x - h.dx * h.fast * left, low + 34 * left + 10 * left * left, h.z - h.dz * h.fast * left);
     }
     function land() {
@@ -303,7 +310,7 @@ const BASEBALL = (() => {
       if (phase === 'hit') {
         const all = whole(hit), sky = partOf(hit, clock) === 'sky'; if (sky !== high) { high = sky; if (sky) trip.start(0); else fresh = true; }
         where(hit, Math.min(clock, all), ball.position); turnBall(hit, clock, dt); heard(hit, clock, dt);
-        if (sky) { const u = mix(.03, .97, (clock - UP) / hit.time); trip.update(dt, u, peak(hit) * 4 * u * (1 - u), hit.night); }
+        if (sky) { const u = mix(.09, .95, (clock - UP) / hit.time); trip.update(dt, u, peak(hit) * 4 * u * (1 - u), hit.night); }
         if (clock >= all) { if (!landed) land(); }
         if (clock > all + (hit.feet >= GOAL ? 4.5 : 2.3) && !g.open()) next();
       }
@@ -320,8 +327,8 @@ const BASEBALL = (() => {
     }
     // friends see each other's hits when they stand near
     function hear(m, seat) {
-      if (!Number.isFinite(m.feet) || m.feet < 1 || m.feet > 5e6 || !Number.isFinite(m.turn) || Math.abs(m.turn) > .7 || !Number.isFinite(m.angle) || Math.abs(m.angle) > 90) return;
-      const ok = v => Number.isFinite(v) && v >= 1 && v <= 5e6, far = ok(m.carry) ? m.carry : m.feet;
+      if (!Number.isFinite(m.feet) || m.feet < 0 || m.feet > 5e6 || !Number.isFinite(m.turn) || Math.abs(m.turn) > .7 || !Number.isFinite(m.angle) || Math.abs(m.angle) > 90) return;
+      const ok = v => Number.isFinite(v) && v >= 0 && v <= 5e6, far = ok(m.carry) ? m.carry : m.feet;
       const f = g.crew[seat]; f.batBest = Math.max(f.batBest || 0, Math.round(m.feet)); dirty = true;
       if (!on && g.near(X, Z, 170)) { ghost = send({ feet: far, turn: m.turn, angle: m.angle, mph: ok(m.mph) ? m.mph : Math.sqrt(far * 32.2) / 1.467 }); ghost.t = 0; sfx.crack(.4); }
     }
@@ -330,15 +337,23 @@ const BASEBALL = (() => {
       if (ghost) { ghost.t += dt; if (ghost.t >= whole(ghost) + 1 || on || partOf(ghost, ghost.t) === 'sky') { ghost = null; if (!on) ball.visible = false; } else { ball.visible = true; where(ghost, Math.min(ghost.t, whole(ghost)), ball.position); turnBall(ghost, ghost.t, dt); } }
       flood.intensity = on && g.night() ? .75 : 0; showAll();
     }
+    const smooth = v => { const u = clamp(v, 0, 1); return u * u * (3 - 2 * u); };
     function camera(cam) {
       const narrow = cam.aspect < 1;
       if (phase !== 'hit') { out(want.set(narrow ? .45 : .1, narrow ? 2.6 : 2.35, narrow ? -5.9 : -4.6)); out(aimAt.set(narrow ? .35 : 0, narrow ? .7 : 1.9, 8)); }
       else {
         where(hit, clock, at); aimAt.copy(at);
         // coming back down it is seen from where it will land
-        if (partOf(hit, clock) === 'down') { want.set(hit.x - hit.dx * 15, 0, hit.z - hit.dz * 15); want.y = g.top(want.x, want.z) + 6; } else { want.set(at.x - hit.dx * 9, at.y + 3.2, at.z - hit.dz * 9); want.y = Math.max(want.y, g.top(want.x, want.z) + 1.8); }
+        const part = partOf(hit, clock); let over = part === 'up' ? smooth((clock - 1) / 1.2) : part === 'over' ? 1 : part === 'down' && hit.high <= SKY ? smooth((UP + hit.time + DOWN - clock) / .9) : 0;
+        const falls = part === 'down' && hit.high > SKY, on2 = falls ? hit : at, low = falls ? g.top(hit.x, hit.z) : at.y;
+        // where a building would stand in the way, it stays above the ball
+        const shut = part !== 'over' && part !== 'up' && [.35, .7, 1].some(f => g.top(on2.x - hit.dx * f * (falls ? 15 : 9), on2.z - hit.dz * f * (falls ? 15 : 9)) > low + 2.6);
+        above = fresh ? +shut : above + (shut - above) * .15; if (!falls) over = Math.max(over, smooth(above));
+        if (falls && !shut) { want.set(hit.x - hit.dx * 15, 0, hit.z - hit.dz * 15); want.y = g.top(want.x, want.z) + 6; } else {
+          // behind the ball; once that is high over the city, right above it and looking down
+          want.set(at.x - hit.dx * mix(9, 1.6, over), at.y + mix(3.2, 6.5 + 4 * above, over), at.z - hit.dz * mix(9, 1.6, over)); want.y = Math.max(want.y, g.top(want.x, want.z) + 1.8); }
       }
-      const k = fresh ? 1 : phase === 'hit' ? Math.min(.35, .1 + clock * .4) : .2; fresh = false; camAt.lerp(want, k); camTo.lerp(aimAt, phase === 'hit' ? Math.min(1, .3 + clock * 2) : k * 1.6); cam.position.copy(camAt); cam.lookAt(camTo); return cam;
+      const k = fresh ? 1 : phase === 'hit' ? Math.min(tall(hit) && !landed && clock < fall(hit) ? .8 : .35, .1 + clock * .5) : .2; fresh = false; camAt.lerp(want, k); camTo.lerp(aimAt, phase === 'hit' ? Math.min(1, .3 + clock * 2) : k * 1.6); cam.position.copy(camAt); cam.lookAt(camTo); return cam;
     }
     // pointing at it: with a mouse the ring follows the pointer, a finger drags it
     function point(x, y, cam) {
@@ -357,7 +372,7 @@ const BASEBALL = (() => {
     function showAll() {
       g.hide('batHud', !on); g.hide('swing', !on || phase === 'hit');
       const flying = on && phase === 'hit'; g.hide('batFt', !(on && (flying || word))); robot.visible = !(flying && clock > .3);
-      if (on) { g.write('batFt', flying && !landed ? num(Math.min(hit.feet, hit.carry * Math.min(1, clock / (fall(hit) || 1)) + ran(hit, clock) * FEET)) + ' ft' : word); g.write('batWord', sub); }
+      if (on) { g.write('batFt', flying && !landed ? num(Math.min(hit.feet, hit.carry * gone(hit, clock) + ran(hit, clock) * FEET)) + ' ft' : word); g.write('batWord', sub); }
       const here = !on && atPlate() && g.mayStart(); g.hide('bat', !here); if (here !== panel) { panel = here; dirty = true; }
       if (!dirty) return; dirty = false; score();
       const rows = g.crew.filter(f => f.linked && f.batBest).map(f => `${g.name(f)}: ${num(f.batBest)} ft`);
@@ -369,7 +384,7 @@ const BASEBALL = (() => {
     }
     score();
     return {
-      update, drive, camera, post, bounce, landAt, send, start, quit, strike, hear, change, buy, point, drag, me, trip, ball, get playing() { return on; }, get batting() { return on && phase !== 'hit'; }, get sky() { return on && high; }, get white() { return on && phase === 'hit' && tall(hit) ? Math.max(0, 1 - Math.min(Math.abs(clock - UP), Math.abs(clock - UP - hit.time)) / .3) : 0; }, get party() { return party; }, get flown() { return hit ? whole(hit) : 0; },
+      update, drive, camera, post, bounce, landAt, send, start, quit, strike, hear, change, buy, point, drag, me, trip, ball, get playing() { return on; }, get batting() { return on && phase !== 'hit'; }, get sky() { return on && high; }, get white() { return on && phase === 'hit' && tall(hit) && hit.high > SKY ? Math.max(0, 1 - Math.min(Math.abs(clock - UP), Math.abs(clock - UP - hit.time)) / .3) : 0; }, get party() { return party; }, get flown() { return hit ? whole(hit) : 0; },
       get phase() { return phase; }, get pitch() { return pitch; }, get aim() { return aim; }, set aim(v) { aim = v; }, get clock() { return clock; }, set clock(v) { clock = v; }, get hit() { return hit; }, get landed() { return landed; }, refresh() { dirty = true; },
     };
   }
