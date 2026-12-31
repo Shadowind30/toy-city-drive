@@ -127,7 +127,7 @@ is down depends on how fast, how steep and how it spins when it touches the grou
 snow or water; it comes off walls, trees and buildings. Only the way over the
 ground counts: a ball hit straight up is 0 feet, however high it goes. What it gains forwards on the ground counts too; what it comes back does not. How far the ball goes
 depends on your timing and on where you hit it: under the ball it flies high, over it it rolls along the ground, early it goes left and late right, and the middle of the bat gives the most. The camera follows it until it comes down, from just above the ball once that is high up. The feet of every hit are saved: change them
-for money, and spend that on power, a better bat, a sharper eye or more fans (more money per foot).
+for money, and spend that on power, a better bat, a sharper eye or more fans (more money per foot). A hit of a million feet wins and ends the game, with fireworks, and the next one starts from zero.
 Everything is kept on the device. Friends can all bat at once and see each other's longest hits.
 
 **Penalties:** the football ground (⚽ on the map) lies south of the car park, with stands on two sides; the raised road bends round it. Walk

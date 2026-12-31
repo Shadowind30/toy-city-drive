@@ -152,7 +152,7 @@ const BASEBALL = (() => {
     const paper = document.createElement('canvas'); paper.width = 768; paper.height = 280; const ink = paper.getContext('2d'), picture = c => { const p = new THREE.CanvasTexture(c); p.colorSpace = THREE.SRGBColorSpace; return p; }, sheet = picture(paper); let wrote = '';
     { const m = new THREE.Mesh(new THREE.PlaneGeometry(40.5, 14.8), new THREE.MeshBasicMaterial({ map: sheet })); m.position.set(BOARD.x - Math.sin(BOARD.a) * .65, 19, BOARD.z - Math.cos(BOARD.a) * .65); m.rotation.y = BOARD.a + Math.PI; park.add(m); }
     function score() {
-      const s = [t('batBest'), num(me.best) + ' ft', t('batGoal')].join('|'); if (s === wrote) return; wrote = s; const [a, b, c] = s.split('|');
+      const s = [t('batBest'), num(won || me.best) + ' ft', t('batGoal')].join('|'); if (s === wrote) return; wrote = s; const [a, b, c] = s.split('|');
       ink.fillStyle = '#0e1a2b'; ink.fillRect(0, 0, 768, 280); ink.textAlign = 'center'; ink.textBaseline = 'middle';
       ink.fillStyle = '#8fd3ff'; ink.font = '800 44px system-ui, sans-serif'; ink.fillText(a, 384, 44, 740); ink.fillStyle = '#ffcf33'; ink.font = '900 112px system-ui, sans-serif'; ink.fillText(b, 384, 138, 740); ink.fillStyle = '#fff'; ink.font = '700 36px system-ui, sans-serif'; ink.fillText(c, 384, 238, 740); sheet.needsUpdate = true;
     }
@@ -162,11 +162,13 @@ const BASEBALL = (() => {
     const CATCH = .1, post = (nth = 0) => out({ x: nth * 1.3, z: -2.4, yaw: FACE });
     const grip = new THREE.Vector3(), held = new THREE.Vector3();
     const flood = new THREE.HemisphereLight(0xfff6df, 0x9a9a88, 0); scene.add(flood);   // the floodlights, for whoever bats at night
-    let on = false, phase = 'wait', clock = 0, pitch = null, aim = { x: 0, y: 1.5 }, hit = null, swung = -1, landed = false, word = '', sub = '', ghost = null, pressed = false, camAt = new THREE.Vector3(), camTo = new THREE.Vector3(), fresh = true, dirty = true, party = -1, since = 0;
+    let on = false, phase = 'wait', clock = 0, pitch = null, aim = { x: 0, y: 1.5 }, hit = null, swung = -1, landed = false, word = '', sub = '', ghost = null, pressed = false, camAt = new THREE.Vector3(), camTo = new THREE.Vector3(), fresh = true, dirty = true, party = -1, won = 0, since = 0;
     const rise = angle => Math.tan(clamp(angle, 12, 78) * Math.PI / 180) / 4, peak = h => h.feet >= GOAL ? 330000 * clamp(rise(h.angle) / rise(BEST), .8, 1.4) : Math.min(h.high, 45000);   // how high it is shown to go, in feet: a million feet goes highest by far
     const next = () => { phase = 'wait'; clock = 0; swung = -1; hit = null; word = ''; ball.visible = false; fresh = true; pressed = false; pitch = { x: +(Math.random() * 1.3 - .65).toFixed(2), y: +(.85 + Math.random() * 1.15).toFixed(2), time: skill(me.lv).time * (.92 + Math.random() * .16) }; };
     function start() { if (on || !atPlate()) return; on = true; aim = { x: 0, y: 1.4 }; next(); wood.color.setHex(BATS[me.lv.bat]); sub = ''; g.ready(); }
-    function quit() { if (!on) return; if (hit && !landed) land(); on = false; party = -1; ball.visible = bat.visible = false; dirty = true; g.free(); showAll(); }
+    // a million feet wins and ends the game: the next one starts from nothing
+    function finish() { const feet = num(won); quit(); g.result(t('batWon'), t('batWonText', { feet })); }
+    function quit() { if (!on) return; if (hit && !landed) land(); on = false; party = -1; won = 0; ball.visible = bat.visible = false; dirty = true; g.free(); showAll(); }
     function strike() {
       if (!on || phase !== 'fly' || swung >= 0) return;
       const off = clock - pitch.time, r = swing(me.lv, off, aim.x - pitch.x, aim.y - pitch.y); if (clock < .15) return;   // hardly thrown yet
@@ -266,7 +268,7 @@ const BASEBALL = (() => {
     function land() {
       landed = true; const before = me.best; me.bank += hit.feet; me.best = Math.max(me.best, hit.feet); save(); dirty = true; score();
       word = (hit.feet > before ? '🏆 ' : '') + num(hit.feet) + ' ft'; sub = `📐 ${hit.angle}°  🎯 ${hit.barrel}%\n💨 ${num(hit.mph)} mph\n🌀 ${num(Math.abs(hit.spin))} · 🌱 +${num(hit.roll * FEET)} ft`;
-      if (hit.feet >= GOAL) { sfx.fanfare(); sfx.cheer(); party = 0; }
+      if (hit.feet >= GOAL) { sfx.fanfare(); sfx.cheer(); party = 0; won = hit.feet; Object.assign(me, { bank: 0, cash: 0, best: 0 }); for (const k in me.lv) me.lv[k] = 0; save(); }
       else if (hit.feet >= 400 || hit.feet > before) sfx.cheer(); else sfx.bump(.3);
     }
     // it spins as it was hit while it flies, and on the ground it turns as fast as it goes
@@ -291,9 +293,9 @@ const BASEBALL = (() => {
         const all = whole(hit);
         where(hit, Math.min(clock, all), ball.position); turnBall(hit, clock, dt); heard(hit, clock, dt);
         if (clock >= all) { if (!landed) land(); }
-        if (clock > all + (hit.feet >= GOAL ? 4.5 : 2.3) && !g.open()) next();
+        if (clock > all + 2.3 && !won && !g.open()) next();
       }
-      if (party >= 0 && (party += dt) > 12) party = -1;
+      if (party >= 0 && (party += dt) > 12) return finish();
       if (swung >= 0) swung += dt;
       // the batter stands to the left of the plate as one looks at the city, turned towards it
       const w = swung < 0 || swung >= 9 ? 0 : clamp(swung / .16, 0, 1), tw = swung >= 0 && swung < 9 ? Math.sin(w * Math.PI / 2) : 0;
@@ -371,7 +373,7 @@ const BASEBALL = (() => {
 
     let panel = false;
     function showAll() {
-      g.hide('batHud', !on); g.hide('swing', !on || phase === 'hit');
+      g.hide('batHud', !on || !!won); g.hide('swing', !on || phase === 'hit');
       const flying = on && phase === 'hit'; g.hide('batFt', !(on && (flying || word))); robot.visible = !(flying && clock > .3);
       if (on) { g.write('batFt', flying && !landed ? num(Math.min(hit.feet, hit.carry * gone(hit, clock) + ran(hit, clock) * FEET)) + ' ft' : word); g.write('batWord', sub); }
       const here = !on && atPlate() && g.mayStart(); g.hide('bat', !here); if (here !== panel) { panel = here; dirty = true; }
