@@ -121,7 +121,7 @@ game ends early once nobody can catch the leader, and a tie is settled by one mo
 outside, walk in through the gap and get on one of its seven bikes. They stay on the course and really fly: the faster up a ramp, the longer
 the jump. In the orange paddock you can start a race of 3 or 5 laps with friends, the computer's riders or both. `↻` puts the bike back on the track.
 
-**1 Million Baseball:** the stadium (⚾ on the map) stands on the north west shore and faces the city, where every ball comes down. Walk on to home plate and tap **Bat!** Watch the ball, move the bat
+**1 Million Baseball:** the stadium (⚾ on the map) stands on the north west shore and faces the city. The further a ball goes the further away it lands, up to the far shore; one of more than 22,000 feet goes round the world and comes down in the city. Walk on to home plate and tap **Bat!** Watch the ball, move the bat
 to where it comes (arrows, mouse or a finger) and swing with ⚾, Space or a click just as it gets to you. A pet you brought along is the catcher. What the ball does once it
 is down depends on how fast, how steep and how it spins when it touches the ground, and on whether that is grass, earth, road, a roof, sand,
 snow or water; it comes off walls, trees and buildings. Only the way over the

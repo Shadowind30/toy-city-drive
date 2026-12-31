@@ -264,12 +264,18 @@ const BASEBALL = (() => {
     }
     const gone = (h, c) => { const u = Math.min(1, c / (fall(h) || 1)); return tall(h) ? u : u * (1.3 - .3 * u); };   // how much of the way through the air it has come
     const ran = (h, c) => { const i = Math.floor(clamp((c - fall(h)) / STEP, 0, h.way.length - 1)); if (!h.sum) { h.sum = [0]; for (let k = 1; k < h.way.length; k++) h.sum[k] = Math.max(h.sum[k - 1], (h.way[k][0] - h.way[0][0]) * h.dx + (h.way[k][2] - h.way[0][2]) * h.dz); } return h.sum[i]; };
-    // Up to FAR units away and HIGH feet up a ball really flies there. Anything more climbs for UP seconds, passes over the city, and drops on it in DOWN seconds;
+    // Up to FAR units away and HIGH feet up a ball really flies there. Anything more climbs for UP seconds, passes over the city, and drops in DOWN seconds;
     // from SKY feet up it leaves the city below and goes through the sky in between
-    const FAR = 700, HIGH = 800, SKY = 3000, UP = 3, DOWN = 1.6, tall = h => h.long > FAR || h.high > HIGH, fall = h => h.time + (tall(h) ? UP + DOWN : 0), whole = h => fall(h) + h.run, partOf = (h, c) => c >= fall(h) ? 'roll' : !tall(h) ? 'real' : c < UP ? 'up' : c < UP + h.time ? h.high > SKY ? 'sky' : 'over' : 'down';
-    function aimFor(h) {   // somewhere dry in the city, roughly the way it went
-      if (!tall(h)) return; h.fast = 22 * Math.cos(h.angle * Math.PI / 180) / Math.cos(BEST * Math.PI / 180); if (h.long <= FAR) { h.x = X + h.dx * h.long; h.z = Z + h.dz * h.long; return; }   // very high, but not so far
-      for (let i = 0; i < 40; i++) { const d = 280 + Math.random() * 160, a = h.turn - FACE + (Math.random() - .5) * .3 * (i / 10), x = X - Math.sin(a) * d, z = Z + Math.cos(a) * d; h.x = x; h.z = z; if (!g.wet(x, z) && g.top(x, z) < 1) break; }
+    const FAR = 700, HIGH = 800, SKY = 3000, UP = 3, DOWN = 1.6, tall = h => h.long > FAR || h.high > HIGH, fall = h => h.time + (tall(h) ? UP + DOWN : 0), whole = h => fall(h) + h.run, partOf = (h, c) => c >= fall(h) ? 'roll' : !tall(h) ? 'real' : c < UP ? 'up' : c < UP + h.time ? aloft(h) ? 'sky' : 'over' : 'down';
+    // How far away a ball lands, in units, by the feet it flew: true to scale as far as FAR, then drawn together, so that further is always
+    // further, up to the far shore at END for ROUND feet. Anything longer goes round the world and comes down on the city.
+    const END = 1300, ROUND = 22000, reach = long => long <= FAR ? long : FAR + (END - FAR) * Math.log(long / FAR) / Math.log(ROUND / FEET / FAR), round = h => h.carry > ROUND, aloft = h => h.high > SKY || round(h);
+    function aimFor(h) {
+      if (!tall(h)) return; h.fast = 22 * Math.cos(h.angle * Math.PI / 180) / Math.cos(BEST * Math.PI / 180); const good = (x, z) => !g.wet(x, z) && g.top(x, z) < g.ground(x, z) + 1;
+      if (round(h)) { for (let i = 0; i < 40; i++) { const d = 280 + Math.random() * 160, a = h.turn - FACE + (Math.random() - .5) * .3 * (i / 10); h.x = X - Math.sin(a) * d; h.z = Z + Math.cos(a) * d; if (good(h.x, h.z)) return; } return; }
+      const d = reach(h.long), to = a => { h.dx = -Math.sin(a); h.dz = Math.cos(a); h.x = X + h.dx * d; h.z = Z + h.dz * d; }, a = h.turn - FACE;
+      if (h.long > FAR) for (let k = 0; k <= 20; k++) for (const s of [1, -1]) { to(a + s * k * .01); if (good(h.x, h.z)) return; }   // a few degrees aside, if that keeps it dry
+      to(a);
     }
     const place = (h, u, to) => { const d = h.long * u * (1.3 - .3 * u), x = X + h.dx * d, z = Z + h.dz * d; to.set(x, Math.max(g.top(x, z) + .2, 1.3 * (1 - u) + 4 * h.top * u * (1 - u)), z); return to; };
     // where the ball is, c seconds after it was hit
@@ -344,8 +350,8 @@ const BASEBALL = (() => {
       else {
         where(hit, clock, at); aimAt.copy(at);
         // coming back down it is seen from where it will land
-        const part = partOf(hit, clock); let over = part === 'up' ? smooth((clock - 1) / 1.2) : part === 'over' ? 1 : part === 'down' && hit.high <= SKY ? smooth((UP + hit.time + DOWN - clock) / .9) : 0;
-        const falls = part === 'down' && hit.high > SKY, on2 = falls ? hit : at, low = falls ? g.top(hit.x, hit.z) : at.y;
+        const part = partOf(hit, clock); let over = part === 'up' ? smooth((clock - 1) / 1.2) : part === 'over' ? 1 : part === 'down' && !aloft(hit) ? smooth((UP + hit.time + DOWN - clock) / .9) : 0;
+        const falls = part === 'down' && aloft(hit), on2 = falls ? hit : at, low = falls ? g.top(hit.x, hit.z) : at.y;
         // where a building would stand in the way, it stays above the ball
         const shut = part !== 'over' && part !== 'up' && [.35, .7, 1].some(f => g.top(on2.x - hit.dx * f * (falls ? 15 : 9), on2.z - hit.dz * f * (falls ? 15 : 9)) > low + 2.6);
         above = fresh ? +shut : above + (shut - above) * .15; if (!falls) over = Math.max(over, smooth(above));
@@ -384,7 +390,7 @@ const BASEBALL = (() => {
     }
     score();
     return {
-      update, drive, camera, post, bounce, landAt, send, start, quit, strike, hear, change, buy, point, drag, me, trip, ball, get playing() { return on; }, get batting() { return on && phase !== 'hit'; }, get sky() { return on && high; }, get white() { return on && phase === 'hit' && tall(hit) && hit.high > SKY ? Math.max(0, 1 - Math.min(Math.abs(clock - UP), Math.abs(clock - UP - hit.time)) / .3) : 0; }, get party() { return party; }, get flown() { return hit ? whole(hit) : 0; },
+      update, drive, camera, post, bounce, landAt, send, reach, start, quit, strike, hear, change, buy, point, drag, me, trip, ball, get playing() { return on; }, get batting() { return on && phase !== 'hit'; }, get sky() { return on && high; }, get white() { return on && phase === 'hit' && tall(hit) && aloft(hit) ? Math.max(0, 1 - Math.min(Math.abs(clock - UP), Math.abs(clock - UP - hit.time)) / .3) : 0; }, get party() { return party; }, get flown() { return hit ? whole(hit) : 0; },
       get phase() { return phase; }, get pitch() { return pitch; }, get aim() { return aim; }, set aim(v) { aim = v; }, get clock() { return clock; }, set clock(v) { clock = v; }, get hit() { return hit; }, get landed() { return landed; }, refresh() { dirty = true; },
     };
   }
