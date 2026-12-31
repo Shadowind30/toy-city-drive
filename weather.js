@@ -40,9 +40,10 @@ const WEATHER = (() => {
     out.bow = a.wet > 0 && !b.wet && b.fog < .5 ? ease((f - .12) / .15) * ease((.8 - f) / .25) * ease((hour - 6.5) / 1) * ease((18.5 - hour) / 1) : 0;
     return out;
   }
+  // a clear night is always a crescent: a full moon, a yellow disc, reads as a sun at this size
   const iconAt = (time, cold) => {
     const hour = time % 24, w = at(time);
-    return cold && w.wet > .3 ? '🌨️' : KINDS[w.kind].icon || (hour >= DAYNIGHT.DAWN && hour < DAYNIGHT.DUSK ? '☀️' : MOONS[moonOf(Math.floor((time - 12) / 24))]);
+    return cold && w.wet > .3 ? '🌨️' : KINDS[w.kind].icon || (hour >= DAYNIGHT.DAWN && hour < DAYNIGHT.DUSK ? '☀️' : '🌙');
   };
   // the next 24 hours, one entry every three hours: when, what it will look like and how likely rain (or snow) is
   function forecast(time, cold) {
