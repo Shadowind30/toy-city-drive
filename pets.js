@@ -60,6 +60,21 @@ const PETS = (() => {
     return g;
   }
 
+  // what a catcher wears: helmet and cage, chest protector, shin guards and a mitt
+  function dress(g) {
+    const { head, legs, dog } = g.userData, mat = c => new THREE.MeshLambertMaterial({ color: c, side: THREE.DoubleSide }), blue = mat(0x24459c), red = mat(0xe0362c), steel = mat(0xcfd6de), tan = mat(0x9a5a2c), out = [];
+    const put = (parent, geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; o.visible = false; parent.add(o); out.push(o); return o; };
+    const r = dog ? .56 : .53, deep = dog ? 1.5 : 1.2;
+    put(head, new THREE.SphereGeometry(r, 18, 10, 0, Math.PI * 2, 0, Math.PI * .42), blue, 0, .04, -.03); put(head, new THREE.BoxGeometry(.5, .05, .3), blue, 0, .27, .55);
+    for (const y of [-.32, -.1, .13]) { const o = put(head, new THREE.TorusGeometry(r, .035, 6, 18, Math.PI), steel, 0, y, 0); o.rotation.x = Math.PI / 2; o.scale.y = deep; }
+    for (const x of [-.2, .2]) put(head, new THREE.CylinderGeometry(.03, .03, .5, 6), steel, x, -.1, r * deep * .93);
+    const chest = put(g, new THREE.SphereGeometry(.5, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), red, 0, 1.0, dog ? .52 : .42); chest.rotation.x = Math.PI / 2; chest.scale.set(1.02, .8, 1);
+    for (const y of [-.12, .12]) put(g, new THREE.BoxGeometry(.62, .06, .06), blue, 0, 1.0 + y, dog ? .9 : .8);
+    legs.forEach(l => put(l, new THREE.BoxGeometry(.3, .42, .1), red, 0, -.34, .16));
+    const mitt = put(legs[1], new THREE.SphereGeometry(.34, 14, 10), tan, 0, -.78, .12); mitt.scale.set(1.1, .55, 1.1); put(legs[1], new THREE.TorusGeometry(.26, .08, 8, 16), tan, 0, -.92, .12).rotation.x = Math.PI / 2;
+    return out;
+  }
+
   const SIZE = .5, turn = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 
   // One pet with its owner. `world` says how high the ground is and pushes things out of walls.
@@ -68,26 +83,28 @@ const PETS = (() => {
     let body = null, on = null, hop = 1, shown = false, yaw = 0, stride = 0, swing = 0, clock = 0, trail = [], fresh = true;
     function wear(n, look) {
       const key = n + '/' + look;
-      const next = n < 0 ? null : bodies[key] || (bodies[key] = (() => { const m = make(n, look); m.scale.setScalar(SIZE); m.visible = false; scene.add(m); return m; })());
+      const next = n < 0 ? null : bodies[key] || (bodies[key] = (() => { const m = make(n, look); m.scale.setScalar(SIZE); m.rotation.order = 'YXZ'; m.visible = false; scene.add(m); return m; })());
       if (next === body) return;
       if (body) body.visible = false;
       if (!body) fresh = true;
       body = next;
     }
-    // owner: null when there is nobody to be with, or { x, y, z, yaw, seat }, where seat is { mesh, at: [x, y, z] }
+    // owner: null when there is nobody to be with, or { x, y, z, yaw, seat }, where seat is { mesh, at: [x, y, z] }; post: { x, z, yaw }, a place to catch balls at, if any
     // in that mesh's own measure while something carries them
     function update(dt, n, look, owner) {
       wear(n, look);
       if (!body) return;
       if (!owner) { body.visible = false; fresh = true; on = null; return; }
       clock += dt;
-      const seat = owner.seat || null, key = seat ? seat.mesh.uuid : null;
+      const seat = owner.seat || null, post = !seat && owner.post || null, key = seat ? seat.mesh.uuid : post ? 'post' : null;
+      if (post || body.userData.gear) for (const o of body.userData.gear ||= dress(body)) o.visible = !!post;
       let moved = 0;
       if (key !== on || fresh) { from.copy(pos); hop = 0; on = key; trail = []; }
       if (seat) {
         way.set(...seat.at).multiplyScalar(seat.mesh.scale.x).applyQuaternion(seat.mesh.quaternion);
         goal.copy(seat.mesh.position).add(way);
-      } else {
+      } else if (post) goal.set(post.x, world.height(post.x, post.z, owner.y), post.z);
+      else {
         // where the owner has walked, a step behind and a little to the side
         const last = trail[trail.length - 1];
         if (last && Math.hypot(owner.x - last.x, owner.z - last.z) > 8) trail = [];
@@ -105,6 +122,7 @@ const PETS = (() => {
         if (hop < 1) yaw = turn(yaw, Math.hypot(goal.x - from.x, goal.z - from.z) > .3 ? Math.atan2(goal.x - from.x, goal.z - from.z) : owner.yaw, 1 - Math.exp(-dt * 14));
         else if (fresh) yaw = owner.yaw;
       } else if (seat) pos.copy(goal);
+      else if (post) { pos.copy(goal); yaw = turn(yaw, post.yaw, 1 - Math.exp(-dt * 10)); }
       else {
         const dx = goal.x - pos.x, dz = goal.z - pos.z, d = Math.hypot(dx, dz);
         if (d > 15) { pos.copy(goal); yaw = owner.yaw; }
@@ -124,6 +142,8 @@ const PETS = (() => {
       legs.forEach((l, i) => { l.rotation.x = hop < 1 ? (i < 2 ? -.8 : .8) : Math.sin(stride + (i === 0 || i === 3 ? 0 : Math.PI)) * .65 * swing; });
       tail.rotation.y = Math.sin(clock * (dog ? 13 : 3)) * (dog ? .6 : .3);
       head.rotation.y = Math.sin(clock * .9) * .3 * (1 - swing); head.rotation.x = Math.sin(clock * 2.1) * .05;
+      // sat back on its hind legs, with the mitt up
+      if (post && hop === 1) { body.rotation.x = -.5; body.position.y += .16; legs[0].rotation.x = -.2; legs[1].rotation.x = -1.15 + Math.sin(clock * 3) * .06; legs[2].rotation.x = legs[3].rotation.x = .5; head.rotation.x += .4; }
       body.visible = true;
     }
     return { update, get body() { return body; }, get pos() { return pos; }, get seated() { return !!on && hop === 1; }, get hopping() { return hop < 1; } };

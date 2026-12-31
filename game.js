@@ -1099,16 +1099,16 @@
 
   // ---------- one million baseball ----------
   const park1 = BASEBALL.make({
-    scene, ground, get crew() { return crew; }, t: I18N.t, lang: I18N.lang, hint: s => hint(s), sfx: SFX, name: f => nameOf(f), write: (id, text) => write(id, text),
+    scene, ground, top: (x, z) => Math.max(ground(x, z), topAt(x, z)), wet: inSea, get crew() { return crew; }, t: I18N.t, lang: I18N.lang, hint: s => hint(s), sfx: SFX, name: f => nameOf(f), write: (id, text) => write(id, text),
     load: () => store.get('baseball'), save: v => store.set('baseball', v), night: () => hour < DAYNIGHT.DAWN || hour > DAYNIGHT.DUSK,
     player: () => player, walker: () => ethan, send: m => { if (NET.on) NET.send(m); }, busy: () => racing() || inGame(), mayStart: () => $('result').hidden && !pillion,
-    ready() { $('result').hidden = true; closeChart(); clearKeys(); snap = true; }, open: () => !$('result').hidden,
+    ready() { $('result').hidden = true; closeChart(); clearKeys(); snap = true; }, open: () => !$('result').hidden, pet: () => petPicked >= 0,
     near: (x, z, r) => !!player && Math.hypot(player.x - x, player.z - z) < r,
     hide(id, on) { if ($(id).hidden !== on) $(id).hidden = on; }, able(id, on) { $(id).disabled = !on; }, glow(id, on) { $(id).classList.toggle('glow', on); },
     result(title, lines) { write('resultTitle', title); write('resultTimes', lines); $('result').hidden = false; },
     place(p) { Object.assign(ethan, { x: p.x, y: 0, z: p.z, yaw: p.yaw, swing: 0 }); placeEthan(); return ethan.mesh; },
     arms(m, x) { ETHAN.pose(m, 0); for (const a of m.userData.arms) a.rotation.x = x; },
-    free() { ETHAN.pose(ethan.mesh, 0); clearKeys(); snap = true; },
+    free() { ethan.yaw = 0; placeEthan(); ETHAN.pose(ethan.mesh, 0); clearKeys(); snap = true; },
   });
   $('batGo').textContent = I18N.t('batGo'); $('batGo').onclick = () => park1.start(); $('batChange').onclick = () => park1.change(); $('batQuit').onclick = () => park1.quit();
   BASEBALL.UPS.forEach((u, i) => { $('batUp' + i).onclick = () => park1.buy(i); });
@@ -1801,7 +1801,7 @@
     const carried = pillion || (cable.riding ? cable.rider : isTrain(player) ? player : null), m = now ? now.mesh : ethan.mesh;
     const p = carried ? [carried.x, carried.y, carried.z, 0, carried.yaw, 0] : [m.position.x, m.position.y, m.position.z, m.rotation.x, m.rotation.y, m.rotation.z];
     const still = carried || ferry.sailing || cranes.riding;
-    NET.send({ t: 'at', w: who, b: petPicked, n: now ? vehicles.indexOf(now) : -1, p: p.map(v => +v.toFixed(3)), c: pillion ? (isRide(pillion) ? 'a' : 'p') : cable.riding ? 'c' : isTrain(player) ? 't' : '', ...(isRide(pillion) && { l: carriers.indexOf(pillion) }), ...(pillion && !isRide(pillion) && { q: vehicles.indexOf(pillion) }), ...(isTrain(player) && { tr: player.n, ...(player.conductor && { d: 1 }) }),
+    NET.send({ t: 'at', w: who, b: petPicked, ...(park1.playing && { bt: 1 }), n: now ? vehicles.indexOf(now) : -1, p: p.map(v => +v.toFixed(3)), c: pillion ? (isRide(pillion) ? 'a' : 'p') : cable.riding ? 'c' : isTrain(player) ? 't' : '', ...(isRide(pillion) && { l: carriers.indexOf(pillion) }), ...(pillion && !isRide(pillion) && { q: vehicles.indexOf(pillion) }), ...(isTrain(player) && { tr: player.n, ...(player.conductor && { d: 1 }) }),
       ...(duel.phase === 'run' && { r: +duel.total.toFixed(4) }), ...(fair.riding && { fun: fair.word() }), ...(ferry.trip && { sail: [ferry.trip.from, +ferry.trip.t.toFixed(4)] }), ...(cranes.ride && { lift: [cranes.ride.i, +cranes.ride.t.toFixed(3), +cranes.ride.yaw.toFixed(3)] }),
       // height it stands at, speed, steering, stride
       s: [now ? now.y : p[1], still || !now ? 0 : now.v, now ? now.steer : 0, carried ? 0 : ethan.swing].map(v => +v.toFixed(3)) });
@@ -1873,7 +1873,7 @@
     const carried = here && !ride && (m.c === 't' || m.c === 'c' || m.c === 'a' || (m.c === 'p' && fleet.includes(vehicle(m.q)))) ? m.c : '', on = carried === 'p' ? vehicle(m.q) : carried === 'a' ? carriers[m.l] || carriers[0] : null;
     if (f.ride && f.ride.racer && f.ride !== ride && f.ride !== player && !f.ride.rival) toPit(f.ride);
     const wore = f.who, fresh = !f.here || f.ride !== ride || f.aboard !== on, changed = fresh || wore !== m.w || f.carried !== carried;
-    Object.assign(f, { linked: true, here, walking: here && !ride && !carried, ride, aboard: on, carried, train: m.tr === 1 ? 1 : 0, drives: carried === 't' && m.d === 1, fun: here && !ride && !carried ? fair.sound(m.fun) : null, who: m.w, pet: PETS.list[m.b] ? m.b : -1 });
+    Object.assign(f, { linked: true, here, bats: m.bt === 1 && here && !ride && !carried, walking: here && !ride && !carried, ride, aboard: on, carried, train: m.tr === 1 ? 1 : 0, drives: carried === 't' && m.d === 1, fun: here && !ride && !carried ? fair.sound(m.fun) : null, who: m.w, pet: PETS.list[m.b] ? m.b : -1 });
     if (here) {
       f.to = { x: m.p[0], y: m.p[1], z: m.p[2], rx: m.p[3], yaw: m.p[4], rz: m.p[5], base: m.s[0], v: m.s[1], steer: m.s[2], swing: m.s[3] };
       if (fresh) f.jump = true;
@@ -1956,14 +1956,14 @@
     let mine = null;
     if (player && !cable.riding && !fair.riding && !isRide(pillion)) {   // in the cabin or the airliner it is out of sight, like its owner
       const seat = pillion ? petSeat(pillion, NET.me) : isTrain(player) ? onWagon(NET.me, player) : player !== ethan ? petSeat(player, NET.me) : ferry.sailing ? besides(ethan.mesh) : cranes.riding ? carriedIn(ethan.mesh) : null;
-      mine = { x: player.x, y: player.y, z: player.z, yaw: player.yaw, seat };
+      mine = { x: player.x, y: player.y, z: player.z, yaw: player.yaw, seat, post: park1.playing ? park1.post() : null };
     }
     pet.update(dt, petPicked, petPicked < 0 ? 0 : nth(NET.me, 'pet', petPicked), mine);
     for (const f of crew) {
       let theirs = null;
-      if (f.here && f.to && f.carried !== 'c' && f.carried !== 'a' && !f.fun) {
+      if (f.here && f.to && f.carried !== 'c' && f.carried !== 'a' && !f.fun && !(f.bats && park1.playing)) {
         const q = f.aboard || f.ride, seat = q ? petSeat(q, f.seat) : f.carried === 't' ? onWagon(f.seat, trains[f.train]) : ferry.others.has(f.seat) ? besides(bodyOf(f)) : cranes.others.has(f.seat) ? carriedIn(bodyOf(f)) : null;
-        theirs = { x: f.x, y: f.y, z: f.z, yaw: f.yaw, seat };
+        theirs = { x: f.x, y: f.y, z: f.z, yaw: f.yaw, seat, post: f.bats ? park1.post(crew.filter(o => o.bats && o.seat < f.seat).length) : null };
       }
       f.companion.update(dt, f.here ? f.pet : -1, f.pet < 0 ? 0 : nth(f.seat, 'pet', f.pet), theirs);
     }
@@ -2280,7 +2280,7 @@
       ring.visible = view === 'bird';
       marker.visible = view === 'bird' && (covered(followed.x, followed.z, followed.y || 0) || (followed === ethan && ethan.swims));
       if (marker.visible) marker.position.set(followed.x, 1, followed.z);
-      if (!chart.open) { const cam = aim(followed, dt); weather.place(cam, view === 'bird' && cam === bird ? { x: followed.x, y: (followed.y || 0) + 12, z: followed.z, wide: Math.max(bird.right - bird.left, bird.top - bird.bottom) + 10 } : { x: cam.position.x * .5 + followed.x * .5, y: cam.position.y, z: cam.position.z * .5 + followed.z * .5 }, skyNow); park1.update(dt); $('batWhite').style.opacity = park1.white; if (park1.playing) for (const f of crew) if (f.here && f.walking && Math.hypot(f.x - MAP.wx(BASEBALL.HOME.x), f.z - MAP.wz(BASEBALL.HOME.y)) < 3.5) bodyOf(f).visible = f.tag.visible = false; if (park1.sky) { renderer.render(park1.trip.scene, park1.trip.cam); return; } fireworks.update(cam, { day, hour, under: transit.below(followed) || covered(followed.x, followed.z, followed.y || 0) }); renderer.render(scene, cam); }
+      if (!chart.open) { const cam = aim(followed, dt); weather.place(cam, view === 'bird' && cam === bird ? { x: followed.x, y: (followed.y || 0) + 12, z: followed.z, wide: Math.max(bird.right - bird.left, bird.top - bird.bottom) + 10 } : { x: cam.position.x * .5 + followed.x * .5, y: cam.position.y, z: cam.position.z * .5 + followed.z * .5 }, skyNow); park1.update(dt); $('batWhite').style.opacity = park1.white; if (park1.playing) for (const f of crew) if (f.here && f.walking && Math.hypot(f.x - MAP.wx(BASEBALL.HOME.x), f.z - MAP.wz(BASEBALL.HOME.y)) < 3.5) bodyOf(f).visible = f.tag.visible = false; if (park1.sky) { renderer.render(park1.trip.scene, park1.trip.cam); return; } fireworks.update(cam, { day, hour, party: park1.party, under: transit.below(followed) || covered(followed.x, followed.z, followed.y || 0) }); renderer.render(scene, cam); }
     } else {
       runDuel(dt); starChase.update(dt); moto.update(dt); soccer.update(dt); air.update(dt); jets.update(dt); hazards.update(dt);   // the others may be racing
       seatPeople(); movePets(dt);

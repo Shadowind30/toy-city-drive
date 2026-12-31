@@ -40,9 +40,9 @@ const FIREWORKS = (() => {
 
     // o: { day, hour, under: no sky above, quiet: nobody is playing yet }
     function update(cam, o, now = new Date()) {
-      const time = o.hour * 60, on = showing(o.hour, now);
+      const own = o.party >= 0, time = own ? SHOW - 14 + o.party : o.hour * 60, on = own ? time < SHOW : showing(o.hour, now);   // a party of one's own has the end of the show
       if (!on) { if (live.size) live.clear(); for (const l of layers) l.visible = false; return; }
-      if (!o.quiet && greeted !== o.day) { greeted = o.day; g.greet(now.getFullYear()); }
+      if (!own && !o.quiet && greeted !== o.day) { greeted = o.day; g.greet(now.getFullYear()); }
       const kind = cam.isOrthographicCamera ? 'above' : o.under ? 'under' : 'open'; if (kind !== look) { live.clear(); look = kind; }
       const n = [0, 0];
       plan.forEach((start, i) => {
