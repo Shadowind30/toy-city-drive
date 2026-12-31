@@ -1,18 +1,20 @@
 // One Million Baseball: a stadium on the north west shore and a game to play in it. Every hit adds its feet to a store, the feet are
 // changed for money and the money makes the batter better, until a ball flies a million feet. Positions are "rug pixels".
 const BASEBALL = (() => {
-  const HOME = { x: -1050, y: -2560, r: 4 }, FENCE = 480, MOUND = 10.5, FEET = 8.4;   // the fence in pixels; the mound in world units; feet to a unit
+  const HOME = { x: -1120, y: -3050, r: 5 }, FEET = 3.3, MOUND = 60.5 / FEET;   // feet to a world unit; what stands in the park is in true proportion
+  // how far the fence is, in units, at an angle from the middle: 411 feet in centre field and 330 at the poles
+  const fence = a => (330 + 81 * Math.max(0, Math.cos(2 * a))) / FEET;
   const wx = px => MAP.wx(px), wz = py => MAP.wz(py), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, f) => a + (b - a) * f;
 
   // the land it stands on: the shore bulges out into what was a bay
   const from = CITY.coast.findIndex(([x, y]) => x === -1500 && y === -1600);
-  CITY.coast.splice(from, 4, [-1850,-1480], [-1800,-2000], [-1720,-2480], [-1350,-2790], [-900,-2900]);
-  CITY.roads.push({ quiet: 1, w: 70, p: [[-900,-1450],[-900,-1590],[-640,-1740],[-535,-2050],[-535,-2450],[-690,-2720]] });
-  const GRASS = [[-1950,-1640],[-1900,-2600],[-1300,-2950],[-700,-3080],[-440,-2800],[-440,-1960],[-560,-1640]];
-  const warm = (x, y) => x > -1950 && x < -420 && y > -3080 && y < -1500;
+  CITY.coast.splice(from, 4, [-2160,-1420], [-2270,-2200], [-2250,-2900], [-1900,-3400], [-1050,-3560], [-620,-3500]);
+  CITY.roads.push({ quiet: 1, w: 70, p: [[-1600,-1450],[-1820,-1640],[-1960,-2100],[-1980,-2700],[-1860,-3070],[-1640,-3240]] });
+  const GRASS = [[-2450,-1640],[-2450,-3550],[-1050,-3700],[-360,-3560],[-340,-2050],[-480,-1640]];
+  const warm = (x, y) => x > -2450 && x < -330 && y > -3700 && y < -1500;
 
   // the scoreboard stands to one side, so that the batter sees the city; it is turned towards home plate
-  const BOARD = { a: .52, x: Math.sin(.52) * 53, z: Math.cos(.52) * 53 };
+  const BOARD = { a: .5, x: Math.sin(.5) * (fence(.5) + 8), z: Math.cos(.5) * (fence(.5) + 8) };
 
   // ---------- the rules ----------
   const UPS = [
@@ -21,9 +23,11 @@ const BASEBALL = (() => {
     { key: 'eye', icon: '👁', max: 6, cost: 40, grow: 5.5 },
     { key: 'fans', icon: '📣', max: 6, cost: 45, grow: 5.5 },
   ];
+  // how long a hit is in the air: as gravity has it, as long as that is not too long to wait for
+  const airtime = (feet, angle, mph) => angle < 8 ? Math.min(3.2, 1 + feet / 160) : Math.min(2 * mph * 1.467 * Math.sin(angle * Math.PI / 180) / 32.2, 3.4 + .8 * Math.max(0, Math.log10(feet / 400)));
   const GOAL = 1e6, price = (i, level) => Math.round(UPS[i].cost * Math.pow(UPS[i].grow, level));
   const strength = lv => 90 * Math.pow(1.36, lv.power) * Math.pow(1.62, lv.bat), rate = lv => .1 * Math.pow(1.3, lv.fans);
-  const skill = lv => ({ window: .23 + .02 * lv.eye, reach: 1 + .08 * lv.eye, time: 1.35 + .07 * lv.eye });
+  const skill = lv => ({ window: .23 + .02 * lv.eye, reach: 1 + .08 * lv.eye, time: .68 + .05 * lv.eye });
   const BEST = 29;   // degrees: the angle that carries furthest here
   // off: seconds too early (-) or late (+); dx, dy: how far to the side of the ball and above it the bat came.
   // The bat turns as it comes round: early it has turned too far and lifts the ball to the left, late it is still behind and keeps it low to the right.
@@ -34,7 +38,6 @@ const BASEBALL = (() => {
     const carry = 1 - .5 * clamp((Math.abs(angle - BEST) - 14) / 40, 0, 1), feet = Math.max(5, Math.round(strength(lv) * (.15 + .85 * a) * (.15 + .85 * b) * carry * (perfect ? 1.5 : 1)));
     return { feet, perfect, angle, barrel: Math.round(b * 100), mph: Math.round(Math.sqrt(feet * 32.2 / Math.max(.3, Math.sin(2 * Math.max(8, angle) * Math.PI / 180))) / 1.467), turn: clamp(off / s.window, -1, 1) * .42 };
   }
-  const MARKS = [400, 1083, 5280, 29032, 138435, 330000, GOAL];   // a home run, the Eiffel Tower, a mile, Everest, a marathon, 100 km
 
   // ---------- the ground ----------
   const path = (ctx, p) => { ctx.beginPath(); p.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath(); };
@@ -44,59 +47,63 @@ const BASEBALL = (() => {
     ctx.fillStyle = '#a3c98c'; ctx.fill();
   }
   function paint(ctx) {
-    const { x, y } = HOME, q = Math.PI / 4, wedge = (r, color) => { ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y, r, -3 * q, -q); ctx.closePath(); ctx.fillStyle = color; ctx.fill(); };
+    const { x, y } = HOME, q = Math.PI / 4, dot = (a, b, r, color) => { ctx.beginPath(); ctx.arc(a, b, r, 0, 7); ctx.fillStyle = color; ctx.fill(); };
+    // the field, as far as the fence and a little more
+    const field = more => { ctx.beginPath(); ctx.moveTo(x, y + 150); for (let i = -22; i <= 22; i++) { const a = i / 20 * q, r = fence(a) * 10 + more; ctx.lineTo(x + Math.sin(a) * r, y - Math.cos(a) * r); } ctx.closePath(); };
     ctx.setLineDash([]); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    ctx.beginPath(); ctx.arc(-690, -2720, 95, 0, 7); ctx.fillStyle = '#9598a8'; ctx.fill();                     // where cars stop
-    ctx.beginPath(); ctx.moveTo(-760, -2745); ctx.quadraticCurveTo(x, -2790, x, y - 60); ctx.strokeStyle = '#d9cdb4'; ctx.lineWidth = 60; ctx.stroke();
+    dot(-1610, -3260, 105, '#9598a8');                     // where cars stop
+    ctx.beginPath(); ctx.moveTo(-1530, -3290); ctx.quadraticCurveTo(x, -3320, x, y - 130); ctx.strokeStyle = '#d9cdb4'; ctx.lineWidth = 70; ctx.stroke();
     ctx.save(); ctx.translate(x, y); ctx.rotate(Math.PI); ctx.translate(-x, -y);   // drawn looking north, then turned to face the city
-    ctx.beginPath(); ctx.arc(x, y, 118, 0, 7); ctx.fillStyle = '#5a9a5a'; ctx.fill();
-    ctx.save(); ctx.beginPath(); ctx.moveTo(x, y + 70); ctx.arc(x, y, FENCE + 6, -3 * q - .16, -q + .16); ctx.closePath(); ctx.clip();
-    for (let r = FENCE + 40, i = 0; r > 0; r -= 40, i++) { ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fillStyle = i ? i % 2 ? '#569c55' : '#62aa60' : '#b98a5e'; ctx.fill(); }
+    dot(x, y, 215, '#5a9a5a');
+    ctx.save(); field(6); ctx.clip();
+    for (let r = 1330, i = 0; r > 0; r -= 70, i++) dot(x, y, r, i % 2 ? '#569c55' : '#62aa60');
+    field(0); ctx.strokeStyle = '#b98a5e'; ctx.lineWidth = 90; ctx.stroke();   // bare earth in front of the fence
     ctx.restore();
-    wedge(196, '#c08e60');
-    ctx.save(); ctx.translate(x, y); ctx.rotate(-q); ctx.fillStyle = '#62aa60'; ctx.fillRect(16, -114, 98, 98); ctx.restore();   // the grass between the bases
-    for (const [a, b, r, c] of [[x, y, 34, '#c08e60'], [x, y - MOUND * 10, 20, '#c08e60']]) { ctx.beginPath(); ctx.arc(a, b, r, 0, 7); ctx.fillStyle = c; ctx.fill(); }
-    ctx.strokeStyle = '#f6f8f4'; ctx.lineWidth = 3.4; ctx.beginPath(); for (const s of [-1, 1]) { ctx.moveTo(x, y); ctx.lineTo(x + s * FENCE * Math.SQRT1_2, y - FENCE * Math.SQRT1_2); } ctx.stroke();
-    for (const s of [-1, 1]) ctx.strokeRect(x + s * 13 - 7, y - 12, 14, 24);
-    ctx.fillStyle = '#fff'; for (const [a, b] of [[x + 92, y - 92], [x, y - 184], [x - 92, y - 92]]) { ctx.save(); ctx.translate(a, b); ctx.rotate(q); ctx.fillRect(-5, -5, 10, 10); ctx.restore(); }
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y, 395, -3 * q, -q); ctx.closePath(); ctx.fillStyle = '#c08e60'; ctx.fill();
+    ctx.save(); ctx.translate(x, y); ctx.rotate(-q); ctx.fillStyle = '#62aa60'; ctx.fillRect(30, -243, 213, 213); ctx.restore();   // the grass between the bases, 90 feet apart
+    dot(x, y, 62, '#c08e60'); dot(x, y - MOUND * 10, 32, '#c08e60');
+    ctx.strokeStyle = '#f6f8f4'; ctx.lineWidth = 4; ctx.beginPath(); for (const s of [-1, 1]) { ctx.moveTo(x, y); ctx.lineTo(x + s * fence(q) * 10 * Math.SQRT1_2, y - fence(q) * 10 * Math.SQRT1_2); } ctx.stroke();
+    ctx.lineWidth = 3.4; for (const s of [-1, 1]) ctx.strokeRect(x + s * 13 - 7, y - 12, 14, 24);
+    ctx.fillStyle = '#fff'; for (const [a, b] of [[x + 193, y - 193], [x, y - 386], [x - 193, y - 193]]) { ctx.save(); ctx.translate(a, b); ctx.rotate(q); ctx.fillRect(-7, -7, 14, 14); ctx.restore(); }
     path(ctx, [[x - 5, y - 5], [x + 5, y - 5], [x + 5, y + 1], [x, y + 6], [x - 5, y + 1]]); ctx.fill();
     ctx.strokeStyle = '#ffcf33'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(x, y, HOME.r * 10, 0, 7); ctx.stroke(); ctx.restore();
   }
 
-  function build({ add, box, cyl, cone, ball, solids, circle, tree, scene }) {
-    const X = wx(HOME.x), Z = wz(HOME.y), d = Math.SQRT1_2, F = FENCE / 10;
-    // the fence round the outfield
-    const n = 26; for (let i = 0; i < n; i++) {
-      const a = (i + .5) / n * Math.PI / 2 - Math.PI / 4, x = X + Math.sin(a) * F, z = Z + Math.cos(a) * F, w = F * Math.PI / 2 / n + .1;
-      add(box(w, 3, .5), 0x2f6b4a, x, 1.5, z).rotation.y = a; add(box(w, .25, .6), 0xffcf33, x, 3.1, z).rotation.y = a;
-      if (i % 4 === 1) add(box(w * .8, 1.7, .1), [0xe0362c, 0x2f6fd0, 0xf4f2ea, 0xe8762c][i % 3], x - Math.sin(a) * .32, 1.5, z - Math.cos(a) * .32).rotation.y = a;
-      for (const o of [-.25, .25]) circle(HOME.x + Math.sin(a + o * Math.PI / 2 / n) * FENCE, HOME.y + Math.cos(a + o * Math.PI / 2 / n) * FENCE, .9);
+  function build({ add, box, cyl, solids, circle, tree, scene }) {
+    const X = wx(HOME.x), Z = wz(HOME.y), d = Math.SQRT1_2, q = Math.PI / 4;
+    const label = (text, w, h, size, back) => { const c = document.createElement('canvas'); c.width = Math.round(w / h * 160); c.height = 160; const k = c.getContext('2d'); k.fillStyle = back; k.fillRect(0, 0, c.width, 160); k.fillStyle = '#ffcf33'; k.font = `italic 900 ${size}px system-ui, sans-serif`; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillText(text, c.width / 2, 86, c.width - 20); const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; const m = add(new THREE.PlaneGeometry(w, h), 0xffffff, 0, 0, 0); m.material = new THREE.MeshBasicMaterial({ map }); return m; };
+    // the fence round the outfield, piece by piece from pole to pole
+    const n = 48, at = i => { const a = (i / n * 2 - 1) * q, r = fence(a); return [Math.sin(a) * r, Math.cos(a) * r]; };
+    for (let i = 0; i < n; i++) {
+      const [ax, az] = at(i), [bx, bz] = at(i + 1), w = Math.hypot(bx - ax, bz - az), turn = Math.atan2(-(bz - az), bx - ax), x = X + (ax + bx) / 2, z = Z + (az + bz) / 2, ix = -Math.sin(turn), iz = -Math.cos(turn);   // i: towards home plate
+      add(box(w + .1, 3.4, .5), 0x2f6b4a, x, 1.7, z).rotation.y = turn; add(box(w + .1, .25, .6), 0xffcf33, x, 3.5, z).rotation.y = turn;
+      if (i % 5 === 1) add(box(w * .9, 2, .1), [0xe0362c, 0x2f6fd0, 0xf4f2ea, 0xe8762c][i % 4], x + ix * .32, 1.7, z + iz * .32).rotation.y = turn;
+      for (const f of [.25, .75]) circle(HOME.x + mix(ax, bx, f) * 10, HOME.y + mix(az, bz, f) * 10, 1);
     }
+    for (const [a, text] of [[0, '411'], [-q * .94, '330'], [q * .94, '330']]) { const r = fence(a) - .7, m = label(text, 6.4, 2.6, 130, '#24573b'); m.position.set(X + Math.sin(a) * r, 1.75, Z + Math.cos(a) * r); m.rotation.y = a + Math.PI; }
     for (const s of [-1, 1]) {
-      add(cyl(.16, .16, 13, 8), 0xffcf33, X + s * d * F, 6.5, Z + d * F);
+      add(cyl(.2, .2, 20, 8), 0xffcf33, X + s * d * fence(q), 10, Z + d * fence(q));
       // a stand along each side, turned to face the field
-      const g = new THREE.Group(), long = 33, rows = 6, deep = 1.45; g.position.set(X + s * d * 24 + s * d * 9.5, 0, Z + d * 24 - d * 9.5); g.rotation.y = s * Math.PI * .75; scene.add(g);   // its rows go back along +z
+      const g = new THREE.Group(), long = 60, rows = 10, deep = 1.45; g.position.set(X + s * d * 56, 0, Z + d * 28); g.rotation.y = s * Math.PI * .75; scene.add(g);   // its rows go back along +z
       for (let r = 0; r < rows; r++) {
         const h = .8 * (r + 1); add(box(long, h, deep), r % 2 ? 0x8a8f99 : 0x9aa0ab, 0, h / 2, deep * r, g);
-        for (let k = 0; k < 26; k++) { if ((k * 7 + r * 5) % 5 === 0) continue; const x = -long / 2 + .7 + k * 1.25 + r % 2 * .3; add(box(.7, 1, .6), [0xd8362c, 0x2255c8, 0xf2cc1c, 0xf4f2ea, 0x35c43a, 0xe8762c][(k * 5 + r * 3) % 6], x, h + .5, deep * r, g); add(ball(.3), [0xf0c8a0, 0x8a5a3c, 0xc98d62, 0x5a3b28][(k * 3 + r) % 4], x, h + 1.28, deep * r, g); }
+        for (let k = 0; k < 47; k++) { if ((k * 7 + r * 5) % 5 === 0) continue; const x = -long / 2 + .8 + k * 1.25 + r % 2 * .3; add(box(.7, 1, .6), [0xd8362c, 0x2255c8, 0xf2cc1c, 0xf4f2ea, 0x35c43a, 0xe8762c][(k * 5 + r * 3) % 6], x, h + .5, deep * r, g); add(box(.5, .5, .5), [0xf0c8a0, 0x8a5a3c, 0xc98d62, 0x5a3b28][(k * 3 + r) % 4], x, h + 1.28, deep * r, g); }
       }
-      add(box(long + 1, .4, 6), 0x2f6fd0, 0, 9.4, deep * rows - 2.4, g); for (const x of [-long / 2, -long / 6, long / 6, long / 2]) add(cyl(.2, .2, 9.3, 6), 0xf4f2ea, x, 4.65, deep * rows - .2, g);
+      add(box(long + 1, .5, 9), 0x2f6fd0, 0, 13.6, deep * rows - 4, g); for (let i = 0; i < 6; i++) add(cyl(.25, .25, 13.5, 6), 0xf4f2ea, -long / 2 + i * long / 5, 6.75, deep * rows - .3, g);
       add(box(long, 1.1, .3), 0x2f6b4a, 0, .55, -1.2, g);
-      for (let a = -long / 2 + 1; a <= long / 2 - 1; a += 2.2) for (const c of [.4, 3.6, 6.8]) { const e = s * Math.PI * .75; solids.push({ x: g.position.x + a * Math.cos(e) + c * Math.sin(e), z: g.position.z - a * Math.sin(e) + c * Math.cos(e), r: 1.8 }); }
+      const e = s * Math.PI * .75; for (let a = -long / 2 + 1; a <= long / 2 - 1; a += 2.2) for (const c of [.4, 4, 7.6, 11.2]) solids.push({ x: g.position.x + a * Math.cos(e) + c * Math.sin(e), z: g.position.z - a * Math.sin(e) + c * Math.cos(e), r: 1.8 });
       // floodlights
-      for (const [u, v] of [[4, 21], [38, 22]]) { const x = X + s * d * u + s * d * v, z = Z + d * u - d * v; add(cyl(.25, .4, 17), 0x8f929e, x, 8.5, z); add(box(4.4, 2.6, .5), 0xf6f2d8, x, 18, z).rotation.y = s * Math.PI * .75; circle(HOME.x + (x - X) * 10, HOME.y + (z - Z) * 10, .5); }
+      for (const [u, v] of [[10, 33], [76, 31]]) { const x = X + s * d * (u + v), z = Z + d * (u - v); add(cyl(.35, .6, 28), 0x8f929e, x, 14, z); add(box(7.5, 4.4, .7), 0xf6f2d8, x, 29, z).rotation.y = s * Math.PI * .75; circle(HOME.x + (x - X) * 10, HOME.y + (z - Z) * 10, .7); }
       // the way in
-      add(box(1.1, 7, 1.1), 0xe0362c, X + s * 5, 3.5, Z - 12.5); circle(HOME.x + s * 50, HOME.y - 125, .9);
+      add(box(1.4, 9, 1.4), 0xe0362c, X + s * 7, 4.5, Z - 20); circle(HOME.x + s * 70, HOME.y - 200, 1.1);
     }
-    const c = document.createElement('canvas'); c.width = 1024; c.height = 160; const k = c.getContext('2d'); k.fillStyle = '#14233a'; k.fillRect(0, 0, 1024, 160); k.fillStyle = '#ffcf33'; k.font = 'italic 900 92px system-ui, sans-serif'; k.textAlign = 'center'; k.textBaseline = 'middle'; k.fillText('⚾ 1 MILLION ⚾', 512, 86, 980);
-    const pic = new THREE.CanvasTexture(c); pic.colorSpace = THREE.SRGBColorSpace; const face = new THREE.MeshBasicMaterial({ map: pic }); add(box(12, 2.1, .6), 0x14233a, X, 7.4, Z - 12.5);
-    const sign = add(new THREE.PlaneGeometry(11.6, 1.8), 0xffffff, X, 7.4, Z - 12.82); sign.material = face; sign.rotation.y = Math.PI;
-    for (const [x, y] of [[-1230,-1700],[-1420,-1740],[-1640,-1700],[-1690,-2150],[-1620,-2430],[-1580,-2560],[-1400,-2700],[-560,-2860],[-470,-2620],[-470,-2250],[-480,-1900],[-720,-1900],[-860,-1800]]) tree(x, y, 3 + (x * 7 + y) % 3 * .4, y % 20 ? 0x5a9a50 : 0x3f7f4c);
+    add(box(17, 2.9, .8), 0x14233a, X, 9.6, Z - 20); const sign = label('⚾ 1 MILLION ⚾', 16.4, 2.5, 96, '#14233a'); sign.position.set(X, 9.6, Z - 20.43); sign.rotation.y = Math.PI;
+    for (const [x, y] of [[-1400,-1740],[-1700,-1730],[-560,-1740],[-700,-1760],[-2100,-2100],[-2120,-2500],[-2110,-2850],[-1990,-3180],[-1800,-3390],[-1400,-3420],[-900,-3430],[-640,-3330],[-500,-3150],[-450,-2850],[-1720,-2050],[-430,-2100],[-560,-1950]]) tree(x, y, 3 + (x * 7 + y) % 3 * .4, y % 20 ? 0x5a9a50 : 0x3f7f4c);
     // what holds up the scoreboard
-    for (const s of [-1, 1]) { const x = BOARD.x + s * 9 * Math.cos(BOARD.a), z = BOARD.z - s * 9 * Math.sin(BOARD.a); add(box(.8, 8, .8), 0x5f6672, X + x, 4, Z + z); circle(HOME.x + x * 10, HOME.y + z * 10, .8); }
-    add(box(25, 9.4, .8), 0x14233a, X + BOARD.x, 11.5, Z + BOARD.z).rotation.y = BOARD.a;
+    for (const s of [-1, 1]) { const x = BOARD.x + s * 15 * Math.cos(BOARD.a), z = BOARD.z - s * 15 * Math.sin(BOARD.a); add(box(1.3, 13, 1.3), 0x5f6672, X + x, 6.5, Z + z); circle(HOME.x + x * 10, HOME.y + z * 10, 1.1); }
+    add(box(42, 15.8, 1.2), 0x14233a, X + BOARD.x, 19, Z + BOARD.z).rotation.y = BOARD.a;
     // the pitcher is a machine; it stands on the mound
-    circle(HOME.x, HOME.y + MOUND * 10 + 8, 1);
+    circle(HOME.x, HOME.y + MOUND * 10 + 9, 1.3);
   }
 
   // ---------- the game ----------
@@ -112,7 +119,7 @@ const BASEBALL = (() => {
     for (const s of [-1, 1]) { part(new THREE.SphereGeometry(.13, 10, 8), 0x14233a, s * .25, 2.55, .46); part(new THREE.CylinderGeometry(.35, .35, .3, 14), 0x333a48, s * .7, .5, .1).rotation.z = Math.PI / 2; }
     part(new THREE.CylinderGeometry(.55, .55, .12, 16), 0xe0362c, 0, 2.92, 0); part(new THREE.BoxGeometry(.7, .08, .5), 0xe0362c, 0, 2.88, .6);
     const arm = new THREE.Group(); arm.position.set(.8, 1.8, 0); robot.add(arm); part(new THREE.CylinderGeometry(.13, .13, 1.2, 8), 0x8f929e, 0, .55, 0, arm); part(new THREE.SphereGeometry(.24, 10, 8), 0xffcf33, 0, 1.15, 0, arm);
-    robot.position.set(X, 0, Z + MOUND + .8); robot.rotation.y = Math.PI; scene.add(robot);
+    robot.scale.setScalar(1.3); robot.position.set(X, 0, Z + MOUND + .9); robot.rotation.y = Math.PI; scene.add(robot);
 
     const stitched = () => { const o = new THREE.Group(); o.add(new THREE.Mesh(new THREE.SphereGeometry(.2, 18, 14), mat(0xffffff))); for (const s of [-1, 1]) { const m = new THREE.Mesh(new THREE.TorusGeometry(.17, .014, 6, 20), mat(0xe0362c)); m.position.x = s * .1; m.rotation.y = Math.PI / 2; o.add(m); } return o; };
     const ball = stitched(); ball.visible = false; ball.traverse(o => { o.castShadow = true; }); scene.add(ball);
@@ -121,7 +128,7 @@ const BASEBALL = (() => {
 
     // the scoreboard, with this player's own numbers
     const paper = document.createElement('canvas'); paper.width = 768; paper.height = 280; const ink = paper.getContext('2d'), picture = c => { const p = new THREE.CanvasTexture(c); p.colorSpace = THREE.SRGBColorSpace; return p; }, sheet = picture(paper); let wrote = '';
-    { const m = new THREE.Mesh(new THREE.PlaneGeometry(24, 8.75), new THREE.MeshBasicMaterial({ map: sheet })); m.position.set(X + BOARD.x - Math.sin(BOARD.a) * .45, 11.5, Z + BOARD.z - Math.cos(BOARD.a) * .45); m.rotation.y = BOARD.a + Math.PI; scene.add(m); }
+    { const m = new THREE.Mesh(new THREE.PlaneGeometry(40.5, 14.8), new THREE.MeshBasicMaterial({ map: sheet })); m.position.set(X + BOARD.x - Math.sin(BOARD.a) * .65, 19, Z + BOARD.z - Math.cos(BOARD.a) * .65); m.rotation.y = BOARD.a + Math.PI; scene.add(m); }
     function score() {
       const s = [t('batBest'), num(me.best) + ' ft', t('batGoal')].join('|'); if (s === wrote) return; wrote = s; const [a, b, c] = s.split('|');
       ink.fillStyle = '#0e1a2b'; ink.fillRect(0, 0, 768, 280); ink.textAlign = 'center'; ink.textBaseline = 'middle';
@@ -165,28 +172,28 @@ const BASEBALL = (() => {
 
     // ---------- a turn at bat ----------
     // whoever catches: the pet, behind the plate; friends' pets each have their own place there
-    const CATCH = .24, post = (nth = 0) => ({ x: X + nth * 1.3, z: Z - 2.4, yaw: 0 });
+    const CATCH = .1, post = (nth = 0) => ({ x: X + nth * 1.3, z: Z - 2.4, yaw: 0 });
     const flood = new THREE.HemisphereLight(0xfff6df, 0x9a9a88, 0); scene.add(flood);   // the floodlights, for whoever bats at night
     let on = false, phase = 'wait', clock = 0, pitch = null, aim = { x: 0, y: 1.5 }, hit = null, swung = -1, landed = false, word = '', sub = '', high = false, ghost = null, pressed = false, camAt = new THREE.Vector3(), camTo = new THREE.Vector3(), fresh = true, dirty = true, party = -1;
-    const speedOf = feet => 1.7 + 1.3 * Math.max(0, Math.log10(feet / 50)), rise = angle => Math.tan(clamp(angle, 12, 78) * Math.PI / 180) / 4, peak = h => h.feet >= GOAL ? 330000 * clamp(rise(h.angle) / rise(BEST), .8, 1.4) : Math.min(h.feet * rise(h.angle), 45000);   // only a million feet reaches space
-    const next = () => { phase = 'wait'; clock = 0; swung = -1; hit = null; high = false; word = sub = ''; ball.visible = false; fresh = true; pressed = false; pitch = { x: +(Math.random() * 1.3 - .65).toFixed(2), y: +(.85 + Math.random() * 1.15).toFixed(2), time: skill(me.lv).time * (.92 + Math.random() * .16) }; };
-    function start() { if (on || !atPlate()) return; on = true; aim = { x: 0, y: 1.4 }; next(); wood.color.setHex(BATS[me.lv.bat]); g.ready(); g.hint(t('batHow')); }
+    const rise = angle => Math.tan(clamp(angle, 12, 78) * Math.PI / 180) / 4, peak = h => h.feet >= GOAL ? 330000 * clamp(rise(h.angle) / rise(BEST), .8, 1.4) : Math.min(h.feet * rise(h.angle), 45000);   // only a million feet reaches space
+    const next = () => { phase = 'wait'; clock = 0; swung = -1; hit = null; high = false; word = ''; ball.visible = false; fresh = true; pressed = false; pitch = { x: +(Math.random() * 1.3 - .65).toFixed(2), y: +(.85 + Math.random() * 1.15).toFixed(2), time: skill(me.lv).time * (.92 + Math.random() * .16) }; };
+    function start() { if (on || !atPlate()) return; on = true; aim = { x: 0, y: 1.4 }; next(); wood.color.setHex(BATS[me.lv.bat]); sub = ''; g.ready(); }
     function quit() { if (!on) return; if (hit && !landed) land(); on = false; party = -1; ball.visible = bat.visible = false; high = false; dirty = true; g.free(); showAll(); }
     function strike() {
       if (!on || phase !== 'fly' || swung >= 0) return;
-      const off = clock - pitch.time, r = swing(me.lv, off, aim.x - pitch.x, aim.y - pitch.y); if (off < -.6) return;   // hardly thrown yet
+      const off = clock - pitch.time, r = swing(me.lv, off, aim.x - pitch.x, aim.y - pitch.y); if (clock < .15) return;   // hardly thrown yet
       swung = 0; sfx.swish();
-      if (!r) { word = t('batMiss'); sub = t(Math.abs(off) >= skill(me.lv).window ? off < 0 ? 'batEarly' : 'batLate' : 'batWide'); return; }
-      sfx.crack(r.perfect ? 1 : .6); hit = { ...r, time: speedOf(r.feet) * (.8 + Math.max(0, r.angle) / 145), night: g.night() }; landed = false; phase = 'hit'; clock = 0; ball.visible = true; word = (r.perfect ? t('batPerfect') + '\n' : '') + `📐 ${r.angle}°  🎯 ${r.barrel}%  💨 ${num(r.mph)} mph`; sub = '';
+      if (!r) { sub = t(Math.abs(off) >= skill(me.lv).window ? off < 0 ? 'batEarly' : 'batLate' : 'batWide'); return; }
+      sfx.crack(r.perfect ? 1 : .6); hit = { ...r, time: airtime(r.feet, r.angle, r.mph), night: g.night() }; landed = false; phase = 'hit'; clock = 0; ball.visible = true; word = '';
       trail(hit); aimFor(hit); g.send({ t: 'bat', feet: r.feet, turn: +r.turn.toFixed(2), angle: r.angle });
     }
     const trail = h => { const a = h.turn; h.dx = -Math.sin(a); h.dz = Math.cos(a); h.long = h.feet / FEET; h.top = h.angle < 8 ? 0 : Math.min(h.long * Math.tan(h.angle * Math.PI / 180) / 4, 70 + h.long * .05); };
     // Up to FAR units a ball really flies there. Anything longer leaves the picture after UP seconds, goes through the sky, and drops back on the city in DOWN seconds
     const FAR = 430, UP = .8, DOWN = 1.5, tall = h => h.long > FAR, whole = h => h.time + (tall(h) ? UP + DOWN : 0), partOf = (h, c) => !tall(h) ? 'real' : c < UP ? 'up' : c < UP + h.time ? 'sky' : 'down';
     function aimFor(h) {   // somewhere dry in the city, roughly the way it went
-      if (!tall(h)) return; for (let i = 0; i < 40; i++) { const d = 215 + Math.random() * 190, a = h.turn + (Math.random() - .5) * .3 * (i / 10), x = X - Math.sin(a) * d, z = Z + Math.cos(a) * d; h.x = x; h.z = z; if (!g.wet(x, z) && g.top(x, z) < 1) break; }
+      if (!tall(h)) return; for (let i = 0; i < 40; i++) { const d = 250 + Math.random() * 175, a = h.turn + (Math.random() - .5) * .3 * (i / 10), x = X - Math.sin(a) * d, z = Z + Math.cos(a) * d; h.x = x; h.z = z; if (!g.wet(x, z) && g.top(x, z) < 1) break; }
     }
-    const place = (h, u, to) => { const d = h.long * u, x = X + h.dx * d, z = Z + h.dz * d; to.set(x, Math.max(g.top(x, z) + .2, h.top ? 1.3 * (1 - u) + 4 * h.top * u * (1 - u) : g.ground(x, z) + .2 + Math.abs(Math.cos(Math.sqrt(u) * 14)) * 1.2 * (1 - u) * (1 - u)), z); return to; };   // low ones bounce along
+    const place = (h, u, to) => { const d = h.long * (1 - Math.pow(1 - u, h.top ? 1.25 : 2)), x = X + h.dx * d, z = Z + h.dz * d; to.set(x, Math.max(g.top(x, z) + .2, h.top ? 1.3 * (1 - u) + 4 * h.top * u * (1 - u) : g.ground(x, z) + .2 + Math.abs(Math.cos(Math.sqrt(u) * 14)) * 1.2 * (1 - u) * (1 - u)), z); return to; };   // low ones bounce along
     // where the ball is, c seconds after it was hit
     function where(h, c, to) {
       const part = partOf(h, c); if (part === 'real') return place(h, Math.min(1, c / h.time), to);
@@ -195,19 +202,20 @@ const BASEBALL = (() => {
     }
     function land() {
       landed = true; const before = me.best; me.bank += hit.feet; me.best = Math.max(me.best, hit.feet); save(); dirty = true; score();
-      const mark = MARKS.filter(m => hit.feet >= m).length - 1; word = num(hit.feet) + ' ft'; sub = (hit.perfect ? t('batPerfect') + ' ' : '') + (hit.feet > before ? '🏆 ' + t('batRecord') : '') + `\n📐 ${hit.angle}°  🎯 ${hit.barrel}%  💨 ${num(hit.mph)} mph` + (mark >= 0 ? '\n' + t('batMark' + mark) : '');
-      if (hit.feet >= GOAL) { sfx.fanfare(); sfx.cheer(); party = 0; if (before < GOAL) { g.result(t('batWon'), num(hit.feet) + ' ft'); } }
+      word = (hit.feet > before ? '🏆 ' : '') + num(hit.feet) + ' ft'; sub = `📐 ${hit.angle}°  🎯 ${hit.barrel}%\n💨 ${num(hit.mph)} mph`;
+      if (hit.feet >= GOAL) { sfx.fanfare(); sfx.cheer(); party = 0; }
       else if (hit.feet >= 400 || hit.feet > before) sfx.cheer(); else sfx.bump(.3);
     }
     const at = new THREE.Vector3(), want = new THREE.Vector3(), aimAt = new THREE.Vector3();
     function drive(dt, keys) {   // this player's own turn
       clock += dt; const s = skill(me.lv);
-      if (keys.left) aim.x -= 2.3 * dt; if (keys.right) aim.x += 2.3 * dt; if (keys.up) aim.y += 2.3 * dt; if (keys.down) aim.y -= 2.3 * dt; aim.x = clamp(aim.x, -1.1, 1.1); aim.y = clamp(aim.y, .4, 2.5);
+      if (keys.left) aim.x -= 3 * dt; if (keys.right) aim.x += 3 * dt; if (keys.up) aim.y += 3 * dt; if (keys.down) aim.y -= 3 * dt; aim.x = clamp(aim.x, -1.1, 1.1); aim.y = clamp(aim.y, .4, 2.5);
       if (phase === 'wait') { arm.rotation.x = -clock * 3; if (clock > 1.15) { phase = 'fly'; clock = 0; arm.rotation.x = 1.2; sfx.swish(); ball.visible = true; } }
       if (phase === 'fly') {
-        const u = clock / pitch.time; { const past = clamp((clock - pitch.time) / CATCH, 0, 1), v = Math.min(1, u); ball.position.set(X - mix(mix(.8, pitch.x, v), 0, past), mix(mix(2.6, pitch.y, v) + .5 * v * (1 - v), .85, past), Z + mix(MOUND, 0, v) - past * 1.9); } ball.rotation.x += dt * 12;
-        if (clock > pitch.time + s.window + .05 && swung < 0) { swung = 9; word = t('batMiss'); sub = t('batWatch'); }
-        if (clock > pitch.time + CATCH && ball.visible) { ball.visible = false; if (g.pet()) sfx.bump(.35); }   // into the mitt if (clock > pitch.time + 1.3) next();
+        const u = clock / pitch.time; { const past = clamp((clock - pitch.time) / CATCH, 0, 1), v = Math.min(1, u); ball.position.set(X - mix(mix(1.04, pitch.x, v), 0, past), mix(mix(3.2, pitch.y, v) + 1.6 * v * (1 - v), .85, past), Z + mix(MOUND, 0, v) - past * 1.9); } ball.rotation.x += dt * 12;
+        if (clock > pitch.time + s.window + .05 && swung < 0) { swung = 9; sub = t('batLate'); }
+        if (clock > pitch.time + CATCH && ball.visible) { ball.visible = false; if (g.pet()) sfx.bump(.35); }   // into the mitt
+        if (clock > pitch.time + 1.3) next();
       }
       if (phase === 'hit') {
         const all = whole(hit), sky = partOf(hit, clock) === 'sky'; if (sky !== high) { high = sky; if (sky) trip.start(0); else fresh = true; }
@@ -221,7 +229,8 @@ const BASEBALL = (() => {
       // the batter stands to the left of the plate as one looks at the city, turned towards it
       const w = swung < 0 || swung >= 9 ? 0 : clamp(swung / .16, 0, 1), tw = swung >= 0 && swung < 9 ? Math.sin(w * Math.PI / 2) : 0;
       const m = g.place({ x: X + 1.5 - aim.x * .8, z: Z - .15, yaw: -Math.PI / 2 + tw * .7 });
-      bat.visible = true; bat.position.set(X + 1.0 - aim.x * .8 - tw * .15, mix(1.55 + (aim.y - 1.4) * .45, aim.y, tw), Z - .3 + tw * .35);   // the bat is held where one aims: there is nothing else to see it by bat.rotation.set(0, 0, 0, 'YXZ');
+      bat.visible = true; bat.position.set(X + 1.0 - aim.x * .8 - tw * .15, mix(1.55 + (aim.y - 1.4) * .45, aim.y, tw), Z - .3 + tw * .35);   // the bat is held where one aims: there is nothing else to see it by
+      bat.rotation.set(0, 0, 0, 'YXZ');
       // held up over the shoulder, then level and round in front
       bat.rotation.y = Math.PI + mix(-2.2, 1.2, tw); bat.rotation.x = 0; bat.rotation.z = mix(-.5, -1.5, Math.min(1, w * 2)) ;
       g.arms(m, -1.35, tw);
@@ -230,8 +239,7 @@ const BASEBALL = (() => {
     function hear(m, seat) {
       if (!Number.isFinite(m.feet) || m.feet < 1 || m.feet > 5e6 || !Number.isFinite(m.turn) || Math.abs(m.turn) > .7 || !Number.isFinite(m.angle) || Math.abs(m.angle) > 90) return;
       const f = g.crew[seat]; f.batBest = Math.max(f.batBest || 0, Math.round(m.feet)); dirty = true;
-      if (!on && g.near(X, Z, 90)) { ghost = { feet: m.feet, turn: m.turn, angle: m.angle, time: Math.min(4, speedOf(m.feet)), t: 0 }; trail(ghost); sfx.crack(.4); }
-      if (on || g.near(X, Z, 90) || m.feet >= GOAL) if (!g.busy() || on) g.hint(t('batFriend', { name: g.name(f), feet: num(m.feet) }));
+      if (!on && g.near(X, Z, 170)) { ghost = { feet: m.feet, turn: m.turn, angle: m.angle, time: airtime(m.feet, m.angle, Math.sqrt(m.feet * 32.2 / Math.max(.3, Math.sin(2 * Math.max(8, m.angle) * Math.PI / 180))) / 1.467), t: 0 }; trail(ghost); sfx.crack(.4); }
     }
     const atPlate = () => { const p = g.player(); return !!p && p === g.walker() && Math.hypot(p.x - X, p.z - Z) < HOME.r; };
     function update(dt) {
@@ -261,14 +269,14 @@ const BASEBALL = (() => {
     let panel = false;
     function showAll() {
       g.hide('batHud', !on); g.hide('swing', !on || phase === 'hit');
-      const flying = on && phase === 'hit'; g.hide('batFt', !(on && (flying || word)) || g.open()); robot.visible = !(flying && clock > .3);
-      if (on) { g.write('batFt', flying && !landed ? num(hit.feet * Math.min(1, clock / whole(hit))) + ' ft' : word); g.write('batWord', flying && !landed ? word : sub); g.hide('batWord', !(flying && !landed ? word : sub) || g.open()); }
+      const flying = on && phase === 'hit'; g.hide('batFt', !(on && (flying || word))); robot.visible = !(flying && clock > .3);
+      if (on) { g.write('batFt', flying && !landed ? num(hit.feet * Math.min(1, clock / whole(hit))) + ' ft' : word); g.write('batWord', sub); }
       const here = !on && atPlate() && g.mayStart(); g.hide('bat', !here); if (here !== panel) { panel = here; dirty = true; }
       if (!dirty) return; dirty = false; score();
       const rows = g.crew.filter(f => f.linked && f.batBest).map(f => `${g.name(f)}: ${num(f.batBest)} ft`);
       g.write('batRole', t('batSaved', { feet: num(me.bank) })); g.write('batTime', '💵 $' + num(me.cash)); g.write('batScore', ['🏆 ' + num(me.best) + ' ft', ...rows].join('\n'));
       g.write('batQuit', t('batShop')); g.glow('batQuit', canBuy());
-      g.write('batSays', t('batPlace') + '\n' + t('batAbout') + '\n🏆 ' + num(me.best) + ' ft · 💵 $' + num(me.cash));
+      g.write('batSays', t('batPlace') + '\n' + t('batHow') + '\n🏆 ' + num(me.best) + ' ft · 💵 $' + num(me.cash));
       g.write('batChange', t('batChange', { feet: num(me.bank), cash: num(worth()) })); g.able('batChange', worth() > 0);
       UPS.forEach((u, i) => { const l = me.lv[u.key], full = l >= u.max; g.write('batUp' + i, `${u.icon} ${t('up_' + u.key)} ${l}/${u.max}\n${full ? t('batFull') : '$' + num(price(i, l))}`); g.able('batUp' + i, !full && me.cash >= price(i, l)); });
     }

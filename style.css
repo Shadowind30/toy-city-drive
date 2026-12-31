@@ -169,13 +169,13 @@ button{font:inherit;font-weight:800;border:0;cursor:pointer;color:#23304a;backgr
 :is(#batUps button,#batChange):disabled{opacity:.5}
 #batQuit.glow{background:#5be36f}
 #swing{position:fixed;right:calc(14px + env(safe-area-inset-right));bottom:calc(168px + env(safe-area-inset-bottom));width:92px;height:92px;padding:0;border-radius:50%;font-size:46px;line-height:1;background:#ffcf33;touch-action:none}
-#swing[hidden],#batFt[hidden],#batWord[hidden]{display:none}
+#swing[hidden],#batFt[hidden]{display:none}
 @media (min-height:561px){#batHud:not([hidden]) ~ #hint{right:116px}}
 #batShow{position:fixed;left:0;right:0;top:28%;text-align:center;pointer-events:none;z-index:6}
 #batFt{display:block;font-size:min(12vw,76px);line-height:1.05;font-weight:900;font-style:italic;color:#ffcf33;-webkit-text-stroke:2px #14233a;paint-order:stroke fill;text-shadow:0 5px 0 #0004;font-variant-numeric:tabular-nums}
-#batWord{display:inline-block;margin-top:8px;padding:6px 14px;border-radius:14px;background:#14233acc;color:#fff;font-weight:700;font-size:16px;line-height:1.4;white-space:pre-line}
+#batWord{margin:0 0 6px;font-size:12px;line-height:1.35;color:#8fd3ff;white-space:pre-line}
 #batWhite{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none}
-@media (max-height:560px){#swing{bottom:calc(92px + env(safe-area-inset-bottom));width:80px;height:80px}#batShow{top:12%}#batFt{font-size:44px}#batWord{font-size:14px;padding:4px 12px;margin-top:4px}}
+@media (max-height:560px){#swing{bottom:calc(92px + env(safe-area-inset-bottom));width:80px;height:80px}#batShow{top:12%}#batFt{font-size:44px}}
 @media (max-height:560px) and (min-width:600px){#batUps{grid-template-columns:repeat(4,1fr);gap:6px}#batUps button{font-size:12px;padding:2px}#batSays{margin-bottom:6px}}
 /* plane races */
 #airRoutes,#jetRoutes{margin-top:10px}

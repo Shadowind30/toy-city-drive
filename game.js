@@ -30,7 +30,7 @@
   const ground = (x, z) => CITY.height(x * 10 + MAP.W / 2, z * 10 + MAP.H / 2);
   // painted sheets: the city in detail, the plainer countryside at half the resolution
   const limit = Math.min(renderer.capabilities.maxTextureSize, 4096);
-  for (const [x0, y0, x1, y1, detail] of [[-900, -900, 2900, 2700, 1.1], [-500, -4650, 5200, -900, .5], [-900, -1700, -500, -900, .5], [-2000, -3250, -900, -1800, 1], [-900, -3250, -500, -1700, 1], [2900, -900, 5200, 2700, .5], [-900, 2700, 5200, 4450, .5], [5200, -3200, 11500, 3200, .6], [5200, -5200, 8800, -3200, .5], [5200, 3200, 10000, 7600, .5], [-3700, -1800, -900, 2900, .8], CARNIVAL.SHEET]) {
+  for (const [x0, y0, x1, y1, detail] of [[-900, -900, 2900, 2700, 1.1], [-500, -4650, 5200, -900, .5], [-900, -1700, -500, -900, .5], [-2400, -3700, -900, -1800, 1], [-900, -3700, -500, -1700, 1], [2900, -900, 5200, 2700, .5], [-900, 2700, 5200, 4450, .5], [5200, -3200, 11500, 3200, .6], [5200, -5200, 8800, -3200, .5], [5200, 3200, 10000, 7600, .5], [-3700, -1800, -900, 2900, .8], CARNIVAL.SHEET]) {
     const w = x1 - x0, h = y1 - y0, scale = Math.min(detail, limit / w, limit / h);
     const canvas = document.createElement('canvas');
     canvas.width = Math.floor(w * scale); canvas.height = Math.floor(h * scale);
@@ -2121,6 +2121,7 @@
   const current = () => document.fullscreenElement || document.webkitFullscreenElement;
   let hintTimer;
   function hint(text) {
+    if (park1.playing) return;   // nothing pops up over somebody at bat
     $('hint').textContent = text; $('hint').hidden = false;
     clearTimeout(hintTimer); hintTimer = setTimeout(() => { $('hint').hidden = true; }, 5000);
   }
@@ -2264,7 +2265,8 @@
         if (port) land(port); else standOnDeck();
       } else if (flung && flung.o === player && fling(dt)) {
         // on the way through the air
-      } else if (player === ethan) { if (soccer.playing) soccer.drive(dt, keys); else if (park1.playing) park1.drive(dt, keys); else walk(dt); } else if (player.heli) hover(player, dt); else if (player.plane) { if (!air.hold(player, dt)) fly(player, dt); } else if (player === digger) site.drive(dt, keys, digStop); else if (player.moto) moto.drive(dt, keys); else if (player.jet) jets.drive(dt, keys); else if (!isTrain(player)) {
+      } else if (player === ethan) { if (soccer.playing) soccer.drive(dt, keys); else if (park1.playing) park1.drive(Math.min(.2, real), keys);   // real time, so that a slow device does not slow the ball down
+         else walk(dt); } else if (player.heli) hover(player, dt); else if (player.plane) { if (!air.hold(player, dt)) fly(player, dt); } else if (player === digger) site.drive(dt, keys, digStop); else if (player.moto) moto.drive(dt, keys); else if (player.jet) jets.drive(dt, keys); else if (!isTrain(player)) {
         // on the grid nobody moves until the count is over
         if (duel.phase !== 'count') drive(player, dt);
         timeLap(player, dt);
