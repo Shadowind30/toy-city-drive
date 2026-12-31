@@ -121,8 +121,8 @@ game ends early once nobody can catch the leader, and a tie is settled by one mo
 outside, walk in through the gap and get on one of its seven bikes. They stay on the course and really fly: the faster up a ramp, the longer
 the jump. In the orange paddock you can start a race of 3 or 5 laps with friends, the computer's riders or both. `↻` puts the bike back on the track.
 
-**1 Million Baseball:** the stadium (⚾ on the map) stands on the north west shore. Walk on to home plate and tap **Bat!** Put the yellow
-ring on the white one (arrows, mouse or a finger) and swing with ⚾, Space or a click when the big ring turns green. How far the ball goes
+**1 Million Baseball:** the stadium (⚾ on the map) stands on the north west shore and faces the city, where every ball comes down. Walk on to home plate and tap **Bat!** Watch the ball, move the bat
+to where it comes (arrows, mouse or a finger) and swing with ⚾, Space or a click just as it gets to you. A pet you brought along is the catcher. How far the ball goes
 depends on your timing and on where you hit it: under the ball it flies high, over it it rolls along the ground, early it goes left and late right, and the middle of the bat gives the most. The camera follows it until it comes down. The feet of every hit are saved: change them
 for money, and spend that on power, a better bat, a sharper eye or more fans (more money per foot). A million feet or more reaches outer space.
 Everything is kept on the device. Friends can all bat at once and see each other's longest hits.
