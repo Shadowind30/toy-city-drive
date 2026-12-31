@@ -113,6 +113,9 @@
   const topAt = (x, z) => [[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]].reduce((h, [dx, dz]) =>
     Math.max(h, ground(x + dx, z + dz), tops[Math.floor((z + dz - edge.z0) / CELL) * cols + Math.floor((x + dx - edge.x0) / CELL)] || 0), 0);
 
+  // is there nothing in the way between two places? As far as the heights of what stands there tell
+  const inSight = (from, to) => { const n = Math.ceil(Math.hypot(to.x - from.x, to.z - from.z) / 3); for (let i = 1; i <= n; i++) { const f = i / n; if (topAt(from.x + (to.x - from.x) * f, from.z + (to.z - from.z) * f) > from.y + (to.y - from.y) * f) return false; } return true; };
+  const fireworks = FIREWORKS.make({ scene, clear: inSight, sfx: SFX, greet: year => hint(I18N.t('newYear', { year })) });
   const rooms = INTERIORS.make({ scene, ground, solids, sfx: SFX, t: I18N.t });
   // what something at height `from` stands on: the highway if it is on it, the ground if not
   const onDeck = (x, z, from) => { const d = VIADUCT.deck(x, z); return d && Math.abs(d.h - from) < 2.5 && Math.abs(d.off) <= d.half + .3 ? d : null; };
@@ -549,7 +552,9 @@
   }
 
   // the camera sits closer to Rethan than to a car
+  let gaze = 0;   // 0..1: during the fireworks the camera sinks, to look up at the sky
   function aim(who, dt) {
+    gaze += ((FIREWORKS.showing(hour) && !racing() && !inGame() ? 1 : 0) - gaze) * (1 - Math.exp(-dt * 1.4));
     if (soccer.playing) { snap = true; return soccer.camera(chase); }
     if (fair.riding) { if (snap) swing = tilt = 0; snap = false; const cam = fair.camera(chase, dt, swing, tilt); eye.copy(cam.position); return cam; }
     if (transit.below(who)) {
@@ -571,12 +576,12 @@
       const tossed = !!flung && flung.o === who && flung.t > 0, back = tossed ? 15 : flying ? 34 : winged ? (who.heli ? 14 : 18) : inside ? 11 : walking ? 5.5 : who === digger ? 9 : under ? 9 : riding ? 16 : sailing ? 28 : lifted ? 24 : 11.5, ahead = walking ? 2.5 : 6;
       // dragging up and down raises or lowers the camera on an arc round what it follows
       const height = tossed ? 4 : flying ? 13 : winged ? 6.5 : inside ? 5 : under ? 4.5 : walking ? (tickled ? 2.6 : 4.2) : who === digger ? 12.5 : riding ? 13 : sailing || lifted ? 17 : 8;
-      const far = Math.hypot(back, height), angle = Math.max(.08, Math.min(1.4, Math.atan2(height, back) + tilt));
+      const far = Math.hypot(back, height), lean = tilt - .36 * gaze, angle = Math.max(.08, Math.min(1.4, Math.atan2(height, back) + lean));
       const ex = car.x - fx * far * Math.cos(angle);
       let ez = car.z - fz * far * Math.cos(angle);
       const deep = inside && MOUNTAIN.inTunnel(ex * 10 + MAP.W / 2, car.z * 10 + MAP.H / 2);
       if (deep) ez = Math.max(MAP.wz(MOUNTAIN.CY) - 3.5, Math.min(MAP.wz(MOUNTAIN.CY) + 3.5, ez));
-      const want = new THREE.Vector3(ex, deep ? Math.min(MOUNTAIN.ROOF - 1.2, car.y + far * Math.sin(angle)) : Math.max(car.y + far * Math.sin(angle), ground(ex, ez) + (tilt < 0 || walking && tickled ? 1.5 : 3)), ez);
+      const want = new THREE.Vector3(ex, deep ? Math.min(MOUNTAIN.ROOF - 1.2, car.y + far * Math.sin(angle)) : Math.max(car.y + far * Math.sin(angle), ground(ex, ez) + (lean < 0 || walking && tickled ? 1.5 : 3)), ez);
       const at = new THREE.Vector3(car.x + fx * ahead, car.y + (walking ? 1.3 : .8) + (walking && tickled && !tossed ? 3 : 0), car.z + fz * ahead);
       const k = snap ? 1 : 1 - Math.exp(-dt * (drag || tossed ? 16 : 6));
       eye.lerp(want, k); look.lerp(at, k); snap = false;
@@ -2251,14 +2256,14 @@
       ring.visible = view === 'bird';
       marker.visible = view === 'bird' && (covered(followed.x, followed.z, followed.y || 0) || (followed === ethan && ethan.swims));
       if (marker.visible) marker.position.set(followed.x, 1, followed.z);
-      if (!chart.open) { const cam = aim(followed, dt); weather.place(cam, view === 'bird' && cam === bird ? { x: followed.x, y: (followed.y || 0) + 12, z: followed.z, wide: Math.max(bird.right - bird.left, bird.top - bird.bottom) + 10 } : { x: cam.position.x * .5 + followed.x * .5, y: cam.position.y, z: cam.position.z * .5 + followed.z * .5 }, skyNow); renderer.render(scene, cam); }
+      if (!chart.open) { const cam = aim(followed, dt); weather.place(cam, view === 'bird' && cam === bird ? { x: followed.x, y: (followed.y || 0) + 12, z: followed.z, wide: Math.max(bird.right - bird.left, bird.top - bird.bottom) + 10 } : { x: cam.position.x * .5 + followed.x * .5, y: cam.position.y, z: cam.position.z * .5 + followed.z * .5 }, skyNow); fireworks.update(cam, { day, hour, under: transit.below(followed) || covered(followed.x, followed.z, followed.y || 0) }); renderer.render(scene, cam); }
     } else {
       runDuel(dt); starChase.update(dt); moto.update(dt); soccer.update(dt); air.update(dt); jets.update(dt); hazards.update(dt);   // the others may be racing
       seatPeople(); movePets(dt);
       tellFriend(dt);
       spin += dt * .08;
       chase.position.set(midX + Math.sin(spin) * 260, 170, MAP.wz(-100) + Math.cos(spin) * 260); chase.lookAt(midX, 0, MAP.wz(-100));
-      weather.place(chase, chase.position, skyNow); renderer.render(scene, chase);
+      weather.place(chase, chase.position, skyNow); fireworks.update(chase, { day, hour, quiet: true }); renderer.render(scene, chase);
     }
     // the first picture takes the longest; once a second one is there, everything answers
     if (frames < 2 && ++frames === 2) LOADING.ready();
@@ -2267,5 +2272,5 @@
   // keeps the game installable and playable offline (not possible from a file:// page)
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
-  window.toycity = { fair, rooms, traffic, get stamina() { return stamina; }, set stamina(v) { stamina = v; }, weather, get day() { return day; }, set day(d) { day = d; }, transit, trains, get byHand() { return trains.some(q => q.byHand); }, volcano, site, moto, soccer, air, jets, chase: starChase, get hour() { return hour; }, set hour(h) { hour = h; }, get ticket() { return ticket; }, cpu, crossings, get pillion() { return pillion; }, hazards, keys, pet, crew, get friend() { return crew.find(f => f.linked) || crew[1]; }, get friendPet() { return this.friend.companion; }, bodyOf, nameOf, lookOf, duel, race, cable, chart, get camera() { return { swing, tilt, panX, panZ }; }, liners, topAt, scene, planes, surface, cranes, setTarget, get path() { return path; }, ferry, train: trains[0], get trainD() { return trains[0].d; }, get conductor() { return trains[0].conductor; }, setTrain: f => { trains[0].d = f * trackLength; trains[1].d = along(trains[0].d + trackLength / 2); }, get player() { return player; }, inSea, ground, wagons: trains[0].wagons, get hour() { return hour; }, setTime: h => { hour = h; }, fleet, ethan, solids, onRoad };
+  window.toycity = { fireworks, fair, rooms, traffic, get stamina() { return stamina; }, set stamina(v) { stamina = v; }, weather, get day() { return day; }, set day(d) { day = d; }, transit, trains, get byHand() { return trains.some(q => q.byHand); }, volcano, site, moto, soccer, air, jets, chase: starChase, get hour() { return hour; }, set hour(h) { hour = h; }, get ticket() { return ticket; }, cpu, crossings, get pillion() { return pillion; }, hazards, keys, pet, crew, get friend() { return crew.find(f => f.linked) || crew[1]; }, get friendPet() { return this.friend.companion; }, bodyOf, nameOf, lookOf, duel, race, cable, chart, get camera() { return { swing, tilt, panX, panZ }; }, liners, topAt, scene, planes, surface, cranes, setTarget, get path() { return path; }, ferry, train: trains[0], get trainD() { return trains[0].d; }, get conductor() { return trains[0].conductor; }, setTrain: f => { trains[0].d = f * trackLength; trains[1].d = along(trains[0].d + trackLength / 2); }, get player() { return player; }, inSea, ground, wagons: trains[0].wagons, get hour() { return hour; }, setTime: h => { hour = h; }, fleet, ethan, solids, onRoad };
 })();

@@ -56,6 +56,8 @@ const SFX = (() => {
     bump(force) { noise(.18, 220, .25 + force * .5); tone(90, .15, { type: 'sine', vol: .3, to: 45 }); },
     door() { noise(.09, 900, .35); tone(180, .08, { type: 'sine', vol: .2 }); },
     step() { noise(.05, 1400, .12); },
+    rocket(vol) { tone(420, .8, { type: 'sine', vol: .05 * vol, to: 1500 }); },
+    firework(vol) { noise(.7, 90, .8 * vol); noise(.35, 420, .35 * vol); for (const when of [.45, .6, .7, .85, 1]) noise(.07, 2600, .1 * vol, when); },
     splash(force) { noise(.45, 900, .15 + force * .3); noise(.7, 2200, .08 + force * .14, .08); },
     paddle() { noise(.22, 800, .1); },
     horn(kind) {
