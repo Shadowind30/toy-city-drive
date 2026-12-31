@@ -263,14 +263,14 @@
     if ((bellIn -= dt) <= 0 && near > 0) { bellIn = .42; SFX.bell(near); }
   }
 
-  // all ten cars and the motorbikes sit on their spots; the chosen one is driven, the rest are parked
-  const fleet = CARS.list.map(info => {
+  // all ten cars and the motorbikes sit on their spots; the chosen one is driven, the rest are parked. After them come the race cars in the pit
+  const fleet = [...CARS.list, ...CARS.racers].map((info, n) => {
     const mesh = CARS.make(info);
     mesh.scale.setScalar(CAR);
     scene.add(mesh);
-    const [px, py, deg] = info.spot;
+    const [px, py, deg] = info.spot || MOUNTAIN.pit(n - CARS.list.length);
     const home = { x: MAP.wx(px), z: MAP.wz(py), yaw: Math.PI - deg * Math.PI / 180 };
-    return { info, mesh, home, x: home.x, y: 0, z: home.z, yaw: home.yaw, v: 0, steer: 0 };
+    return { info, racer: !!info.racer, mesh, home, x: home.x, y: 0, z: home.z, yaw: home.yaw, v: 0, steer: 0 };
   });
   // sit on the ground, leaning with the slope
   const place = c => {
@@ -649,14 +649,14 @@
   const endsOf = car => ENDS.map(e => [car.x + Math.sin(car.yaw) * e, car.z + Math.cos(car.yaw) * e]);
   function drive(car, dt) {
     if (hazards.held) { car.v = 0; place(car); return; }   // stuck behind a rock until that gives way
-    const i = car.info, max = i.speed * PACE * (onRoad(car.x, car.z) || inTunnel(car.x, car.z, car.y) || onDeck(car.x, car.z, car.y) ? 1 : i.rough || .5);
+    const i = starChase.playing ? { ...CARS.EVEN, bike: car.info.bike } : car.info, max = i.speed * PACE * (onRoad(car.x, car.z) || inTunnel(car.x, car.z, car.y) || onDeck(car.x, car.z, car.y) ? 1 : i.rough || .5);
     const before = car.v;
     if (keys.up) car.v += i.accel * PACE * (car.v < 0 ? 2.5 : 1) * dt;
-    else if (keys.down) car.v -= i.accel * PACE * (car.v > 0 ? 2.5 : .7) * dt;
-    else car.v -= Math.sign(car.v) * Math.min(Math.abs(car.v), 14 * dt);
+    else if (keys.down) car.v -= i.accel * PACE * (car.v > 0 ? i.brake || 2.5 : .7) * dt;
+    else car.v -= Math.sign(car.v) * Math.min(Math.abs(car.v), 14 * (i.coast || 1) * dt);
     if (car.v > max) car.v = Math.max(max, car.v - 50 * dt);
     car.v = Math.max(car.v, -max * .4);
-    if (keys.up || keys.down || Math.abs(car.v) > .5) car.v -= (car.slope || 0) * 12 * dt;
+    if (keys.up || keys.down || Math.abs(car.v) > .5) car.v -= (car.slope || 0) * 12 * (i.climb ?? 1) * dt;
     // on oil neither the engine nor the brakes do much
     if (car.slick > 0) { car.slick -= dt; car.v = before + (car.v - before) * .15; }
     const want = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
@@ -678,7 +678,7 @@
     const hit = collide(car);
     if (hit && !car.touching && Math.abs(car.v) > 6) SFX.bump(Math.min(1, Math.abs(car.v) / 40));
     car.touching = hit;
-    if (hit) car.v *= Math.exp(-dt * 8); else if (car.rubbing) car.v *= Math.exp(-dt * .5);
+    if (hit) car.v *= Math.exp(-dt * (i.heavy ? 3 : 8)); else if (car.rubbing) car.v *= Math.exp(-dt * .5);
     // the barriers of the race course: scraping along them costs speed, running straight into them more
     const rail = !inTunnel(car.x, car.z, car.y) && MOUNTAIN.barrier(car.x * 10 + MAP.W / 2, car.z * 10 + MAP.H / 2, i.bike ? 13 : 22);
     if (rail) {
@@ -752,7 +752,7 @@
   let rivals = store.get('rivals') === null ? 2 : Math.max(0, Math.min(3, +store.get('rivals') || 0)), level = [0, 1, 2].includes(+store.get('level')) && store.get('level') !== null ? +store.get('level') : 1, cpuIn = 0;
   const racing = () => duel.phase === 'count' || duel.phase === 'run';
   const atMeet = o => !!o && Math.hypot(o.x - MAP.wx(MOUNTAIN.meet.x), o.z - MAP.wz(MOUNTAIN.meet.y)) < MOUNTAIN.meet.r / 10;
-  const parked = q => fleet.includes(q) && atMeet(q);
+  const parked = q => fleet.includes(q) && !q.racer && atMeet(q);
   // the friends who are ready at the meeting point
   const gathered = () => crew.filter(f => f.here && !NET.quietOf(f.seat) && parked(f.ride));
   const alone = () => !NET.on && !duel.live && !starChase.live && parked(player);
@@ -761,8 +761,20 @@
 
   const inUse = q => q === player || taken(q);
   // who: the seats of those racing, in the order of the grid
+  const racerOf = seat => fleet[CARS.list.length + seat], toPit = q => putAt(q, [q.home.x, 0, q.home.z, q.home.yaw]);
+  // out of the race car again and back into one's own, which has been waiting at the meeting point
+  function giveBack() {
+    const { own, racer } = duel; duel.own = duel.racer = null;
+    if (!own) return;
+    if (player === racer) {
+      player.v = 0;
+      if (taken(own)) { stepOut(own); player = ethan; ethan.mesh.visible = true; } else { player = own; own.v = own.steer = 0; place(own); }
+      snap = true; updateDoor();
+    }
+    toPit(racer);
+  }
   function startDuel(id, laps, left, cars, lv, who) {
-    tidyUp();
+    giveBack(); tidyUp();
     const order = who.indexOf(NET.me), inIt = order >= 0 && fleet.includes(player);
     Object.assign(duel, { phase: inIt ? 'count' : 'idle', live: true, id, laps, go: performance.now() + left * 1000, total: 0, mine: 0, shown: false, said: '', repeat: 0, versus: NET.on, over: false, order, who, cars, level: lv,
       foes: who.filter(n => n !== NET.me && crew[n].linked).map(n => ({ seat: n, order: who.indexOf(n), name: nameOf(crew[n]), time: 0, gone: false, at: -1 })) });
@@ -775,6 +787,8 @@
     cpu.start(cars.map(n => fleet[n]).filter(q => q && !inUse(q)), lv, grid.slice(who.length));
     if (!inIt) { if (order >= 0) NET.send({ t: 'race', s: 'quit', id }); return; }
     $('result').hidden = true; closeChart(); clearKeys(); stopLap();
+    // everybody races in the same sort of car: seat by seat, one of those from the pit
+    player.v = 0; duel.own = player; player = duel.racer = racerOf(NET.me);
     toTrack(...grid[order]);
     duel.along = MOUNTAIN.lap(player.x * 10 + MAP.W / 2, player.z * 10 + MAP.H / 2);
     duel.total = duel.along - 1;
@@ -790,8 +804,8 @@
     if (NET.on && !NET.hosting) { if (bothReady()) NET.send({ t: 'race', s: 'ask', laps, cpu: count, level: lv }, 0); return; }
     const who = [...(parked(player) ? [NET.me] : []), ...gathered().map(f => f.seat)];
     if (!solo && (!NET.on || duel.live || starChase.live || who.length < 2 || !who.includes(from))) return;
-    // any cars that nobody is using, but no bikes, which would have no rider
-    const free = fleet.filter(q => !q.info.bike && !inUse(q)).map(q => fleet.indexOf(q)).sort(() => Math.random() - .5);
+    // the race cars that are not kept for a player
+    const free = fleet.filter(q => q.racer && !inUse(q)).map(q => fleet.indexOf(q)).filter(n => n >= CARS.list.length + NET.SEATS).sort(() => Math.random() - .5);
     startDuel(1 + Math.floor(Math.random() * 1e9), laps, COUNTDOWN, free.slice(0, solo ? Math.max(1, count) : count), lv, who);
   }
   // nobody is racing any more
@@ -878,6 +892,7 @@
   function runDuel(dt) {
     const now = performance.now();
     if (racing() && !fleet.includes(player)) quitDuel();
+    if (duel.own && (duel.phase === 'idle' || player !== duel.racer)) giveBack();
     if (duel.live && duel.versus && NET.hosting && now < duel.go && now > duel.repeat) {
       duel.repeat = now + 200;
       NET.send({ t: 'race', s: 'go', id: duel.id, laps: duel.laps, cars: duel.cars, level: duel.level, who: duel.who, left: +((duel.go - now) / 1000).toFixed(4) });
@@ -927,7 +942,7 @@
     $('duel').hidden = !here;
     if (here) {
       const ready = bothReady() || alone(), there = gathered();
-      write('duelSays', I18N.t('duelPlace') + '\n' + (player === ethan ? I18N.t('duelOnFoot') : duel.live ? I18N.t('duelBusy') : !NET.on ? I18N.t('duelAlone')
+      write('duelSays', I18N.t('duelPlace') + '\n' + I18N.t('raceCar') + '\n' + (player === ethan ? I18N.t('duelOnFoot') : duel.live ? I18N.t('duelBusy') : !NET.on ? I18N.t('duelAlone')
         : ['✅ ' + I18N.t('you'), ...crew.filter(f => f.linked).map(f => there.includes(f) ? '✅ ' + nameOf(f) : I18N.t('duelWait', { name: nameOf(f) }))].join('\n')));
       $('duelStart').hidden = $('duelRivals').hidden = !ready;
       write('rivalCount', I18N.t('rivals', { n: NET.on ? rivals : Math.max(1, rivals) })); write('rivalLevel', I18N.t('level' + level));
@@ -1054,14 +1069,14 @@
   // ---------- riding along ----------
   // The first one in a car or on a bike drives; friends who get on after that are passengers, until the driver leaves
   // and the first of them has the wheel. A car takes everybody, a bike two.
-  let pillion = null;
+  let pillion = null, hostSeat = -1;
   const driverOf = q => crew.find(f => f.here && f.ride === q), aboard = q => crew.filter(f => f.here && f.aboard === q);
   const taken = q => !!q && (!!driverOf(q) || aboard(q).length > 0);
   const full = q => !!q && !!q.info.bike && aboard(q).length + !!driverOf(q) > 1;
   const hostOf = q => driverOf(q) || aboard(q)[0];
   function board(q) {
     const f = hostOf(q);
-    pillion = q; player = ethan; ethan.mesh.visible = false; follow();
+    pillion = q; hostSeat = f ? f.seat : -1; player = ethan; ethan.mesh.visible = false; follow();
     clearKeys(); $('reset').hidden = true; $('flight').hidden = true; snap = true;
     hint(I18N.t('passengerCar', { name: f ? nameOf(f) : '…' }));
   }
@@ -1069,6 +1084,10 @@
   function ridePillion() {
     if (isLiner(pillion)) return rideLiner();
     if (isRide(pillion)) return rideAlong();
+    // whoever drives gets into a race car, or out of one again: their passengers go with them
+    const host = driverOf(pillion) || crew.find(f => f.here && f.seat === hostSeat);
+    if (host) { hostSeat = host.seat; if (host.ride && host.ride !== pillion && fleet.includes(host.ride) && (host.ride.racer || pillion.racer)) { pillion = host.ride; snap = true; return follow(); } }
+    if (pillion.racer && !driverOf(pillion)) { const q = pillion; pillion = null; stepOut(q); $('reset').hidden = false; snap = true; return; }
     const before = aboard(pillion).filter(f => f.seat < NET.me && !NET.quietOf(f.seat));
     if (driverOf(pillion)) {
       // two got on the back of a bike at the same moment
@@ -1201,7 +1220,7 @@
     const carrier = transit.ride(ethan); if (carrier || transit.below(ethan)) return carrier;
     const halt = transit.onPlatform(ethan); const stood = halt >= 0 && trains.find(q => transit.trainAt(q.d, q.v) === halt); if (stood) return stood;
     let best = null, gap = RAD + BODY + 1.6;
-    for (const c of fleet) if (Math.abs(c.y - ethan.y) < 4 && !(driverOf(c) && Math.abs(c.v) > 4) && !(c.rival && starChase.live) && !full(c)) for (const e of ENDS) {
+    for (const c of fleet) if (Math.abs(c.y - ethan.y) < 4 && !(driverOf(c) && Math.abs(c.v) > 4) && !(c.rival && starChase.live) && !c.racer && !full(c)) for (const e of ENDS) {
       const d = Math.hypot(ethan.x - c.x - Math.sin(c.yaw) * e, ethan.z - c.z - Math.cos(c.yaw) * e);
       if (d < gap) { gap = d; best = c; }
     }
@@ -1541,7 +1560,7 @@
   $('clear').onclick = $('chartClear').onclick = () => setTarget(null);
   $('mute').onclick = () => { SFX.toggle(); $('mute').textContent = SFX.muted ? '🔇' : '🔊'; };
   $('mute').textContent = SFX.muted ? '🔇' : '🔊';
-  $('horn').onclick = () => { if (isTrain(player)) SFX.whistle(); else if (player && player !== ethan) { SFX.horn(); NET.send({ t: 'horn' }); } };
+  $('horn').onclick = () => { if (isTrain(player)) SFX.whistle(); else if (player && player !== ethan) { SFX.horn(player.info.kind); NET.send({ t: 'horn' }); } };
 
   // ---------- the map screen: a flat map to look around and pick a destination on ----------
   const chart = { open: false, cx: 0, cy: 0, k: .1 }, sheet = $('chart'), paper = $('chartPaper');
@@ -1708,7 +1727,7 @@
 
   function friendGone(f) {
     // their car stays where it was last seen
-    if (f.ride && f.ride !== player) putAt(f.ride, f.ride.plane ? [f.ride.home.x, 0, f.ride.home.z, f.ride.home.yaw] : poseOf(f.ride));
+    if (f.ride && f.ride !== player) putAt(f.ride, f.ride.plane || f.ride.racer ? [f.ride.home.x, 0, f.ride.home.z, f.ride.home.yaw] : poseOf(f.ride));
     Object.assign(f, NOBODY, { linked: false });
     ferry.follow(f.seat, null); cranes.follow(f.seat, null);
     dress(); showCrew();
@@ -1722,12 +1741,12 @@
       if (f.here) f.write(nameOf(f));
     }
     for (const [key, m] of wardrobe) if (!key.startsWith('me')) m.visible = seen.has(m);
-    [...$('cars').children].forEach((b, n) => b.classList.toggle('shared', n < fleet.length && taken(fleet[n])));
+    [...$('cars').children].forEach((b, n) => b.classList.toggle('shared', n < CARS.list.length && taken(fleet[n])));
   }
   function hearFriend(m, from) {
     const f = crew[from];
     if (!f) return;
-    if (m.t === 'horn') { if (f.here && player && Math.hypot(player.x - f.x, player.z - f.z) < 90) SFX.horn(); return; }
+    if (m.t === 'horn') { if (f.here && player && Math.hypot(player.x - f.x, player.z - f.z) < 90) SFX.horn(f.ride && f.ride.info.kind); return; }
     if (m.t === 'park') { const q = vehicle(m.n), d = q && driverOf(q); if (q && q !== player && (!d || d === f) && sound(m.p, 4)) putAt(q, m.p); return; }
     if (m.t === 'city') {   // where the host's cars and planes stand
       if (from === 0 && Array.isArray(m.all)) m.all.forEach((p, n) => { const q = vehicle(n); if (q && q !== player && sound(p, 4)) putAt(q, p); });
@@ -1767,6 +1786,7 @@
       if (ride.plane || ride === digger || ride.moto || ride.jet) { player = null; choose(); say('carTaken'); }
     }
     const carried = here && !ride && (m.c === 't' || m.c === 'c' || m.c === 'a' || (m.c === 'p' && fleet.includes(vehicle(m.q)))) ? m.c : '', on = carried === 'p' ? vehicle(m.q) : carried === 'a' ? carriers[m.l] || carriers[0] : null;
+    if (f.ride && f.ride.racer && f.ride !== ride && f.ride !== player && !f.ride.rival) toPit(f.ride);
     const wore = f.who, fresh = !f.here || f.ride !== ride || f.aboard !== on, changed = fresh || wore !== m.w || f.carried !== carried;
     Object.assign(f, { linked: true, here, walking: here && !ride && !carried, ride, aboard: on, carried, train: m.tr === 1 ? 1 : 0, drives: carried === 't' && m.d === 1, who: m.w, pet: PETS.list[m.b] ? m.b : -1 });
     if (here) {
@@ -1917,11 +1937,11 @@
     snap = true;
   }
   function start(n) {
-    const shared = n < fleet.length && taken(fleet[n]);
+    const count = CARS.list.length, shared = n < count && taken(fleet[n]);
     if (shared && full(fleet[n])) return say('bikeFull');
-    if (n < fleet.length) player = fleet[n];
+    if (n < count) player = fleet[n];
     else {
-      const free = planes.slice(n === fleet.length ? 0 : 2, n === fleet.length ? 2 : 4).find(q => !driverOf(q));
+      const free = planes.slice(n === count ? 0 : 2, n === count ? 2 : 4).find(q => !driverOf(q));
       if (!free) return say('carTaken');
       player = free; park(player); told = false; air.atYard(player) || hint(I18N.t(player.heli ? 'howToHover' : 'howToFly'));
     }
@@ -1996,7 +2016,11 @@
       const m = CARS.make(info); s.add(m); r.render(s, cam); s.remove(m);
       const b = document.createElement('button'), img = new Image(), name = document.createElement('span');
       img.src = r.domElement.toDataURL(); img.alt = ''; name.textContent = info.name;
-      b.append(img, name); b.onclick = () => pickRide(n); $('cars').append(b);
+      const best = document.createElement('em'), bars = document.createElement('div'); best.textContent = info.icon + ' ' + I18N.t('best_' + info.kind); bars.className = 'stats';
+      for (const [icon, key, v] of [['🏁', 'statSpeed', (info.speed - 25) / 33], ['⚡', 'statAccel', info.accel / 38], ['↩️', 'statTurn', (info.turn - 1.2) / 2.3], ['🌲', 'statRough', info.rough]]) {
+        const i = document.createElement('i'), bar = document.createElement('b'); bar.style.setProperty('--v', Math.round(Math.max(.08, Math.min(1, v)) * 100) + '%'); i.append(icon, bar); i.title = I18N.t(key); bars.append(i);
+      }
+      b.append(img, name, best, bars); b.onclick = () => pickRide(n); $('cars').append(b);
     });
     [[AIRPORTS.plane(0xd8483c), 'plane'], [AIRPORTS.helicopter(0xf2b020), 'heli']].forEach(([m, key], k) => {
       s.add(m); r.render(s, cam); s.remove(m);

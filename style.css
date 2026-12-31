@@ -170,3 +170,7 @@ button{font:inherit;font-weight:800;border:0;cursor:pointer;color:#23304a;backgr
 #sprint[hidden]{display:none}
 #sprint.on{background:linear-gradient(#ffcf33,#ffcf33) padding-box,linear-gradient(90deg,#35b85a var(--left,100%),#14233a55 var(--left,100%)) border-box}
 #sprint.tired{background:linear-gradient(#d5d9deb8,#d5d9deb8) padding-box,linear-gradient(90deg,#e0362c var(--left,100%),#14233a55 var(--left,100%)) border-box}
+#cars em{font-style:normal;font-size:11px;font-weight:600;opacity:.75;margin-top:2px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:3px 8px;width:100%;padding:5px 8px 0;box-sizing:border-box}
+.stats i{display:flex;align-items:center;gap:4px;font-style:normal;font-size:10px;line-height:1}
+.stats b{flex:1;height:5px;border-radius:3px;background:linear-gradient(90deg,#35b85a var(--v),#14233a22 var(--v))}

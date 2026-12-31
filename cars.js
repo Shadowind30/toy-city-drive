@@ -1,22 +1,44 @@
 // The ten cars and the four motorbikes. spot = [rug x, rug y, heading in degrees clockwise from north].
 const CARS = (() => {
   const list = [
-    { name: 'White Comet',   kind: 'concept', body: 0xf2f4f6, trim: 0x1f9a6a, spot: [900,366,40],   speed: 46, accel: 26, turn: 2.3 },
-    { name: 'Orange Bus',    kind: 'bus',     body: 0xf08434, trim: 0xf6f2ea, spot: [428,1003,62],  speed: 32, accel: 16, turn: 1.9 },
-    { name: 'Red Ranger',    kind: 'suv',     body: 0xd8362c, trim: 0xf4f4f4, spot: [1168,1010,-8], speed: 38, accel: 22, turn: 2.2 },
-    { name: 'Blue Flame',    kind: 'racer',   body: 0x2255c8, trim: 0xf07a20, spot: [670,1562,2],   speed: 47, accel: 27, turn: 2.4 },
-    { name: 'Silver Ghost',  kind: 'coupe',   body: 0xd5d9de, trim: 0x8b93a0, spot: [725,1552,0],   speed: 42, accel: 24, turn: 2.3 },
-    { name: 'Black Patrol',  kind: 'sedan',   body: 0x1c1d24, trim: 0xd8362c, spot: [812,1538,2],   speed: 42, accel: 24, turn: 2.2 },
-    { name: 'Mustard Hauler',kind: 'truck',   body: 0xd99a22, trim: 0x8a8f99, spot: [1272,1678,14], speed: 36, accel: 19, turn: 2.0 },
-    { name: 'Green Sprint',  kind: 'sports',  body: 0x35c43a, trim: 0x17301c, spot: [1352,1704,11], speed: 45, accel: 26, turn: 2.4 },
-    { name: 'Blue Bolt',     kind: 'bubble',  body: 0x1c43b0, trim: 0x25c3d8, spot: [1452,1731,6],  speed: 44, accel: 27, turn: 2.6 },
-    { name: 'Yellow Wasp',   kind: 'racer',   body: 0xf2cc1c, trim: 0x22232a, spot: [1545,1746,2],  speed: 47, accel: 25, turn: 2.3 },
-    // `rough` is how much of its speed a bike keeps off the road (cars keep half)
-    { name: 'Mint Scooter',  kind: 'scooter', bike: true, body: 0x7fd6bd, trim: 0xfff4de, spot: [960,346,40],   speed: 33, accel: 20, turn: 2.8 },
-    { name: 'Street Rocket', kind: 'street',  bike: true, body: 0xd8262c, trim: 0xf4f4f4, spot: [768,1548,2],   speed: 50, accel: 32, turn: 2.4 },
-    { name: 'Iron Cruiser',  kind: 'cruiser', bike: true, body: 0x23232b, trim: 0xe08a2a, spot: [860,1545,0],   speed: 42, accel: 23, turn: 2.1 },
-    { name: 'Mud Hopper',    kind: 'cross',   bike: true, rough: .85, body: 0x3fae3a, trim: 0xf6f23a, spot: [1108,1030,-8], speed: 40, accel: 29, turn: 2.7 },
+    { name: 'White Comet',   kind: 'concept', body: 0xf2f4f6, trim: 0x1f9a6a, spot: [900,366,40] },
+    { name: 'Orange Bus',    kind: 'bus',     body: 0xf08434, trim: 0xf6f2ea, spot: [428,1003,62] },
+    { name: 'Red Ranger',    kind: 'suv',     body: 0xd8362c, trim: 0xf4f4f4, spot: [1168,1010,-8] },
+    { name: 'Blue Flame',    kind: 'racer',   body: 0x2255c8, trim: 0xf07a20, spot: [670,1562,2] },
+    { name: 'Silver Ghost',  kind: 'coupe',   body: 0xd5d9de, trim: 0x8b93a0, spot: [725,1552,0] },
+    { name: 'Black Patrol',  kind: 'sedan',   body: 0x1c1d24, trim: 0xd8362c, spot: [812,1538,2] },
+    { name: 'Mustard Hauler',kind: 'truck',   body: 0xd99a22, trim: 0x8a8f99, spot: [1272,1678,14] },
+    { name: 'Green Sprint',  kind: 'sports',  body: 0x35c43a, trim: 0x17301c, spot: [1352,1704,11] },
+    { name: 'Blue Bolt',     kind: 'bubble',  body: 0x1c43b0, trim: 0x25c3d8, spot: [1452,1731,6] },
+    { name: 'Yellow Wasp',   kind: 'racer',   body: 0xf2cc1c, trim: 0x22232a, spot: [1545,1746,2] },
+    { name: 'Mint Scooter',  kind: 'scooter', bike: true, body: 0x7fd6bd, trim: 0xfff4de, spot: [960,346,40] },
+    { name: 'Street Rocket', kind: 'street',  bike: true, body: 0xd8262c, trim: 0xf4f4f4, spot: [768,1548,2] },
+    { name: 'Iron Cruiser',  kind: 'cruiser', bike: true, body: 0x23232b, trim: 0xe08a2a, spot: [860,1545,0] },
+    { name: 'Mud Hopper',    kind: 'cross',   bike: true, body: 0x3fae3a, trim: 0xf6f23a, spot: [1108,1030,-8] },
   ];
+
+  // What each type is good at. rough: how much of its speed it keeps off the road; climb: how much a hill slows it; brake:
+  // how hard it stops; coast: how soon it stops by itself; heavy: a bump hardly slows it. icon: its best side.
+  const TYPES = {
+    concept: { speed: 47, accel: 38, turn: 2.3, rough: .45, icon: '⚡' },
+    bus:     { speed: 32, accel: 12, turn: 1.7, rough: .45, brake: 2, heavy: true, icon: '🐘' },
+    suv:     { speed: 40, accel: 21, turn: 2.2, rough: .9, climb: .3, icon: '🌲' },
+    racer:   { speed: 56, accel: 29, turn: 2.4, rough: .3, icon: '🚀' },
+    coupe:   { speed: 45, accel: 25, turn: 2.6, rough: .45, brake: 4.5, icon: '🛑' },
+    sedan:   { speed: 48, accel: 26, turn: 2.4, rough: .6, icon: '🚨' },
+    truck:   { speed: 36, accel: 15, turn: 1.9, rough: .8, climb: 0, heavy: true, icon: '💪' },
+    sports:  { speed: 51, accel: 33, turn: 2.6, rough: .4, icon: '✨' },
+    bubble:  { speed: 41, accel: 27, turn: 3.3, rough: .5, icon: '🌀' },
+    scooter: { speed: 33, accel: 22, turn: 3.5, rough: .5, icon: '🌀' },
+    street:  { speed: 58, accel: 36, turn: 2.3, rough: .25, icon: '🚀' },
+    cruiser: { speed: 44, accel: 21, turn: 2.1, rough: .55, coast: .3, icon: '😎' },
+    cross:   { speed: 40, accel: 30, turn: 2.9, rough: 1, climb: .4, icon: '🌲' },
+  };
+  for (const car of list) Object.assign(car, TYPES[car.kind]);
+  // The cars of the mountain race differ in nothing but their colour. In a star chase, too, everybody drives with these.
+  const EVEN = { speed: 46, accel: 26, turn: 2.4, rough: .5 };
+  const racers = [['Red', 0xe0362c, 0xffffff], ['Blue', 0x2464d8, 0xffd24a], ['Yellow', 0xf6c81c, 0x22232a], ['Green', 0x2fa84a, 0xffffff], ['Purple', 0x8a4ad0, 0xffd24a], ['White', 0xf4f4f4, 0xe0362c], ['Orange', 0xf5822a, 0x22232a]]
+    .map(([name, body, trim]) => ({ name: name + ' Racer', kind: 'racer', racer: true, body, trim, ...EVEN }));
 
   // Side outlines as [forward, up] points; the car is about 9 long and faces +z.
   const SHAPES = {
@@ -184,5 +206,5 @@ const CARS = (() => {
     return g;
   }
 
-  return { list, make };
+  return { list, racers, EVEN, make };
 })();

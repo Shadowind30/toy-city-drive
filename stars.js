@@ -119,7 +119,7 @@ const STARS = (() => {
       if (live() || g.racing()) return;
       const who = g.yard();
       if (!who.includes(from)) return;
-      const free = fleet.filter(q => !q.info.bike && !g.inUse(q)).map(q => fleet.indexOf(q)).sort(() => Math.random() - .5).slice(0, count);
+      const free = fleet.filter(q => !q.info.bike && !q.racer && !g.inUse(q)).map(q => fleet.indexOf(q)).sort(() => Math.random() - .5).slice(0, count);
       who.push(...free.map(n => n + BOT));
       if (who.length < 2) return;
       own = true; level = lv; missed = 0;

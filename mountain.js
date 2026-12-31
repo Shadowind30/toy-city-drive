@@ -102,6 +102,9 @@ const MOUNTAIN = (() => {
   const OUT = 156 * Math.PI / 180, from = r => [CX + Math.cos(OUT) * r, CY + Math.sin(OUT) * r];
   const meet = { x: from(3040)[0], y: from(3040)[1], r: 150 };
 
+  // the pit beside it, where the seven race cars stand: [x, y, heading]
+  const pit = n => [meet.x - 135 + n * 45, meet.y + 232, 0];
+
   // ---------- roads ----------
   const smooth = (list, every) => list.filter((_, i) => i % every === 0).map(p => [p.x, p.y]);
   const circuit = { w: ROAD, p: [...smooth(track, 5), [track[0].x, track[0].y]] };
@@ -217,7 +220,10 @@ const MOUNTAIN = (() => {
     ctx.fillStyle = '#f4f4f4';
     for (let n = 0; n < 8; n++) at(-4 - n * 4, n % 2 ? 28 : -28, () => { ctx.fillRect(-20, 0, 40, 4); ctx.fillRect(-20, -22, 4, 24); ctx.fillRect(16, -22, 4, 24); });
     // the meeting point: a chequered rim and a bay for each player
-    ctx.save(); ctx.translate(meet.x, meet.y); ctx.rotate(OUT);
+    ctx.save(); ctx.translate(meet.x, meet.y);
+    ctx.fillStyle = '#54576a'; ctx.fillRect(-170, 182, 340, 100); ctx.fillStyle = '#f4f4f4'; for (let n = 0; n <= 7; n++) ctx.fillRect(-160 + n * 45, 192, 4, 80);
+    for (let i = 0; i < 34; i++) for (const k of [0, 1]) { ctx.fillStyle = (i + k) % 2 ? '#17171b' : '#f4f4f4'; ctx.fillRect(-170 + i * 10, 282 + k * 8, 10, 8); }
+    ctx.rotate(OUT);
     ctx.beginPath(); ctx.arc(0, 0, meet.r - 4, 0, 7); ctx.fillStyle = '#54576a'; ctx.fill();
     for (const [r, shift] of [[meet.r - 10, 0], [meet.r - 22, 1]]) for (let i = 0; i < 60; i++) {
       ctx.beginPath(); ctx.arc(0, 0, r, i * Math.PI / 30, (i + 1) * Math.PI / 30);
@@ -345,5 +351,5 @@ const MOUNTAIN = (() => {
     for (const a of [.4, 1.3, 3.6, 5.5]) { const x = CX + Math.cos(a) * (FOOT + 320), y = CY + Math.sin(a) * (FOOT + 320); house(x, y, 0x8a5b43, 0xa85a48, 7, 6, 4); }
   }
 
-  return { CX, CY, FOOT, HIGH, ROOF, HALF, MOUTH, roads, tunnel, height, cliff, ROAD, LAP: LENGTH / 10, barrier, lap, lane, path, spot, meet, inTunnel, covered, carve, paint, paintTrack, build };
+  return { CX, CY, FOOT, HIGH, ROOF, HALF, MOUTH, roads, tunnel, height, cliff, ROAD, LAP: LENGTH / 10, barrier, lap, lane, path, spot, meet, pit, inTunnel, covered, carve, paint, paintTrack, build };
 })();
