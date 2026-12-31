@@ -55,7 +55,7 @@ const CROSSINGS = (() => {
           put(g, box(.8, 1, .7), dark, 0, .5, 0);
           for (const tilt of [-1, 1]) put(g, box(2.2, .3, .08), white, 0, 4.1, .22).rotation.z = tilt * .6;
           put(g, box(1.5, .55, .12), dark, 0, 3, .2);
-          for (const x of [-.42, .42]) { const l = put(g, new THREE.CylinderGeometry(.2, .2, .12, 12), off, x, 3, .3); l.rotation.x = Math.PI / 2; side.lamps.push(l); }
+          for (const x of [-.42, .42]) { const l = put(g, new THREE.CylinderGeometry(.2, .2, .12, 12), off, x, 3, .3); l.rotation.x = Math.PI / 2; l.userData.moves = true; side.lamps.push(l); }
           // the arm, as far as the middle of the road
           const arm = new THREE.Group(), reach = c.half + .8 + wider;
           arm.position.set(px, y + POST, pz); arm.rotation.y = Math.atan2(oz, -ox); scene.add(arm);

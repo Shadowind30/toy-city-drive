@@ -167,6 +167,7 @@ button{font:inherit;font-weight:800;border:0;cursor:pointer;color:#23304a;backgr
 #batUps{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
 #batUps button{min-height:52px;padding:4px 6px;font-size:13px;line-height:1.35;white-space:pre-line}
 :is(#batUps button,#batChange):disabled{opacity:.5}
+#batOut{display:flex;gap:6px;justify-content:flex-end}#batLeave{min-width:44px;min-height:44px;padding:0;font-size:15px}#batStart #batAway{flex:none;padding:0 16px;background:#e8ecf2;font-size:14px}
 #batQuit.glow{background:#5be36f}
 #swing{position:fixed;right:calc(14px + env(safe-area-inset-right));bottom:calc(168px + env(safe-area-inset-bottom));width:92px;height:92px;padding:0;border-radius:50%;font-size:46px;line-height:1;background:#ffcf33;touch-action:none}
 #swing[hidden],#batFt[hidden]{display:none}
@@ -176,7 +177,7 @@ button{font:inherit;font-weight:800;border:0;cursor:pointer;color:#23304a;backgr
 #batWord{margin:0 0 6px;font-size:12px;line-height:1.35;color:#8fd3ff;white-space:pre-line}
 #batHud:not([hidden]) ~ #keysHelp#keysHelp{display:none}   /* nothing over home plate */
 /* on a phone held sideways the box is wide and low, so that it stays clear of the button under it */
-@media (max-height:560px){#batHud:not([hidden]){display:grid;grid-template-columns:auto auto;column-gap:10px;align-items:center;max-width:290px}#batScore{grid-column:1;margin:0;font-size:11px;line-height:1.15}#batWord{grid-column:1;margin:0;font-size:11px;line-height:1.15}#batQuit{grid-column:2;grid-row:2/4}}
+@media (max-height:560px){#batHud:not([hidden]){display:grid;grid-template-columns:auto auto;column-gap:10px;align-items:center;max-width:350px}#batScore{grid-column:1;margin:0;font-size:11px;line-height:1.15}#batWord{grid-column:1;margin:0;font-size:11px;line-height:1.15}#batOut{grid-column:2;grid-row:2/4}}
 @media (max-height:560px){#swing{bottom:calc(98px + env(safe-area-inset-bottom));width:80px;height:80px}#batShow{top:12%}#batFt{font-size:44px}}
 /* very low screens: a smaller button in the same place, and only one's own record in the box */
 @media (max-height:350px){#swing{width:66px;height:66px;font-size:34px}#batScore{height:1.15em;overflow:hidden}}

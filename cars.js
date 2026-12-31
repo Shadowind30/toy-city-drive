@@ -118,7 +118,7 @@ const CARS = (() => {
       }
     }
     g.userData = { wheels, front, seats: SEATS };
-    return g;
+    return FUSE.group(g);
   }
 
   function make(car) {
@@ -203,7 +203,7 @@ const CARS = (() => {
       wheels.push(spin); if (z > 0) front.push(pivot);
     }
     g.userData = { wheels, front };
-    return g;
+    return FUSE.group(g);
   }
 
   return { list, racers, EVEN, make };

@@ -76,24 +76,25 @@ const DIGGER = (() => {
     // ---------- the fence, with a gap that only somebody on foot fits through ----------
     const mats = new Map(), mat = c => mats.get(c) || mats.set(c, new THREE.MeshLambertMaterial({ color: c })).get(c);
     const part = (parent, g, color, x, y, z) => { const m = new THREE.Mesh(g, mat(color)); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; parent.add(m); return m; };
+    const still = new THREE.Group(); scene.add(still);
     const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
     const solids = [], out = 1, gate = { x: left - out, z: top + 5.5 };
     const fence = (ax, az, bx, bz) => {
       const n = Math.round(Math.hypot(bx - ax, bz - az) / 2.4), turn = Math.atan2(bx - ax, bz - az), piece = Math.hypot(bx - ax, bz - az) / n;
       for (let i = 0; i < n; i++) {
         const x = ax + (bx - ax) * (i + .5) / n, z = az + (bz - az) * (i + .5) / n;
-        for (const y of [.75, 1.45]) part(scene, box(.14, .42, piece), (i + (y > 1)) % 2 ? 0xd8483c : 0xf4f2ea, x, y, z).rotation.y = turn;
+        for (const y of [.75, 1.45]) part(still, box(.14, .42, piece), (i + (y > 1)) % 2 ? 0xd8483c : 0xf4f2ea, x, y, z).rotation.y = turn;
       }
-      for (let i = 0; i <= n; i++) part(scene, box(.26, 1.8, .26), 0x55586a, ax + (bx - ax) * i / n, .9, az + (bz - az) * i / n);
+      for (let i = 0; i <= n; i++) part(still, box(.26, 1.8, .26), 0x55586a, ax + (bx - ax) * i / n, .9, az + (bz - az) * i / n);
       const m = Math.ceil(n * piece / .9);
       for (let i = 0; i <= m; i++) solids.push({ x: ax + (bx - ax) * i / m, z: az + (bz - az) * i / m, r: .3 });
     };
     fence(left - out, top - out, right + out, top - out); fence(right + out, top - out, right + out, bottom + out); fence(right + out, bottom + out, left - out, bottom + out);
     fence(left - out, bottom + out, left - out, gate.z + .9); fence(left - out, gate.z - .9, left - out, top - out);
     // the sign at the gap
-    for (const s of [-.8, .8]) part(scene, box(.16, 3, .16), 0x55586a, gate.x - .3, 1.5, gate.z - 3 + s);
-    const board = part(scene, box(.14, 1.6, 2.1), 0xffcf33, gate.x - .35, 2.7, gate.z - 3);
-    part(scene, box(.1, .9, .16), 0x23232e, board.position.x - .1, 2.6, gate.z - 3.2).rotation.x = .7; part(scene, box(.1, .5, .62), 0x23232e, board.position.x - .1, 2.95, gate.z - 2.85).rotation.x = .7;
+    for (const s of [-.8, .8]) part(still, box(.16, 3, .16), 0x55586a, gate.x - .3, 1.5, gate.z - 3 + s);
+    const board = part(still, box(.14, 1.6, 2.1), 0xffcf33, gate.x - .35, 2.7, gate.z - 3);
+    part(still, box(.1, .9, .16), 0x23232e, board.position.x - .1, 2.6, gate.z - 3.2).rotation.x = .7; part(still, box(.1, .5, .62), 0x23232e, board.position.x - .1, 2.95, gate.z - 2.85).rotation.x = .7;
 
     // ---------- the machine ----------
     const mesh = new THREE.Group(); mesh.scale.setScalar(CAR); scene.add(mesh);

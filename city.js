@@ -190,7 +190,7 @@ const CITY = (() => {
     for (let i = 0; i < 8; i++) {
       const a = i * Math.PI / 4, spoke = new THREE.Mesh(box(26, .3, .3), paintMat(0xf2f0ea));
       spoke.rotation.z = a; if (i < 4) wheel.add(spoke);
-      const seat = new THREE.Mesh(box(2.6, 2, 2), paintMat([0xf2c94c, 0x3a7ac0, 0x4a9a68, 0x9a5ac0][i % 4]));
+      const seat = new THREE.Mesh(box(2.6, 2, 2), paintMat([0xf2c94c, 0x3a7ac0, 0x4a9a68, 0x9a5ac0][i % 4])); seat.userData.moves = true;   // hangs upright
       seat.position.set(Math.cos(a) * 13, Math.sin(a) * 13, 0); wheel.add(seat); seats.push(seat);
     }
     for (const side of [-1, 1]) add(box(.8, 18, .8), 0x8a8f99, wx(1100) + side * 4, 8, wz(2450) + 1.6).rotation.z = side * .25;

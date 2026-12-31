@@ -143,7 +143,7 @@ const BASEBALL = (() => {
     const arm = new THREE.Group(); arm.position.set(.8, 1.8, 0); robot.add(arm); part(new THREE.CylinderGeometry(.13, .13, 1.2, 8), 0x8f929e, 0, .55, 0, arm); part(new THREE.SphereGeometry(.24, 10, 8), 0xffcf33, 0, 1.15, 0, arm);
     robot.scale.setScalar(1.3); const robot3 = out(new THREE.Vector3(0, 0, MOUND + .9)); robot.position.set(0, 0, MOUND + .9); robot.rotation.y = Math.PI; park.add(robot);
 
-    const stitched = () => { const o = new THREE.Group(); o.add(new THREE.Mesh(new THREE.SphereGeometry(.2, 18, 14), mat(0xffffff))); for (const s of [-1, 1]) { const m = new THREE.Mesh(new THREE.TorusGeometry(.17, .014, 6, 20), mat(0xe0362c)); m.position.x = s * .1; m.rotation.y = Math.PI / 2; o.add(m); } return o; };
+    const stitched = () => { const o = new THREE.Group(); o.add(new THREE.Mesh(new THREE.SphereGeometry(.2, 18, 14), mat(0xffffff))); for (const s of [-1, 1]) { const m = new THREE.Mesh(new THREE.TorusGeometry(.17, .014, 6, 20), mat(0xe0362c)); m.position.x = s * .1; m.rotation.y = Math.PI / 2; o.add(m); } return FUSE.group(o); };
     const ball = stitched(); ball.visible = false; ball.traverse(o => { o.castShadow = true; o.userData.always = true; }); scene.add(ball);
     const bat = new THREE.Group(), wood = mat(0xc98d52); { const m = new THREE.Mesh(new THREE.CylinderGeometry(.11, .05, 1.5, 12), wood); m.position.y = .85; m.castShadow = true; bat.add(m); } bat.visible = false; park.add(bat);
     const BATS = [0xc98d52, 0x8a5a3c, 0xb8c0ca, 0x2f6fd0, 0xe0362c, 0xb48aff, 0xffcf33, 0x5be3ff];
@@ -169,6 +169,11 @@ const BASEBALL = (() => {
     // a million feet wins and ends the game: the next one starts from nothing
     function finish() { const feet = num(won); quit(); g.result(t('batWon'), t('batWonText', { feet })); }
     function quit() { if (!on) return; if (hit && !landed) land(); on = false; party = -1; won = 0; ball.visible = bat.visible = false; dirty = true; g.free(); showAll(); }
+    // off the plate: a few steps behind it, where nothing stands, looking away from the field
+    function leave() {
+      quit(); const free = p => g.solids.every(s => s.r ? Math.hypot(p.x - s.x, p.z - s.z) > s.r + 1 : Math.abs(p.x - s.x) > s.hx + 1 || Math.abs(p.z - s.z) > s.hz + 1);
+      const spots = [0, .5, -.5, 1, -1, 1.5, -1.5].map(a => out({ x: Math.sin(a) * (HOME.r + 1.8), z: -Math.cos(a) * (HOME.r + 1.8), yaw: FACE + Math.PI + a })); g.away(spots.find(free) || spots[0]);
+    }
     function strike() {
       if (!on || phase !== 'fly' || swung >= 0) return;
       const off = clock - pitch.time, r = swing(me.lv, off, aim.x - pitch.x, aim.y - pitch.y); if (clock < .15) return;   // hardly thrown yet
@@ -387,7 +392,7 @@ const BASEBALL = (() => {
     }
     score();
     return {
-      update, drive, camera, post, bounce, landAt, send, reach, start, quit, strike, hear, change, buy, point, drag, me, ball, get playing() { return on; }, get batting() { return on && phase !== 'hit'; }, get party() { return party; }, get flown() { return hit ? whole(hit) : 0; },
+      update, drive, camera, post, bounce, landAt, send, reach, start, quit, leave, strike, hear, change, buy, point, drag, me, ball, get playing() { return on; }, get batting() { return on && phase !== 'hit'; }, get party() { return party; }, get flown() { return hit ? whole(hit) : 0; },
       get phase() { return phase; }, get pitch() { return pitch; }, get aim() { return aim; }, set aim(v) { aim = v; }, get clock() { return clock; }, set clock(v) { clock = v; }, get hit() { return hit; }, get landed() { return landed; }, refresh() { dirty = true; },
     };
   }

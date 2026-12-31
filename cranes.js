@@ -35,8 +35,8 @@ const CRANES = (() => {
       part(jib, .9, .9, REACH + 3, 0xf2b020, 0, 1.6, (REACH + 3) / 2);
       part(jib, .9, .9, 5, 0xf2b020, 0, 1.6, -2.5);
       part(jib, 2.2, 1.8, 2, 0x55555f, 0, 1.2, -5);                    // counterweight
-      const cable = part(jib, .18, 1, .18, 0x222229, 0, 0, REACH);
-      const hook = part(jib, 1.2, .6, 1.2, 0x222229, 0, 0, REACH);
+      const cable = part(jib, .18, 1, .18, 0x222229, 0, 0, REACH); cable.userData.moves = true;
+      const hook = part(jib, 1.2, .6, 1.2, 0x222229, 0, 0, REACH); hook.userData.moves = true;
       const load = new THREE.Group(); scene.add(load);
       part(load, 3.4, 1.8, 2, [0xd8483c, 0x4a9a68, 0xe0a030, 0x9a5ac0, 0x3a7ac0, 0xe0218a][i], 0, 0, 0);
 

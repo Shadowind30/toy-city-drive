@@ -117,28 +117,19 @@ const MAP = (() => {
   }
 
   // ---------- 3D scenery ----------
-  // one mesh per material instead of one per part keeps phones fast
+  // one mesh per kind of material and per square of 160 units, instead of one per part, keeps phones fast
   function merge(group, scene) {
     group.updateMatrixWorld(true);
-    const byMat = new Map(), at = new THREE.Vector3();
+    const lots = new Map(), at = new THREE.Vector3();
     group.traverse(o => {
       if (!o.isMesh) return;
-      const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
-      g.applyMatrix4(o.matrixWorld);
       if (Array.isArray(o.material)) throw new Error('scenery takes one material per part');
-      o.getWorldPosition(at);
-      const key = o.material.uuid + ':' + Math.floor(at.x / 160) + ':' + Math.floor(at.z / 160);
-      (byMat.get(key) || byMat.set(key, { material: o.material, parts: [] }).get(key)).parts.push(g);
+      o.getWorldPosition(at); const bare = FUSE.plain(o.material), material = bare ? FUSE.coloured(o.material) : o.material;
+      const key = material.uuid + ':' + Math.floor(at.x / 160) + ':' + Math.floor(at.z / 160);
+      (lots.get(key) || lots.set(key, { material, bare, parts: [] }).get(key)).parts.push([o.geometry, o.matrixWorld, o.material]); if (window.FUSED && bare) window.FUSED.push(o);
     });
-    for (const { material, parts } of byMat.values()) {
-      const geo = new THREE.BufferGeometry();
-      for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2]]) {
-        const all = new Float32Array(parts.reduce((n, g) => n + g.attributes.position.count * size, 0));
-        let at = 0;
-        for (const g of parts) { if (g.attributes[name]) all.set(g.attributes[name].array, at); at += g.attributes.position.count * size; }
-        geo.setAttribute(name, new THREE.BufferAttribute(all, size));
-      }
-      const mesh = new THREE.Mesh(geo, material);
+    for (const { material, bare, parts } of lots.values()) {
+      const mesh = new THREE.Mesh(FUSE.weld(parts, bare, !bare), material);
       mesh.castShadow = true; mesh.receiveShadow = true; scene.add(mesh);
     }
   }
@@ -332,7 +323,7 @@ const MAP = (() => {
 
     const kit = {
       add, box, cyl, cone, ball, circle, house, tree, pine, solids, wx, wz, scene: world,
-      glowMat: m => { extraGlow.push(m); return m; },
+      glowMat: m => { m.userData.live = true; extraGlow.push(m); return m; },
       animate: f => animations.push(f),
     };
     CITY.build(kit);
@@ -342,10 +333,10 @@ const MAP = (() => {
     COUNTRY.build(kit);
     WEST.build(kit);
     RIVER.build(kit);
-    merge(scene, world);
-
     // materials that light up after dark: windows and the lighthouse lantern
-    return { solids, animations, glow: [0xdff0ff, 0x4a6f9a, 0xfff3b0].map(mat).concat(extraGlow) };
+    const glow = [0xdff0ff, 0x4a6f9a, 0xfff3b0].map(mat).concat(extraGlow); for (const m of glow) m.userData.live = true;
+    merge(scene, world);
+    return { solids, animations, glow };
   }
 
   return { W, H, wx, wz, paint, mask, build, railCurve, roads, merge };

@@ -6,9 +6,11 @@
   };
 
   let renderer;
-  try { renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true }); }
+  try { renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' }); }
   catch { LOADING.failed(I18N.t('noGl')); return; }
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  let sharp = Math.min(devicePixelRatio, 2); renderer.setPixelRatio(sharp);
+  // the paintings of the land are thrown away once the graphics chip has them, so should it lose them the game starts again, where one was
+  $('view').addEventListener('webglcontextrestored', () => location.reload());
   renderer.shadowMap.enabled = true;
 
   const scene = new THREE.Scene();
@@ -38,7 +40,7 @@
     const paint = canvas.getContext('2d');
     paint.scale(canvas.width / w, canvas.height / h); paint.translate(-x0, -y0); MAP.paint(paint);
     const texture = new THREE.CanvasTexture(canvas);
-    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.colorSpace = THREE.SRGBColorSpace; texture.onUpdate = () => { canvas.width = canvas.height = 1; };   // many megabytes less to keep
     texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
     const sheet = new THREE.PlaneGeometry(w / 10, h / 10, Math.round(w / 20), Math.round(h / 20));
     const cx = MAP.wx((x0 + x1) / 2), cz = MAP.wz((y0 + y1) / 2), points = sheet.attributes.position;
@@ -1112,9 +1114,10 @@
     place(p) { Object.assign(ethan, { x: p.x, y: 0, z: p.z, yaw: p.yaw, swing: 0 }); placeEthan(); return ethan.mesh; },
     // both arms forward and the hands together, as round a bat; without x they hang as before
     arms(m, x) { ETHAN.pose(m, 0); const { arms, hand, shoulder } = m.userData; arms.forEach((a, i) => { const side = i ? 1 : -1; a.userData.hang ??= a.rotation.z; if (x !== undefined) a.rotation.x = x; a.rotation.z = x === undefined ? a.userData.hang : -side * Math.asin((shoulder - .09) / hand); }); },
+    away(p) { Object.assign(ethan, { x: p.x, z: p.z, yaw: p.yaw }); placeEthan(); snap = true; },
     free() { ethan.yaw = BASEBALL.FACE; placeEthan(); this.arms(ethan.mesh); clearKeys(); snap = true; },
   });
-  $('batGo').textContent = I18N.t('batGo'); $('batGo').onclick = () => park1.start(); $('batChange').onclick = () => park1.change(); $('batQuit').onclick = () => park1.quit();
+  $('batGo').textContent = I18N.t('batGo'); $('batGo').onclick = () => park1.start(); $('batChange').onclick = () => park1.change(); $('batQuit').onclick = () => park1.quit(); $('batLeave').onclick = $('batAway').onclick = () => park1.leave();
   BASEBALL.UPS.forEach((u, i) => { $('batUp' + i).onclick = () => park1.buy(i); });
   $('swing').addEventListener('pointerdown', e => { e.preventDefault(); park1.strike(); });
   addEventListener('keydown', e => { if (e.code === 'Space' && park1.playing) { e.preventDefault(); if (!e.repeat) park1.strike(); } });
@@ -1179,7 +1182,7 @@
   const wardrobe = new Map();
   function walker(seat, n, look) {
     const key = [seat, n, look].join('/');
-    if (!wardrobe.has(key)) { const m = ETHAN.make(ETHAN.people[n], look); m.scale.setScalar(MAN * ETHAN.people[n].tall); m.visible = false; scene.add(m); wardrobe.set(key, m); }
+    if (!wardrobe.has(key)) { const m = FUSE.group(ETHAN.make(ETHAN.people[n], look)); m.scale.setScalar(MAN * ETHAN.people[n].tall); m.visible = false; scene.add(m); wardrobe.set(key, m); }
     return wardrobe.get(key);
   }
   let picked = 0;
@@ -2211,9 +2214,17 @@
 
   // behind the menu the camera circles the city
   let prev = performance.now(), spin = 0, frames = 0;
+  // everything is in its place now: what will not move by itself becomes one piece
+  for (const o of [...scene.children]) if (o.visible && !o.isMesh && !o.isLight && !o.userData.whole) FUSE.group(o);
   const weather = WEATHER.make(scene, sun, hemi);   // after the city has been measured, or the clouds would count as buildings
+  // a device that cannot keep up for some seconds gets a slightly less sharp picture, in steps, never below one dot per point
+  let pace = 1 / 60, slowFor = 0;
+  const easeOff = real => {
+    if (sharp <= 1 || real > .9 || frames < 2) return; pace += (real - pace) * .03; slowFor = pace > 1 / 27 ? slowFor + real : 0;
+    if (slowFor > 3) { sharp = Math.max(1, sharp - .34); renderer.setPixelRatio(sharp); pace = 1 / 60; slowFor = 0; }
+  };
   renderer.setAnimationLoop(now => {
-    const real = Math.max(0, Math.min(1, (now - prev) / 1000)), dt = Math.min(.05, real); prev = now;
+    const real = Math.max(0, Math.min(1, (now - prev) / 1000)), dt = Math.min(.05, real); prev = now; easeOff(real);
     // the clock follows real time even when frames are slow
     passTime(real / 60);
     if ((saveIn -= real) < 0) { saveIn = 2; store.set('time', hour.toFixed(3)); store.set('day', String(day)); saveSpot(); }
@@ -2302,5 +2313,5 @@
   // keeps the game installable and playable offline (not possible from a file:// page)
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
-  window.toycity = { detail, baseball: park1, fireworks, fair, rooms, traffic, get stamina() { return stamina; }, set stamina(v) { stamina = v; }, weather, get day() { return day; }, set day(d) { day = d; }, transit, trains, get byHand() { return trains.some(q => q.byHand); }, volcano, site, moto, soccer, air, jets, chase: starChase, get hour() { return hour; }, set hour(h) { hour = h; }, get ticket() { return ticket; }, cpu, crossings, get pillion() { return pillion; }, hazards, keys, pet, crew, get friend() { return crew.find(f => f.linked) || crew[1]; }, get friendPet() { return this.friend.companion; }, bodyOf, nameOf, lookOf, duel, race, cable, chart, get camera() { return { swing, tilt, panX, panZ }; }, liners, topAt, scene, planes, surface, cranes, setTarget, get path() { return path; }, ferry, train: trains[0], get trainD() { return trains[0].d; }, get conductor() { return trains[0].conductor; }, setTrain: f => { trains[0].d = f * trackLength; trains[1].d = along(trains[0].d + trackLength / 2); }, get player() { return player; }, inSea, ground, wagons: trains[0].wagons, get hour() { return hour; }, setTime: h => { hour = h; }, fleet, ethan, solids, onRoad };
+  window.toycity = { detail, get sharp() { return sharp; }, baseball: park1, fireworks, fair, rooms, traffic, get stamina() { return stamina; }, set stamina(v) { stamina = v; }, weather, get day() { return day; }, set day(d) { day = d; }, transit, trains, get byHand() { return trains.some(q => q.byHand); }, volcano, site, moto, soccer, air, jets, chase: starChase, get hour() { return hour; }, set hour(h) { hour = h; }, get ticket() { return ticket; }, cpu, crossings, get pillion() { return pillion; }, hazards, keys, pet, crew, get friend() { return crew.find(f => f.linked) || crew[1]; }, get friendPet() { return this.friend.companion; }, bodyOf, nameOf, lookOf, duel, race, cable, chart, get camera() { return { swing, tilt, panX, panZ }; }, liners, topAt, scene, planes, surface, cranes, setTarget, get path() { return path; }, ferry, train: trains[0], get trainD() { return trains[0].d; }, get conductor() { return trains[0].conductor; }, setTrain: f => { trains[0].d = f * trackLength; trains[1].d = along(trains[0].d + trackLength / 2); }, get player() { return player; }, inSea, ground, wagons: trains[0].wagons, get hour() { return hour; }, setTime: h => { hour = h; }, fleet, ethan, solids, onRoad };
 })();

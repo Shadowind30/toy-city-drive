@@ -126,7 +126,7 @@ const VOLCANO = (() => {
       const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(index);
       group.add(new THREE.Mesh(geo, hot));
     }
-    const lake = new THREE.Mesh(new THREE.CircleGeometry(RIM / 10 - 1, 30), hot); lake.rotation.x = -Math.PI / 2; group.add(lake);
+    const lake = new THREE.Mesh(new THREE.CircleGeometry(RIM / 10 - 1, 30), hot); lake.rotation.x = -Math.PI / 2; lake.userData.moves = true; group.add(lake);
 
     // glowing rocks thrown up from the crater; each flies the same arc again and again
     const ROCKS = 110, rocks = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshBasicMaterial({ color: 0xffffff }), ROCKS);
@@ -147,7 +147,7 @@ const VOLCANO = (() => {
     const eyes = [-1, 1].map(side => {
       const o = new THREE.Group(), ball = new THREE.SphereGeometry(2.6, 22, 16); o.position.x = side * 3.1; face.add(o);
       o.add(new THREE.Mesh(ball, white)); const p = new THREE.Mesh(new THREE.SphereGeometry(1.15, 16, 12), black); o.add(p);
-      const l = new THREE.Mesh(new THREE.SphereGeometry(2.75, 22, 12, 0, Math.PI * 2, 0, Math.PI / 2), lid); o.add(l); return { p, l };
+      const l = new THREE.Mesh(new THREE.SphereGeometry(2.75, 22, 12, 0, Math.PI * 2, 0, Math.PI / 2), lid); o.add(l); p.userData.moves = l.userData.moves = true; return { p, l };
     });
     face.visible = false; group.add(face);
     const puffMat = new THREE.MeshLambertMaterial({ color: 0xe9e4e2, transparent: true, opacity: .75, depthWrite: false }), BITS = 90, clouds = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), puffMat, BITS);

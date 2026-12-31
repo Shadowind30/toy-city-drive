@@ -57,7 +57,7 @@ const PETS = (() => {
     put(new THREE.TorusGeometry(cr, .07, 8, 20), collar, 0, cy, cz).rotation.x = Math.PI / 2 + .5;
     put(ball(.09), mat(0xf4c84a), 0, cy - cr * .75, cz + cr * .95);   // its tag
     g.userData = { legs, head, tail, dog: kind.dog };
-    return g;
+    return FUSE.group(g);
   }
 
   // what a catcher wears: helmet and cage, chest protector, shin guards and a mitt

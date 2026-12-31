@@ -66,7 +66,7 @@ const FOOTBALL = (() => {
     const mat = (color, more) => new THREE.MeshLambertMaterial({ color, ...more });
     const ball = new THREE.Group(); ball.add(new THREE.Mesh(new THREE.IcosahedronGeometry(BALL, 2), mat(0xffffff)));
     for (const v of new THREE.IcosahedronGeometry(BALL * .93, 0).attributes.position.array.reduce((o, c, i) => { i % 3 ? o[o.length - 1].push(c) : o.push([c]); return o; }, [])) { const d = new THREE.Mesh(new THREE.SphereGeometry(BALL * .26, 8, 6), mat(0x1c1d24)); d.position.set(...v); ball.add(d); }
-    ball.traverse(o => { o.castShadow = true; }); scene.add(ball);
+    ball.traverse(o => { o.castShadow = true; }); FUSE.group(ball); scene.add(ball);
     const aim = new THREE.Group(); for (const [r, w, color] of [[.55, .1, 0xffcf33], [.12, .12, 0xe0218a]]) aim.add(new THREE.Mesh(new THREE.RingGeometry(r - w, r, 24), new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, depthTest: false }))); aim.rotation.y = Math.PI / 2; aim.renderOrder = 9; aim.visible = false; scene.add(aim);
 
     let st = NONE, own = false, until = 0, repeat = 0, flew = 0, showed = 0, target = { u: 0, y: 1.2 }, power = -1, held = false, sent = -1, dive = null, told = -1, botAt = 0, level = 1, called = 0, said = '', bots = [], was = {};
