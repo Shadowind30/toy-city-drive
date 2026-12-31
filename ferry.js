@@ -1,4 +1,4 @@
-// The sea round the island, its five docks and the ferries. Positions are "rug pixels" (10 px = 1 world unit).
+// The sea round the island, its six docks and the ferries. Positions are "rug pixels" (10 px = 1 world unit).
 const PORTS = (() => {
   CITY.bounds = { x0: -4200, y0: -5900, x1: 12200, y1: 4900 };
 
@@ -15,6 +15,7 @@ const PORTS = (() => {
     { berth: [11650,0], shore: [11470,0], heading: [-1,0] },    // the mountain
     { berth: [3800,3180], shore: [3800,3020], heading: [0,-1] },  // desert
     { berth: [900,2950], shore: [900,2790], heading: [0,-1] },    // south beach
+    { berth: [-4430,1100], shore: [-4590,1100], heading: [-1,0] }, // carnival island
   ];
   // open-water points between each dock and the next
   const lanes = [
@@ -22,7 +23,8 @@ const PORTS = (() => {
     [[1150,-4250],[1500,-4720],[3000,-4820],[4300,-5250],[5600,-5550],[7900,-5450],[9250,-4600],[11200,-2900],[11900,-1200]],
     [[11900,1200],[11200,2900],[10300,4300],[10150,5700],[9300,6950],[7500,7300],[5900,6800],[5150,5500],[4900,4300],[4500,3500]],
     [[3950,4000],[3700,4550],[2500,4650],[1100,4500],[950,3600]],
-    [[0,2900],[-1500,3150],[-3000,2900],[-3650,2000]],
+    [[0,2900],[-1500,3150],[-3000,2950],[-3850,2450],[-4000,1700]],
+    [[-4200,700],[-3850,500],[-3600,640]],
   ];
 
   CITY.piers.splice(1, 1, [-3360,863,370,75]);

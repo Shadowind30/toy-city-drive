@@ -36,7 +36,13 @@ north. The land changes gradually on the way, through tundra and savanna.
 it, pinch or use ＋ － to zoom, and tap anywhere for a pink route along the roads (✖ cancels it). Anchors are docks and
 planes are airports. Whatever you drive holds still while the map is open.
 
-**Ferries:** the land is an island with five docks. Drive or walk to the end of a pier and tap **Sail to …**
+**Carnival Island:** west of the city, over the high red bridge (it starts at the west road), by ferry or by plane: it has an
+airstrip, with a pink plane beside it. Walk up to a ride and tap its round button (`E`). The **big wheel** 🎡 stops for each
+cabin, and you get off when yours is down again. The **roller coaster** 🎢 has two trains; the line at the bottom counts down to the next one.
+The two **water slides** 🛝 end in the pool. In the **go-karts** 🏎 your best lap is kept, and in the **bumper cars** 💥 your bumps are counted.
+Friends can ride along with you: everybody sees the same trains, cabins and cars. `↻` takes you off any ride at once.
+
+**Ferries:** the main island has five docks and Carnival Island one. Drive or walk to the end of a pier and tap **Sail to …**
 (`F`): the ship takes you, and your car, to the next dock on its own.
 
 **Roads:** highways with two lanes each way and a green strip link the city, the snow, the farms, the desert, the race
@@ -163,7 +169,7 @@ Android / desktop Chrome: browser menu → Install app (or Add to Home screen). 
 
 ## Files
 
-`map.js` the original rug, `weather.js` the weather, sun, moon and clouds, `city.js` the districts around it, `country.js` the countryside, `volcano.js` the volcanic land, `stars.js` the star chase, `motocross.js` the motocross course and its bikes, `football.js` the football ground and penalties, `airrace.js` the plane races, `jetski.js` the jet skis and their races, `transit.js` the train platforms, buses and subway, `interiors.js` the rooms inside buildings, `roads.js` the kinds of road, their lines, junctions and traffic lights, `traffic.js` the traffic, `digger.js` the digging ground and its excavator, `ferry.js` the coastline, docks and ferries, `net.js` the connection between the devices, `nav.js` minimap and routes, `sfx.js` sounds, `airports.js` the airports and plane model, `mountain.js` the mountain and its race course, `westside.js` the western districts and cable car, `river.js` the river and bridges, `cranes.js` the dock cranes, `viaduct.js` the elevated highway and rail, `cars.js` the ten cars and four motorbikes, `pets.js` the pets, `crossings.js` the barriers at the level crossings, `rivals.js` the computer's drivers, `hazards.js` the oil and rocks of a race, `ethan.js` the walking characters, `daynight.js` the clock and lighting, `game.js` driving, cameras and menus.
+`map.js` the original rug, `weather.js` the weather, sun, moon and clouds, `city.js` the districts around it, `country.js` the countryside, `volcano.js` the volcanic land, `carnival.js` Carnival Island and its rides, `stars.js` the star chase, `motocross.js` the motocross course and its bikes, `football.js` the football ground and penalties, `airrace.js` the plane races, `jetski.js` the jet skis and their races, `transit.js` the train platforms, buses and subway, `interiors.js` the rooms inside buildings, `roads.js` the kinds of road, their lines, junctions and traffic lights, `traffic.js` the traffic, `digger.js` the digging ground and its excavator, `ferry.js` the coastline, docks and ferries, `net.js` the connection between the devices, `nav.js` minimap and routes, `sfx.js` sounds, `airports.js` the airports and plane model, `mountain.js` the mountain and its race course, `westside.js` the western districts and cable car, `river.js` the river and bridges, `cranes.js` the dock cranes, `viaduct.js` the elevated highway and rail, `cars.js` the ten cars and four motorbikes, `pets.js` the pets, `crossings.js` the barriers at the level crossings, `rivals.js` the computer's drivers, `hazards.js` the oil and rocks of a race, `ethan.js` the walking characters, `daynight.js` the clock and lighting, `game.js` driving, cameras and menus.
 3D rendering by [three.js](https://threejs.org) r160 (MIT), vendored in `vendor/` along with PeerJS and qrcode-generator (both MIT).
 
 `sw.js` lists the files saved for offline play; add new files there.

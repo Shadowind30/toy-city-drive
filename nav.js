@@ -5,7 +5,7 @@ const NAV = (() => {
   const nodes = [];
   function network() {
     const grid = new Map();
-    MAP.roads.concat({ w: 110, p: VIADUCT.line, raised: true }, { w: 110, p: MOUNTAIN.tunnel, raised: true }).forEach((road, id) => {
+    MAP.roads.concat(...[VIADUCT.line, ...VIADUCT.more].map(p => ({ w: 110, p, raised: true })), { w: 110, p: MOUNTAIN.tunnel, raised: true }).forEach((road, id) => {
       // the same smoothed curve the road is painted with
       const p = road.p, path = new THREE.Path();
       path.moveTo(...p[0]);
@@ -83,7 +83,7 @@ const NAV = (() => {
     picture.width = (b.x1 - b.x0) * SCALE; picture.height = (b.y1 - b.y0) * SCALE;
     const g = picture.getContext('2d');
     g.scale(SCALE, SCALE); g.translate(-b.x0, -b.y0); MAP.paint(g);
-    g.beginPath(); VIADUCT.line.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y));
+    g.beginPath(); for (const l of [VIADUCT.line, ...VIADUCT.more]) l.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y));
     g.strokeStyle = '#5b5e70'; g.lineWidth = 110; g.stroke();
     g.beginPath(); MOUNTAIN.tunnel.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y));
     g.strokeStyle = '#4a4d5a'; g.lineWidth = 80; g.setLineDash([120, 80]); g.stroke();

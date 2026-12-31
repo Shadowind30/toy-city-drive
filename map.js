@@ -74,7 +74,7 @@ const MAP = (() => {
     for (const r of roads) stroke(ctx, r.p, r.w, '#9598a8');
     for (const r of roads) if (r.quiet && r.w > 60) stroke(ctx, r.p, 6, '#e8e8ee', [30, 36]);
     ROADS.paint(ctx);
-    MOUNTAIN.paintTrack(ctx); STARS.paint(ctx); MOTO.paint(ctx); AIRRACE.paint(ctx);
+    MOUNTAIN.paintTrack(ctx); STARS.paint(ctx); MOTO.paint(ctx); AIRRACE.paint(ctx); CARNIVAL.paint(ctx);
 
     // railway, drawn over the roads as level crossings
     const track = railCurve().getPoints(500).map(v => [v.x, v.z]);
@@ -113,6 +113,7 @@ const MAP = (() => {
     for (const [x, y, w, h] of CITY.piers) { ctx.fillStyle = '#000'; ctx.fillRect(x, y, w, h); }
     poly(ctx, lot, '#f00');
     for (const r of roads) stroke(ctx, r.p, r.w + 12, '#f00');
+    CARNIVAL.mask(ctx);
   }
 
   // ---------- 3D scenery ----------

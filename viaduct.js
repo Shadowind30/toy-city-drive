@@ -115,5 +115,6 @@ const VIADUCT = (() => {
   const line = [];
   for (let px = road.from; px <= road.to; px += 50) line.push([px, roadY(px)]);
 
-  return { deck, over, roadHeight, railHeight, build, line };
+  const more = [];   // raised roads elsewhere, as lines
+  return { more, deck, over, roadHeight, railHeight, build, line };
 })();

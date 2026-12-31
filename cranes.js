@@ -38,7 +38,7 @@ const CRANES = (() => {
       const cable = part(jib, .18, 1, .18, 0x222229, 0, 0, REACH);
       const hook = part(jib, 1.2, .6, 1.2, 0x222229, 0, 0, REACH);
       const load = new THREE.Group(); scene.add(load);
-      part(load, 3.4, 1.8, 2, [0xd8483c, 0x4a9a68, 0xe0a030, 0x9a5ac0, 0x3a7ac0][i], 0, 0, 0);
+      part(load, 3.4, 1.8, 2, [0xd8483c, 0x4a9a68, 0xe0a030, 0x9a5ac0, 0x3a7ac0, 0xe0218a][i], 0, 0, 0);
 
       return { x, z, spot, angle: toBarge, height: UP, toBarge, toPier, toStack, jib, cable, hook, load, clock: i * 2.7 };
     });

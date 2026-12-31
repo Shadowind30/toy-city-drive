@@ -36,7 +36,7 @@ button{font:inherit;font-weight:800;border:0;cursor:pointer;color:#23304a;backgr
 #acts button:disabled{opacity:.6}
 #acts span,#kick span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #acts i,#kick i{font-style:normal}
-#acts #stairs,#acts #toy,#acts #sail,#acts #ticket,#acts #dig{background:#8fd3ff}
+#acts #stairs,#acts #toy,#acts #fun,#acts #sail,#acts #ticket,#acts #dig{background:#8fd3ff}
 #acts #level{background:#fff}#acts #lift{background:#ffa45c}#acts #cable,#acts #cableBack{background:#c9f0a8}
 /* a cable car has to say where it goes, and a ticket when the plane comes */
 #acts #cable span,#acts #cableBack span,#acts #ticket span{width:auto;height:auto;overflow:visible;clip-path:none;right:68px;top:16px;padding:6px 10px;border-radius:10px;background:#14233ad9;color:#fff;font-size:13px;font-weight:700}
@@ -172,6 +172,7 @@ button{font:inherit;font-weight:800;border:0;cursor:pointer;color:#23304a;backgr
 #air:not([hidden]) ~ #flight{display:none}
 #board{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--dock) + 124px + env(safe-area-inset-bottom));margin:0;padding:8px 14px;border-radius:12px;background:#14233ad9;color:#fff;font-size:15px;font-weight:700;white-space:nowrap;pointer-events:none;font-variant-numeric:tabular-nums}
 #mini[hidden]{display:none}
+#hud.along #steer,#hud.along #pedals{display:none}   /* on a ride that goes by itself */
 #toy{background:#ffcf33}
 /* the ring round the runner is the breath that is left */
 #sprint{position:fixed;right:calc(14px + env(safe-area-inset-right));bottom:calc(104px + env(safe-area-inset-bottom));width:74px;height:66px;padding:0;border-radius:20px;font-size:30px;background:linear-gradient(#ffffffd9,#ffffffd9) padding-box,linear-gradient(90deg,#35b85a var(--left,100%),#14233a55 var(--left,100%)) border-box;border:6px solid transparent}

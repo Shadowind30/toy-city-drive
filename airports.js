@@ -20,12 +20,13 @@ const AIRPORTS = (() => {
     CITY.roads.push({ quiet: 1, w: 150, p: [[x0,y],[x1,y]] }, { quiet: 1, w: 260, p: [[p0,py],[p1,py]] }, { quiet: 1, w: 110, p: [[p0 + 40,py],[p0 + 40,y]] });
   }
 
+  const strips = [];   // landing strips elsewhere: only the ground they take up
   const SAFE = 58; // clear of the towers and mountains
-  const inside = (px, py, room = 0) => list.some(({ area: [x0, y0, x1, y1] }) => px > x0 - room && px < x1 + room && py > y0 - room && py < y1 + room);
+  const inside = (px, py, room = 0) => [...list.map(a => a.area), ...strips].some(([x0, y0, x1, y1]) => px > x0 - room && px < x1 + room && py > y0 - room && py < y1 + room);
   // the lowest a plane may fly above a spot: nothing at an airport, sloping up to SAFE away from it
   const floor = (x, z) => {
     const px = x * 10 + MAP.W / 2, py = z * 10 + MAP.H / 2;
-    const away = Math.min(...list.map(({ area: [x0, y0, x1, y1] }) => Math.hypot(Math.max(x0 - px, 0, px - x1), Math.max(y0 - py, 0, py - y1))));
+    const away = Math.min(...[...list.map(a => a.area), ...strips].map(([x0, y0, x1, y1]) => Math.hypot(Math.max(x0 - px, 0, px - x1), Math.max(y0 - py, 0, py - y1))));
     return Math.min(SAFE, away / 10 * .6);
   };
 
@@ -251,5 +252,5 @@ const AIRPORTS = (() => {
     return craft;
   }
 
-  return { list, get desks() { return desks(); }, inside, floor, build, plane, helicopter, airliner, flights, planeHomes, heliHomes, SAFE };
+  return { strips, list, get desks() { return desks(); }, inside, floor, build, plane, helicopter, airliner, flights, planeHomes, heliHomes, SAFE };
 })();
