@@ -29,7 +29,17 @@ button{font:inherit;font-weight:800;border:0;cursor:pointer;color:#23304a;backgr
 #steer button.on,#pedals button.on{background:#ffcf33;transform:translateY(3px)}
 @media (max-width:370px){#steer,#pedals{gap:8px}#steer button,#pedals button{width:64px;height:64px}}
 #hint{position:fixed;left:16px;right:16px;max-width:420px;margin:0 auto;padding:12px 14px;border-radius:14px;background:#14233ae6;color:#fff;font-size:14px;text-align:center}
-#door,#stairs,#toy,#sail,#ticket,#dig,#level,#lift,#cable,#cableBack{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--dock) + env(safe-area-inset-bottom));min-height:52px;padding:0 20px;font-size:16px;white-space:nowrap;background:#ffcf33}
+/* what can be done right here: round buttons with a picture, over the pedals, so that the middle stays clear. The words are there for screen readers */
+#acts{position:fixed;right:calc(98px + env(safe-area-inset-right));bottom:calc(104px + env(safe-area-inset-bottom));display:flex;flex-direction:column-reverse;gap:10px;align-items:flex-end;pointer-events:none}
+#acts button{position:relative;width:60px;height:60px;padding:0;border-radius:50%;font-size:28px;line-height:1;background:#ffcf33;pointer-events:auto;touch-action:manipulation}
+#acts button[hidden]{display:none}
+#acts button:disabled{opacity:.6}
+#acts span,#kick span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#acts i,#kick i{font-style:normal}
+#acts #stairs,#acts #toy,#acts #sail,#acts #ticket,#acts #dig{background:#8fd3ff}
+#acts #level{background:#fff}#acts #lift{background:#ffa45c}#acts #cable,#acts #cableBack{background:#c9f0a8}
+/* a cable car has to say where it goes, and a ticket when the plane comes */
+#acts #cable span,#acts #cableBack span,#acts #ticket span{width:auto;height:auto;overflow:visible;clip-path:none;right:68px;top:16px;padding:6px 10px;border-radius:10px;background:#14233ad9;color:#fff;font-size:13px;font-weight:700}
 #top button{white-space:nowrap}
 #top #clock{padding:0 10px;background:#14233ab3;color:#fff;font-size:15px;box-shadow:none;font-variant-numeric:tabular-nums;touch-action:manipulation}
 #top #more{font-size:20px;padding:0}
@@ -38,7 +48,6 @@ button{font:inherit;font-weight:800;border:0;cursor:pointer;color:#23304a;backgr
 #top #extras button{display:flex;align-items:center;gap:12px;padding:0 12px;text-align:left;white-space:normal;line-height:1.15;touch-action:manipulation}
 #top #extras button:not(#cam)::after{content:attr(aria-label);font-size:14px}
 #top #extras button[hidden]{display:none}
-#stairs,#toy,#sail,#ticket,#dig{bottom:calc(var(--dock) + 62px + env(safe-area-inset-bottom));background:#8fd3ff}
 #nav{position:fixed;left:calc(8px + env(safe-area-inset-left));top:calc(60px + env(safe-area-inset-top));display:flex;flex-direction:column;gap:8px;align-items:flex-start;pointer-events:none}
 #mini{width:104px;height:104px;border-radius:16px;border:3px solid #fff;box-shadow:0 4px 0 #0003;pointer-events:auto;cursor:pointer}
 #clear{width:44px;height:44px;font-size:18px;pointer-events:auto}
@@ -46,7 +55,6 @@ button{font:inherit;font-weight:800;border:0;cursor:pointer;color:#23304a;backgr
 #keysHelp{display:none}
 @media (max-height:560px){#mini{width:92px;height:92px}}
 #hint{top:calc(176px + env(safe-area-inset-top))}
-#lift{bottom:calc(var(--dock) + 124px + env(safe-area-inset-bottom));background:#ffa45c}
 #flight{position:fixed;right:calc(10px + env(safe-area-inset-right));bottom:calc(104px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px}
 #flight:not([hidden]){display:flex}
 #flight[hidden]{display:none}
@@ -62,9 +70,6 @@ button{font:inherit;font-weight:800;border:0;cursor:pointer;color:#23304a;backgr
 #chartTools{position:absolute;right:calc(8px + env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px}
 #chart p{position:absolute;left:12px;bottom:calc(16px + env(safe-area-inset-bottom));margin:0;padding:8px 12px;border-radius:12px;background:#14233acc;color:#fff;font-size:14px;pointer-events:none}
 #hint{z-index:6}
-#cable{bottom:calc(var(--dock) + 62px + env(safe-area-inset-bottom));background:#c9f0a8}
-#cableBack{bottom:calc(var(--dock) + 124px + env(safe-area-inset-bottom));background:#c9f0a8}
-#cable:disabled,#cableBack:disabled{opacity:.5}
 #update{position:fixed;z-index:20;left:50%;transform:translateX(-50%);top:calc(236px + env(safe-area-inset-top));display:flex;align-items:center;gap:12px;padding:8px 8px 8px 16px;border-radius:999px;background:#14233a;color:#fff;font-size:14px;white-space:nowrap;box-shadow:0 4px 14px #0006}
 #update[hidden]{display:none}
 #update button{min-height:44px;padding:0 18px;border:0;border-radius:999px;background:#ffcf33;color:#14233a;font-weight:800;font-size:14px}
@@ -113,8 +118,6 @@ button{font:inherit;font-weight:800;border:0;cursor:pointer;color:#23304a;backgr
 #duelRivals[hidden],#motoRivals[hidden],#penRivals[hidden],#airRivals[hidden],#chaseRivals[hidden],#jetRivals[hidden]{display:none}
 #duelRivals button,#motoRivals button,#penRivals button,#airRivals button,#chaseRivals button,#jetRivals button{flex:1;min-height:44px;font-size:14px;padding:0 6px}
 #ticket:disabled{opacity:1;color:#14233a}
-#dig:disabled{opacity:.55}
-#level{left:auto;transform:none;right:12px;bottom:auto;top:calc(60px + env(safe-area-inset-top));background:#fff;min-height:44px;padding:0 14px;font-size:14px}
 #loading{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:20px;background:#14233a;color:#fff;text-align:center}
 #loading h1{font-size:clamp(24px,7vw,38px);font-style:italic;font-weight:900;letter-spacing:2px}
 #loadRoad{position:relative;width:min(300px,76vw);height:44px;overflow:hidden;border-bottom:4px dashed #ffffff66}
@@ -135,9 +138,6 @@ button{font:inherit;font-weight:800;border:0;cursor:pointer;color:#23304a;backgr
   #hint{top:calc(8px + env(safe-area-inset-top));left:calc(176px + env(safe-area-inset-left));right:calc(166px + env(safe-area-inset-right))}
   :is(#duel,#moto,#pen,#air,#chase,#jet):not([hidden]) ~ #hint{top:auto;bottom:calc(80px + env(safe-area-inset-bottom))}
 }
-@media (max-height:560px) and (min-width:740px){
-  #dig{left:calc(50% + 66px);transform:none;bottom:calc(18px + env(safe-area-inset-bottom))}
-}
 @media (max-height:560px){
   #starHud,#motoHud,#penHud,#airHud,#jetHud{line-height:1.2;padding:5px 9px}
   #starHud b,#motoHud b,#penHud b,#airHud b,#jetHud b{display:inline;font-size:13px;margin-left:6px}
@@ -152,13 +152,12 @@ button{font:inherit;font-weight:800;border:0;cursor:pointer;color:#23304a;backgr
 }
 /* penalties */
 #penRole{white-space:pre-line}
-#kick{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(124px + env(safe-area-inset-bottom));min-height:64px;padding:0 26px;font-size:18px;background:#ffcf33;white-space:nowrap;touch-action:none}
+#kick{position:fixed;right:calc(14px + env(safe-area-inset-right));bottom:calc(104px + env(safe-area-inset-bottom));width:84px;height:84px;padding:0;border-radius:50%;font-size:42px;line-height:1;background:#ffcf33;touch-action:none}
 #power{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(204px + env(safe-area-inset-bottom));width:min(260px,70vw);height:20px;border-radius:10px;border:3px solid #14233a;background:linear-gradient(90deg,#8fd3ff 0 50%,#5be36f 50% 88%,#e0362c 88%)}
 #power[hidden],#kick[hidden]{display:none}
 #powerNow{position:absolute;top:-7px;bottom:-7px;width:6px;margin-left:-3px;border-radius:3px;background:#fff;border:1px solid #14233a}
 #penHud:not([hidden]) ~ #hint{top:auto;bottom:calc(236px + env(safe-area-inset-bottom))}
 @media (max-height:560px) and (min-width:600px){
-  #kick{bottom:calc(18px + env(safe-area-inset-bottom))}
   #power{bottom:calc(96px + env(safe-area-inset-bottom))}
   #penHud:not([hidden]) ~ #hint{bottom:auto;top:calc(8px + env(safe-area-inset-top))}
 }
@@ -217,6 +216,7 @@ button{font:inherit;font-weight:800;border:0;cursor:pointer;color:#23304a;backgr
   body:not(.touch) #horn{left:16px;bottom:20px;width:48px;height:48px}
   body:not(.touch) #sprint{right:16px;bottom:20px}
   body:not(.touch) #flight{bottom:20px}
+  body:not(.touch) :is(#acts,#kick){bottom:20px}
   body:not(.touch) #keysHelp:not([hidden]){display:block;position:fixed;left:76px;bottom:27px;padding:8px 14px;border-radius:12px;background:#14233ab3;color:#fff;font-size:13px;pointer-events:none}
 }
 @media (min-width:900px) and (max-width:1240px) and (min-height:561px){body:not(.touch) #keysHelp:not([hidden]){max-width:calc(50vw - 230px)}}
@@ -224,12 +224,8 @@ button{font:inherit;font-weight:800;border:0;cursor:pointer;color:#23304a;backgr
 button:not(:disabled):active{filter:brightness(.94)}
 button:focus-visible,canvas:focus-visible{outline:3px solid #ffcf33;outline-offset:2px}
 @media (prefers-reduced-motion:reduce){#loadRoad i{animation-duration:9s}#loadBar i{transition:none}}
-/* a long name beside the runner takes two lines */
-@media (max-width:599px){#sprint:not([hidden]) ~ #door{max-width:calc(100vw - 188px);padding:6px 12px;white-space:normal;line-height:1.15;width:max-content}}
 @media (min-width:600px) and (max-width:899px){#people{gap:6px}#people button{padding:4px 1px 8px}#people span{font-size:11px}}
 @media (max-height:560px) and (min-width:600px){
   #hint ~ #board{top:calc(60px + env(safe-area-inset-top));bottom:auto}
-  /* with nothing to get on or off, the other button takes its place, clear of the player */
-  body:has(#door[hidden]) :is(#stairs,#toy,#sail,#ticket,#dig,#cable){bottom:calc(var(--dock) + env(safe-area-inset-bottom))}
 }
 @media (max-width:340px){#forecastList{font-size:11px}#mini{width:84px;height:84px}}

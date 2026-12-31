@@ -16,7 +16,7 @@ Or open `index.html` in any modern browser. No build step.
 | Map | 🗺 or tap the minimap | `M`, `Esc` closes |
 | Put the car back at its start | ↻ | `R` |
 | Change car | 🚗 | |
-| Get off the car / get on a car (on foot) | Get off / Get on | `E` |
+| Get off the car / get on a car (on foot) | 🚶 / the round button with the vehicle on it | `E` |
 | Zoom the minimap or the bird view | ＋ － | |
 | Horn / sound on or off | 📣 / 🔊 | `H` |
 | Look around | drag the picture | drag with the mouse |
@@ -25,8 +25,8 @@ Or open `index.html` in any modern browser. No build step.
 On the first screen, tap a character, a pet and a car or plane, then **Play**. **Cars** brings that screen back, and **Close** (`Esc`)
 returns to the game.
 
-Slow down and tap **Get off** to walk around as Rethan, Rustin, Yaya, Gerliviry or Ciela, whichever you picked on the first screen (▲ ▼ to walk, ◀ ▶ to turn). Walk up to any car and
-**Get on** appears. Around your starting rug there are coasts with a harbour, a downtown, hills with a lookout, a farm, a
+Slow down and tap 🚶 to walk around as Rethan, Rustin, Yaya, Gerliviry or Ciela, whichever you picked on the first screen (▲ ▼ to walk, ◀ ▶ to turn). Walk up to any car and
+a round button with its picture appears. Around your starting rug there are coasts with a harbour, a downtown, hills with a lookout, a farm, a
 fairground, a building site and a train that runs a loop (it waits for anything on the line).
 
 Beyond the city, roads lead to green farmland in the east, a desert in the south east and snowy mountains in the
@@ -133,8 +133,8 @@ computer's riders or both. An arch gives a boost, a missed one costs 3 seconds. 
 round the island and wait for whatever is on the road. The subway (🚇) is a loop with eight stations; each has a way in on either side of
 the street, so it is also a passage underneath. Two trains stop at six platforms (🚉) and drive themselves until ▲ or ▼ is touched.
 
-**Riding the train:** get off your car, walk up to the train (it waits for you) and tap **Get on the train**. ▲ and ▼
-are the throttle and the brake or reverse; the track does the steering. Slow down to **Get off**.
+**Riding the train:** get off your car, walk up to the train (it waits for you) and tap 🚂. ▲ and ▼
+are the throttle and the brake or reverse; the track does the steering. Slow down to get off (🚶).
 
 The city has a day and night cycle: one real second is one game minute, so a day lasts 24 minutes. After
 dark, windows light up, the lighthouse sweeps its beam and your car's headlights come on. Driving off the road is slower. The nine cars you did not pick stay parked as obstacles.

@@ -1261,13 +1261,21 @@
     const f = driverOf(q);
     return !f || NET.quietOf(f.seat) || (Math.abs(q.v) < 4 && !ferry.others.has(f.seat) && !cranes.others.has(f.seat));
   }
+  // a round button shows only the picture its text begins with; the words are for screen readers
+  const ICONS = { bus: '🚌', suv: '🚙', truck: '🛻', racer: '🏎', sports: '🏎', sedan: '🚓', scooter: '🛵' };
+  function face(id, text) {
+    const b = $(id); if (b.textContent === text) return;
+    const cut = text.indexOf(' '), icon = document.createElement('i'), say = document.createElement('span');
+    icon.textContent = cut < 0 ? text : text.slice(0, cut); say.textContent = cut < 0 ? '' : text.slice(cut); b.replaceChildren(icon, say); b.title = say.textContent.trim();
+  }
+  face('lift', I18N.t('crane')); face('level', I18N.t('level')); face('kick', I18N.t('kick'));
   function updateDoor() {
     updateSail(); updateLift(); updateCable(); updateTicket(); updateDig(); updateStop();
     const ride = !player || flung || racing() || inGame() || ferry.sailing || cranes.riding || cable.riding ? null : pillion ? (mayLeave(pillion) ? pillion : null) : player === ethan ? nearRide() : Math.abs(player.v) < 4 && !(isTrain(player) && player.y > 1) && !flying() && !(player === digger && site.busy) && !player.air ? player : null;
     const text = !ride ? '' : player !== ethan || pillion ? I18N.t('getOff') : isRide(ride) ? I18N.t(ride.kind === 'bus' ? 'getOnBus' : 'getOnSub', { n: ride.kind === 'bus' ? ride.line.n + 1 : '' }) : taken(ride) ? I18N.t('rideWith', { name: nameOf(hostOf(ride)) })
       : ride === digger ? I18N.t('getOnDigger') : isTrain(ride) ? I18N.t('getOnTrain') : ride.heli ? I18N.t('getOnHeli') : ride.plane ? I18N.t('getOnPlane') : I18N.t(ride.jet ? 'getOnJet' : ride.info.bike ? 'getOnBike' : 'getOn', { name: ride.info.name });
     offer = ride;
-    if ($('door').textContent !== text) $('door').textContent = text;
+    face('door', player === ethan && !pillion && ride && ICONS[ride.info && ride.info.kind] && !taken(ride) ? text.replace(/^\S+/, ICONS[ride.info.kind]) : text);
     $('door').hidden = !ride;
   }
   function useDoor() {
@@ -1306,7 +1314,7 @@
     $('dig').hidden = $('level').hidden = !on;
     if (!on) return;
     $('dig').disabled = site.busy;
-    write('dig', I18N.t(site.full ? 'tip' : 'dig'));
+    face('dig', I18N.t(site.full ? 'tip' : 'dig'));
   }
   function dig() {
     if (player !== digger || site.busy) return;
@@ -1333,7 +1341,7 @@
     $('sail').hidden = dock < 0;
     if (dock < 0) return;
     const text = I18N.t('sail', { name: I18N.ports[(dock + 1) % ferry.ports.length] });
-    if ($('sail').textContent !== text) $('sail').textContent = text;
+    face('sail', text);
   }
   // carries whoever is playing, and their car with them
   function standOnDeck() {
@@ -1368,7 +1376,7 @@
       if (b.hidden) continue;
       b.disabled = !cable.waiting(stop, dir);   // only a cabin standing there can be boarded
       const text = I18N.t('cable', { name: I18N.stations[to] });
-      if (b.textContent !== text) b.textContent = text;
+      face(id, text);
     }
   }
   // only Rethan rides: someone driving leaves the car at the station
@@ -1443,7 +1451,7 @@
     $('ticket').hidden = !shown; $('ticket').disabled = ticket >= 0;
     if (!shown) return;
     const left = ticket < 0 ? 0 : Math.ceil(liners.eta(ticket));
-    write('ticket', ticket < 0 ? I18N.t('ticket', { name: other(desk) }) : left ? I18N.t('planeIn', { time: Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') }) : I18N.t('planeNow'));
+    face('ticket', ticket < 0 ? I18N.t('ticket', { name: other(desk) }) : left ? I18N.t('planeIn', { time: Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') }) : I18N.t('planeNow'));
   }
   function buyTicket() {
     updateTicket();
@@ -1487,8 +1495,8 @@
     const walking = player === ethan && !pillion && !cable.riding && !ferry.sailing && !cranes.riding && !racing() && !inGame() && $('result').hidden;
     const home = rooms.inside(ethan);
     stairs = !walking ? null : rooms.way(ethan) || (home ? null : transit.way(ethan));
-    $('stairs').hidden = !stairs; if (stairs) write('stairs', stairs.room ? I18N.t(stairs.out ? 'goOut' : 'goIn', { name: stairs.room.name() }) : I18N.t(transit.below(ethan) ? 'goUp' : 'goDown', { n: 'AB'[stairs.n] }));
-    plaything = walking ? rooms.toyNear(ethan) : null; $('toy').hidden = !plaything; if (plaything) write('toy', plaything.toyIcon + ' ' + I18N.t('toy_' + plaything.key + (plaything.on && !plaything.toy.pulse ? '_off' : '')));
+    $('stairs').hidden = !stairs; if (stairs) face('stairs', stairs.room ? I18N.t(stairs.out ? 'goOut' : 'goIn', { name: stairs.room.name() }) : I18N.t(transit.below(ethan) ? 'goUp' : 'goDown', { n: 'AB'[stairs.n] }));
+    plaything = walking ? rooms.toyNear(ethan) : null; $('toy').hidden = !plaything; if (plaything) face('toy', plaything.toyIcon + ' ' + I18N.t('toy_' + plaything.key + (plaything.on && !plaything.toy.pulse ? '_off' : '')));
     const text = !walking ? '' : home ? rooms.roomOf(ethan).icon + ' ' + rooms.roomOf(ethan).name() : transit.notice(ethan, trains); $('board').hidden = !text; if (text) write('board', text);
   }
   $('stairs').onclick = () => {
