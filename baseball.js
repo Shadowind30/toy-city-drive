@@ -144,7 +144,7 @@ const BASEBALL = (() => {
     robot.scale.setScalar(1.3); const robot3 = out(new THREE.Vector3(0, 0, MOUND + .9)); robot.position.set(0, 0, MOUND + .9); robot.rotation.y = Math.PI; park.add(robot);
 
     const stitched = () => { const o = new THREE.Group(); o.add(new THREE.Mesh(new THREE.SphereGeometry(.2, 18, 14), mat(0xffffff))); for (const s of [-1, 1]) { const m = new THREE.Mesh(new THREE.TorusGeometry(.17, .014, 6, 20), mat(0xe0362c)); m.position.x = s * .1; m.rotation.y = Math.PI / 2; o.add(m); } return o; };
-    const ball = stitched(); ball.visible = false; ball.traverse(o => { o.castShadow = true; }); scene.add(ball);
+    const ball = stitched(); ball.visible = false; ball.traverse(o => { o.castShadow = true; o.userData.always = true; }); scene.add(ball);
     const bat = new THREE.Group(), wood = mat(0xc98d52); { const m = new THREE.Mesh(new THREE.CylinderGeometry(.11, .05, 1.5, 12), wood); m.position.y = .85; m.castShadow = true; bat.add(m); } bat.visible = false; park.add(bat);
     const BATS = [0xc98d52, 0x8a5a3c, 0xb8c0ca, 0x2f6fd0, 0xe0362c, 0xb48aff, 0xffcf33, 0x5be3ff];
 

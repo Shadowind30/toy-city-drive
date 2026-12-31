@@ -30,6 +30,7 @@
   const ground = (x, z) => CITY.height(x * 10 + MAP.W / 2, z * 10 + MAP.H / 2);
   // painted sheets: the city in detail, the plainer countryside at half the resolution
   const limit = Math.min(renderer.capabilities.maxTextureSize, 4096);
+  const rugs = [];
   for (const [x0, y0, x1, y1, detail] of [[-900, -900, 2900, 2700, 1.1], [-500, -4650, 5200, -900, .5], [-900, -1700, -500, -900, .5], [-2400, -3700, -900, -1800, 1], [-900, -3700, -500, -1700, 1], [2900, -900, 5200, 2700, .5], [-900, 2700, 5200, 4450, .5], [5200, -3200, 11500, 3200, .6], [5200, -5200, 8800, -3200, .5], [5200, 3200, 10000, 7600, .5], [-3700, -1800, -900, 2900, .8], CARNIVAL.SHEET]) {
     const w = x1 - x0, h = y1 - y0, scale = Math.min(detail, limit / w, limit / h);
     const canvas = document.createElement('canvas');
@@ -45,8 +46,9 @@
     sheet.computeVertexNormals();
     if (x1 > MOUNTAIN.CX) MOUNTAIN.carve(sheet, cx, cz, MAP.wx, MAP.wz);
     const rug = new THREE.Mesh(sheet, new THREE.MeshLambertMaterial({ map: texture }));
-    rug.rotation.x = -Math.PI / 2; rug.position.set(cx, 0, cz); rug.receiveShadow = true; rug.userData.ground = true; scene.add(rug);
+    rug.rotation.x = -Math.PI / 2; rug.position.set(cx, 0, cz); rug.receiveShadow = true; rug.userData.ground = true; scene.add(rug); rugs.push(rug);
   }
+  const detail = DETAIL.make(scene, rugs, renderer.shadowMap);
   // open under the digging ground, so that the pits there stay dry
   const seaShape = new THREE.Shape([[-1500, -1500], [1500, -1500], [1500, 1500], [-1500, 1500]].map(p => new THREE.Vector2(...p))), { x0: digX, x1: digX1, y0: digY, y1: digY1 } = DIGGER.AREA;
   seaShape.holes.push(new THREE.Path([[digX, digY], [digX, digY1], [digX1, digY1], [digX1, digY]].map(([x, y]) => new THREE.Vector2(MAP.wx(x), -MAP.wz(y)))));
@@ -1103,7 +1105,7 @@
     scene, ground, top: (x, z) => Math.max(ground(x, z), topAt(x, z)), wet: inSea, road: onRoad, cold: (x, z) => coldAt(x, z) > 0, solids, get crew() { return crew; }, t: I18N.t, lang: I18N.lang, hint: s => hint(s), sfx: SFX, name: f => nameOf(f), write: (id, text) => write(id, text),
     load: () => store.get('baseball'), save: v => store.set('baseball', v), night: () => hour < DAYNIGHT.DAWN || hour > DAYNIGHT.DUSK,
     player: () => player, walker: () => ethan, send: m => { if (NET.on) NET.send(m); }, busy: () => racing() || inGame(), mayStart: () => $('result').hidden && !pillion,
-    ready() { $('result').hidden = true; closeChart(); clearKeys(); snap = true; }, open: () => !$('result').hidden, pet: () => petPicked >= 0,
+    ready() { $('result').hidden = true; closeChart(); clearKeys(); snap = true; detail.ready(); }, open: () => !$('result').hidden, pet: () => petPicked >= 0,
     near: (x, z, r) => !!player && Math.hypot(player.x - x, player.z - z) < r,
     hide(id, on) { if ($(id).hidden !== on) $(id).hidden = on; }, able(id, on) { $(id).disabled = !on; }, glow(id, on) { $(id).classList.toggle('glow', on); },
     result(title, lines) { write('resultTitle', title); write('resultTimes', lines); $('result').hidden = false; },
@@ -2284,7 +2286,7 @@
       ring.visible = view === 'bird';
       marker.visible = view === 'bird' && (covered(followed.x, followed.z, followed.y || 0) || (followed === ethan && ethan.swims));
       if (marker.visible) marker.position.set(followed.x, 1, followed.z);
-      if (!chart.open) { const cam = aim(followed, dt); weather.place(cam, view === 'bird' && cam === bird ? { x: followed.x, y: (followed.y || 0) + 12, z: followed.z, wide: Math.max(bird.right - bird.left, bird.top - bird.bottom) + 10 } : { x: cam.position.x * .5 + followed.x * .5, y: cam.position.y, z: cam.position.z * .5 + followed.z * .5 }, skyNow); park1.update(dt); if (park1.playing) for (const f of crew) if (f.here && f.walking && Math.hypot(f.x - MAP.wx(BASEBALL.HOME.x), f.z - MAP.wz(BASEBALL.HOME.y)) < 3.5) bodyOf(f).visible = f.tag.visible = false; fireworks.update(cam, { day, hour, party: park1.party, under: transit.below(followed) || covered(followed.x, followed.z, followed.y || 0) }); renderer.render(scene, cam); }
+      if (!chart.open) { const cam = aim(followed, dt); weather.place(cam, view === 'bird' && cam === bird ? { x: followed.x, y: (followed.y || 0) + 12, z: followed.z, wide: Math.max(bird.right - bird.left, bird.top - bird.bottom) + 10 } : { x: cam.position.x * .5 + followed.x * .5, y: cam.position.y, z: cam.position.z * .5 + followed.z * .5 }, skyNow); park1.update(dt); detail.show(chase, park1.playing && cam === chase ? cam.position.y : 0); if (park1.playing) for (const f of crew) if (f.here && f.walking && Math.hypot(f.x - MAP.wx(BASEBALL.HOME.x), f.z - MAP.wz(BASEBALL.HOME.y)) < 3.5) bodyOf(f).visible = f.tag.visible = false; fireworks.update(cam, { day, hour, party: park1.party, under: transit.below(followed) || covered(followed.x, followed.z, followed.y || 0) }); renderer.render(scene, cam); }
     } else {
       runDuel(dt); starChase.update(dt); moto.update(dt); soccer.update(dt); air.update(dt); jets.update(dt); hazards.update(dt);   // the others may be racing
       seatPeople(); movePets(dt);
@@ -2300,5 +2302,5 @@
   // keeps the game installable and playable offline (not possible from a file:// page)
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
-  window.toycity = { baseball: park1, fireworks, fair, rooms, traffic, get stamina() { return stamina; }, set stamina(v) { stamina = v; }, weather, get day() { return day; }, set day(d) { day = d; }, transit, trains, get byHand() { return trains.some(q => q.byHand); }, volcano, site, moto, soccer, air, jets, chase: starChase, get hour() { return hour; }, set hour(h) { hour = h; }, get ticket() { return ticket; }, cpu, crossings, get pillion() { return pillion; }, hazards, keys, pet, crew, get friend() { return crew.find(f => f.linked) || crew[1]; }, get friendPet() { return this.friend.companion; }, bodyOf, nameOf, lookOf, duel, race, cable, chart, get camera() { return { swing, tilt, panX, panZ }; }, liners, topAt, scene, planes, surface, cranes, setTarget, get path() { return path; }, ferry, train: trains[0], get trainD() { return trains[0].d; }, get conductor() { return trains[0].conductor; }, setTrain: f => { trains[0].d = f * trackLength; trains[1].d = along(trains[0].d + trackLength / 2); }, get player() { return player; }, inSea, ground, wagons: trains[0].wagons, get hour() { return hour; }, setTime: h => { hour = h; }, fleet, ethan, solids, onRoad };
+  window.toycity = { detail, baseball: park1, fireworks, fair, rooms, traffic, get stamina() { return stamina; }, set stamina(v) { stamina = v; }, weather, get day() { return day; }, set day(d) { day = d; }, transit, trains, get byHand() { return trains.some(q => q.byHand); }, volcano, site, moto, soccer, air, jets, chase: starChase, get hour() { return hour; }, set hour(h) { hour = h; }, get ticket() { return ticket; }, cpu, crossings, get pillion() { return pillion; }, hazards, keys, pet, crew, get friend() { return crew.find(f => f.linked) || crew[1]; }, get friendPet() { return this.friend.companion; }, bodyOf, nameOf, lookOf, duel, race, cable, chart, get camera() { return { swing, tilt, panX, panZ }; }, liners, topAt, scene, planes, surface, cranes, setTarget, get path() { return path; }, ferry, train: trains[0], get trainD() { return trains[0].d; }, get conductor() { return trains[0].conductor; }, setTrain: f => { trains[0].d = f * trackLength; trains[1].d = along(trains[0].d + trackLength / 2); }, get player() { return player; }, inSea, ground, wagons: trains[0].wagons, get hour() { return hour; }, setTime: h => { hour = h; }, fleet, ethan, solids, onRoad };
 })();
