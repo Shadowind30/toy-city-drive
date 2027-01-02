@@ -97,28 +97,44 @@ const NAV = (() => {
     return picture;
   }
   // draws the island with rug pixel (cx, cy) in the middle, k screen pixels to a rug pixel
-  function draw(canvas, { cx, cy, k, who, path, target, star, friends = [], places = [], buses, dot = 1 }) {
+  function draw(canvas, { cx, cy, k, who, path, target, star, friends = [], places = [], towns = [], net, dot = 1 }) {
     const b = CITY.bounds, g = canvas.getContext('2d'), w = canvas.width, h = canvas.height;
     const sx = x => w / 2 + (x - cx) * k, sy = y => h / 2 + (y - cy) * k;
     g.fillStyle = '#a9cbe0'; g.fillRect(0, 0, w, h);
     g.drawImage(island(), sx(b.x0), sy(b.y0), (b.x1 - b.x0) * k, (b.y1 - b.y0) * k);
     for (const c of CITIES.list) { const [x0, y0, x1, y1] = c.region; if (sx(x0) < w && sx(x1) > 0 && sy(y0) < h && sy(y1) > 0) g.drawImage(CITIES.picture(c), sx(x0), sy(y0), (x1 - x0) * k, (y1 - y0) * k); }
     for (const q of CITIES.BRIDGES) { g.beginPath(); g.moveTo(sx(q.x), sy(q.y0)); g.lineTo(sx(q.x), sy(q.y1)); g.strokeStyle = '#5b5e70'; g.lineWidth = 110 * k; g.stroke(); }
-    // the bus lines in their colours, with their stops once they are far enough apart
-    if (buses) {
-      g.lineJoin = 'round'; g.lineWidth = 2.5 * dot; g.globalAlpha = .75;
-      for (const l of buses.busWays) { g.beginPath(); for (let i = 0; i < l.pts.length; i += 3) i ? g.lineTo(sx(l.pts[i][0]), sy(l.pts[i][1])) : g.moveTo(sx(l.pts[0][0]), sy(l.pts[0][1])); g.closePath(); g.strokeStyle = l.css; g.stroke(); }
-      g.globalAlpha = 1; const small = k / dot < .12; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `800 ${11 * dot}px system-ui, sans-serif`;
-      for (const [x, y, css, n] of buses.busStops) { g.beginPath(); g.arc(sx(x), sy(y), (small ? 4 : 9) * dot, 0, 7); g.fillStyle = css; g.fill(); g.lineWidth = 1.5 * dot; g.strokeStyle = '#fff'; g.stroke(); if (!small) { g.fillStyle = '#fff'; g.fillText(n, sx(x), sy(y) + dot); } }
+    // public transport. From far away only what goes from one city to another is drawn, from nearby the lines inside the cities as well
+    const wide = k / dot < .075, lane = (pts, colour, width, dash = [], shut = false, step = 1) => { g.beginPath(); for (let i = 0; i < pts.length; i += step) i ? g.lineTo(sx(pts[i][0]), sy(pts[i][1])) : g.moveTo(sx(pts[0][0]), sy(pts[0][1])); if (shut) g.closePath(); g.setLineDash(dash.map(v => v * dot)); g.strokeStyle = colour; g.lineWidth = width * dot; g.stroke(); g.setLineDash([]); };
+    if (net) {
+      g.lineJoin = 'round';
+      for (const l of net.sea) lane(l, '#ffffff', 1.8, [5, 5]);
+      for (const l of net.air) if (wide) lane(l.pts, l.css, 1.8, [2, 4]);
+      g.globalAlpha = .8;
+      if (!wide) for (const l of net.metros) { lane(l.pts, '#ffffff', 5, [], true); lane(l.pts, l.css, 3, [7, 3], true); }
+      for (const l of net.lines) if (!wide || l.level === 'interstate') lane(l.pts, l.css, 2.5, [], true, 3);
+      g.globalAlpha = 1;
+      lane(net.express, '#14507a', wide ? 5 : 7, [], true); lane(net.express, '#ffffff', wide ? 2 : 3, [], true);
+      const small = k / dot < .12; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `800 ${11 * dot}px system-ui, sans-serif`;
+      if (!wide) for (const [x, y, css, n] of net.stops) { g.beginPath(); g.arc(sx(x), sy(y), (small ? 4 : 9) * dot, 0, 7); g.fillStyle = css; g.fill(); g.lineWidth = 1.5 * dot; g.strokeStyle = '#fff'; g.stroke(); if (!small) { g.fillStyle = '#fff'; g.fillText(n, sx(x), sy(y) + dot); } }
     }
     if (path.length) {
       g.beginPath(); path.forEach(([x, y], i) => i ? g.lineTo(sx(x), sy(y)) : g.moveTo(sx(x), sy(y)));
       g.strokeStyle = '#e0218a'; g.lineWidth = 5 * dot; g.lineJoin = 'round'; g.lineCap = 'round'; g.stroke();
     }
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `${15 * dot}px system-ui, sans-serif`;
-    for (const [x, y, icon] of places) {
-      g.beginPath(); g.arc(sx(x), sy(y), 13 * dot, 0, 7); g.fillStyle = '#fff'; g.fill();
-      g.fillStyle = '#14233a'; g.fillText(icon, sx(x), sy(y) + dot);
+    // the first ones in the list matter most: a place that would cover one of those waits until the map is closer
+    const shown = [];
+    if (wide) {
+      g.font = `800 ${13 * dot}px system-ui, sans-serif`; g.lineJoin = 'round';
+      for (const [x, y, name] of towns) { const a = sx(x), b = sy(y), half = g.measureText(name).width / 2; g.lineWidth = 4 * dot; g.strokeStyle = '#14233a'; g.strokeText(name, a, b); g.fillStyle = '#fff'; g.fillText(name, a, b); for (let u = -half; u <= half; u += 9 * dot) shown.push([a + u, b]); }
+      g.font = `${15 * dot}px system-ui, sans-serif`;
+    }
+    for (const [x, y, icon, urban] of places) {
+      if (wide && urban) continue;
+      const a = sx(x), b = sy(y); if (a < -20 * dot || a > w + 20 * dot || b < -20 * dot || b > h + 20 * dot || shown.some(([u, v]) => Math.hypot(u - a, v - b) < 21 * dot)) continue;
+      shown.push([a, b]); g.beginPath(); g.arc(a, b, 13 * dot, 0, 7); g.fillStyle = '#fff'; g.fill();
+      g.fillStyle = '#14233a'; g.fillText(icon, a, b + dot);
     }
     if (target) { g.beginPath(); g.arc(sx(target[0]), sy(target[1]), 7 * dot, 0, 7); g.fillStyle = '#e0218a'; g.fill(); }
     // the star of a chase, held at the edge like the friends when it is further away

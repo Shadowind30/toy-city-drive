@@ -131,7 +131,8 @@
   const rooms = INTERIORS.make({ scene, ground, solids, sfx: SFX, t: I18N.t });
   // what something at height `from` stands on: the highway if it is on it, the ground if not
   const onDeck = (x, z, from) => { const d = VIADUCT.deck(x, z); return d && Math.abs(d.h - from) < 2.5 && Math.abs(d.off) <= d.half + .3 ? d : null; };
-  const surface = (x, z, from) => { if (from < -80) return INTERIORS.Y; if (from < -30) return transit.DEEP; const d = onDeck(x, z, from); return d ? d.h : inTunnel(x, z, from) ? 0 : ground(x, z); };
+  let platforms = null;   // those of the express, high over the water
+  const surface = (x, z, from) => { if (from < -80) return INTERIORS.Y; if (from < -30) return transit.DEEP; if (platforms && platforms.on(x, z, from)) return platforms.DECK; const d = onDeck(x, z, from); return d ? d.h : inTunnel(x, z, from) ? 0 : ground(x, z); };
   // what stands near a place, looked up in squares of 24 units
   const SQ = 24, squares = new Map(), NONE = []; let counted = 0;
   function around(x, z) {
@@ -274,11 +275,15 @@
   const crossings = CROSSINGS.make(scene, { track, length: trackLength, height: trackHeight, ground, onRoad });
   solids.push(...crossings.posts);
   // ---------- platforms, buses and the subway ----------
+  // does a line of points come this near to a place?
+  const beside = (pts, px, py, d) => pts.some(([x, y], i) => { if (!i) return false; const [u, v] = pts[i - 1], a = x - u, b = y - v, t = Math.max(0, Math.min(1, ((px - u) * a + (py - v) * b) / (a * a + b * b || 1))); return Math.hypot(u + a * t - px, v + b * t - py) < d; });
   const transit = TRANSIT.make({
-    scene, track, trackLength, ground, onRoad, inSea, solids, crossings, CAR, half: TAIL / 2, horn: q => { if (player && !transit.below(followed()) && Math.hypot(q.x - followed().x, q.z - followed().z) < 60) SFX.horn(); },
+    scene, track, trackLength, ground, surface, onRoad, inSea, solids, crossings, CAR, half: TAIL / 2, horn: q => { if (player && !transit.below(followed()) && Math.hypot(q.x - followed().x, q.z - followed().z) < 60) SFX.horn(); },
+    pillars: (px, py) => !PORTS.lanes.some(lane => beside(lane, px, py, 78)) && !JETSKI.ROUTES.some(r => beside([...r.gates, r.gates[0]], px, py, 62)) && !CITIES.BRIDGES.some(b => Math.abs(px - b.x) < 90 && py > b.y0 && py < b.y1) && !CITY.piers.some(([x, y, w, h]) => px > x - 25 && px < x + w + 25 && py > y - 25 && py < y + h + 25),
     close: q => { const o = player ? followed() : null; return !o || (view === 'bird' ? Math.hypot(q.x - o.x, q.z - o.z) < 400 : Math.hypot(q.x - o.x, q.z - o.z) < 230); },
   });
-  solids.push(...transit.solids);
+  solids.push(...transit.solids); platforms = transit.express;
+  for (let s = 0; s < platforms.long; s += 3) for (const k of [-7, -3, 0, 3, 7]) { const q = platforms.at(s, k), i = Math.floor((q.z - edge.z0) / CELL) * cols + Math.floor((q.x - edge.x0) / CELL); tops[i] = Math.max(tops[i], platforms.high(s) + 6); }
   for (const w of transit.ways) for (const dx of [-3, 0, 3]) for (const dz of [-3, 0, 3]) { const i = Math.floor((w.z + dz - edge.z0) / CELL) * cols + Math.floor((w.x + dx - edge.x0) / CELL); tops[i] = Math.max(tops[i], 11); }
   // ---------- traffic lights and stop signs ----------
   const lights = ROADS.make({ scene, ground, onRoad, inSea, solids });
@@ -328,11 +333,11 @@
 
   const ferry = PORTS.make(scene), boat = ferry.boat;
 
-  const cranes = CRANES.make(scene, ferry.ports), rider = cranes.rider;
+  const cranes = CRANES.make(scene, ferry.ports.slice(0, 6)), rider = cranes.rider;
 
   // ---------- planes and helicopters ----------
   const planes = [...AIRPORTS.planeHomes(), ...AIRPORTS.heliHomes()].map((home, i) => {
-    const heli = i >= 2, mesh = (heli ? AIRPORTS.helicopter : AIRPORTS.plane)([0xd8483c, 0x3a7ac0, 0xf2b020, 0x3f9a70][i]);
+    const heli = i >= AIRPORTS.list.length, mesh = (heli ? AIRPORTS.helicopter : AIRPORTS.plane)([0xd8483c, 0x3a7ac0, 0xe0559a, 0x12908a, 0xf2b020, 0x3f9a70, 0x8a4fd0, 0xe0702c][i]);
     mesh.scale.setScalar(heli ? HELI : PLANE);
     scene.add(mesh);
     mesh.position.set(home.x, 0, home.z); mesh.rotation.set(0, home.yaw, 0, 'YXZ');
@@ -438,11 +443,9 @@
   }
 
   const liners = AIRPORTS.flights(), isLiner = q => liners.includes(q), carriers = [...liners, ...transit.list], isRide = q => carriers.includes(q);
-  for (const q of liners) { q.info = { speed: 95 }; q.mesh.scale.setScalar(LINER); scene.add(q.mesh); }
-  function runFlights(dt) {
-    const near = (x, z) => [player, ...afoot(), ...fleet, ...planes].some(o => o && !isLiner(o) && (o.y || 0) < 4 && Math.hypot(o.x - x, o.z - z) < 11);
-    // the host sees to it that nothing is in the way, for both
-    for (const liner of liners) if (liner.update(dt, NET.on && !NET.hosting && !NET.quiet ? () => false : near) && player && Math.hypot(player.x - liner.x, player.z - liner.z) < 160) inGame() || hint(I18N.t('departing'));
+  for (const q of liners) { q.info = { speed: 190 }; q.mesh.scale.setScalar(LINER); scene.add(q.mesh); }
+  function runFlights() {
+    for (const q of liners.update(transit.clock)) if (player && !pillion && !player.plane && !transit.below(player) && Math.hypot(player.x - q.x, player.z - q.z) < 160) inGame() || racing() || hint(I18N.t('departing', { name: I18N.airports[q.to] }));
   }
   // a helicopter either goes up and down, or forwards and backwards, never both at once
   function hover(q, dt) {
@@ -582,7 +585,7 @@
       (rooms.inside(who) ? rooms : transit).camera(who, snap ? 1 : 1 - Math.exp(-dt * (drag ? 16 : 6)), eye, look, swing); snap = false;
       chase.position.copy(eye); chase.lookAt(look); return chase;
     }
-    const car = who, walking = who === ethan, riding = isTrain(who), sailing = who === boat || who === cable.rider, lifted = who === rider, flying = isLiner(who), winged = !!who.plane || flying;
+    const car = who, walking = who === ethan, riding = isTrain(who), sailing = who === boat || who === cable.rider, lifted = who === rider, flying = isLiner(who), swift = who.kind === 'express', winged = !!who.plane || flying;
     if (snap) swing = tilt = panX = panZ = 0;
     if (view === 'chase') {
       const fx = Math.sin(car.yaw + swing), fz = Math.cos(car.yaw + swing);
@@ -593,9 +596,9 @@
         return (d && d.h - car.y > 4 && Math.abs(d.off) < d.half + 2) || VIADUCT.over(x, z) - car.y > 4;
       }));
       const inside = !winged && [-10, 0, 14, 26].some(d => covered(car.x + fx * d, car.z + fz * d, car.y));
-      const tossed = !!flung && flung.o === who && flung.t > 0, back = tossed ? 15 : flying ? 34 : winged ? (who.heli ? 14 : 18) : inside ? 11 : walking ? 5.5 : who === digger ? 9 : under ? 9 : riding ? 16 : sailing ? 28 : lifted ? 24 : 11.5, ahead = walking ? 2.5 : 6;
+      const tossed = !!flung && flung.o === who && flung.t > 0, back = tossed ? 15 : flying ? 34 : swift ? 21 : winged ? (who.heli ? 14 : 18) : inside ? 11 : walking ? 5.5 : who === digger ? 9 : under ? 9 : riding ? 16 : sailing ? 28 : lifted ? 24 : 11.5, ahead = walking ? 2.5 : 6;
       // dragging up and down raises or lowers the camera on an arc round what it follows
-      const height = tossed ? 4 : flying ? 13 : winged ? 6.5 : inside ? 5 : under ? 4.5 : walking ? (tickled ? 2.6 : 4.2) : who === digger ? 12.5 : riding ? 13 : sailing || lifted ? 17 : 8;
+      const height = tossed ? 4 : flying ? 13 : swift ? 9.5 : winged ? 6.5 : inside ? 5 : under ? 4.5 : walking ? (tickled ? 2.6 : 4.2) : who === digger ? 12.5 : riding ? 13 : sailing || lifted ? 17 : 8;
       const far = Math.hypot(back, height), lean = tilt - .36 * gaze, angle = Math.max(.08, Math.min(1.4, Math.atan2(height, back) + lean));
       const ex = car.x - fx * far * Math.cos(angle);
       let ez = car.z - fz * far * Math.cos(angle);
@@ -603,7 +606,7 @@
       if (deep) ez = Math.max(MAP.wz(MOUNTAIN.CY) - 3.5, Math.min(MAP.wz(MOUNTAIN.CY) + 3.5, ez));
       const want = new THREE.Vector3(ex, deep ? Math.min(MOUNTAIN.ROOF - 1.2, car.y + far * Math.sin(angle)) : Math.max(car.y + far * Math.sin(angle), ground(ex, ez) + (lean < 0 || walking && tickled ? 1.5 : 3)), ez);
       const at = new THREE.Vector3(car.x + fx * ahead, car.y + (walking ? 1.3 : .8) + (walking && tickled && !tossed ? 3 : 0), car.z + fz * ahead);
-      const k = snap ? 1 : 1 - Math.exp(-dt * (drag || tossed ? 16 : 6));
+      const k = snap ? 1 : 1 - Math.exp(-dt * (drag || tossed || swift ? 16 : 6));
       eye.lerp(want, k); look.lerp(at, k); snap = false;
       chase.position.copy(eye); chase.lookAt(look);
       return chase;
@@ -1224,7 +1227,7 @@
   const BODY = .9 * MAN;
   // pushes a walker out of everything solid; says whether it touched anything
   function bump(o) {
-    if (transit.below(o)) return (rooms.inside(o) ? rooms : transit).keep(o);
+    if (transit.below(o) || platforms.up(o)) return (rooms.inside(o) ? rooms : transit).keep(o);
     let hit = false;
     const push = (px, pz, min) => {
       const dx = o.x - px, dz = o.z - pz, d = Math.hypot(dx, dz);
@@ -1296,7 +1299,7 @@
   // the car or train Rethan is standing next to, if any
   function nearRide() {
     if (rooms.inside(ethan)) return null;
-    const carrier = transit.ride(ethan); if (carrier || transit.below(ethan)) return carrier;
+    const carrier = transit.ride(ethan); if (carrier || transit.below(ethan) || platforms.up(ethan)) return carrier;
     const halt = transit.onPlatform(ethan); const stood = halt >= 0 && trains.find(q => transit.trainAt(q.d, q.v) === halt); if (stood) return stood;
     let best = null, gap = RAD + BODY + 1.6;
     for (const c of fleet) if (Math.abs(c.y - ethan.y) < 4 && !(driverOf(c) && Math.abs(c.v) > 4) && !(c.rival && starChase.live) && !c.racer && !full(c)) for (const e of ENDS) {
@@ -1350,7 +1353,7 @@
   function updateDoor() {
     updateSail(); updateLift(); updateCable(); updateTicket(); updateDig(); updateStop();
     const ride = !player || flung || racing() || inGame() || ferry.sailing || cranes.riding || cable.riding ? null : pillion ? (mayLeave(pillion) ? pillion : null) : player === ethan ? nearRide() : Math.abs(player.v) < 4 && !(isTrain(player) && player.y > 1) && !flying() && !(player === digger && site.busy) && !player.air ? player : null;
-    const text = !ride ? '' : player !== ethan || pillion ? I18N.t('getOff') : isRide(ride) ? I18N.t(ride.kind === 'bus' ? 'getOnBus' : 'getOnSub', { n: ride.kind === 'bus' ? ride.line.n + 1 : '' }) : taken(ride) ? I18N.t('rideWith', { name: nameOf(hostOf(ride)) })
+    const text = !ride ? '' : player !== ethan || pillion ? I18N.t('getOff') : isRide(ride) ? ride.kind === 'express' ? I18N.t('getOnExpress', { name: platforms.nextOf(ride) }) : (ride.kind === 'bus' ? ride.line.icon + ' ' : '') + I18N.t(ride.kind === 'bus' ? 'getOnBus' : 'getOnSub', { n: ride.kind === 'bus' ? ride.line.tag : '' }) : taken(ride) ? I18N.t('rideWith', { name: nameOf(hostOf(ride)) })
       : ride === digger ? I18N.t('getOnDigger') : isTrain(ride) ? I18N.t('getOnTrain') : ride.heli ? I18N.t('getOnHeli') : ride.plane ? I18N.t('getOnPlane') : I18N.t(ride.jet ? 'getOnJet' : ride.info.bike ? 'getOnBike' : 'getOn', { name: ride.info.name });
     offer = ride;
     face('door', player === ethan && !pillion && ride && ICONS[ride.info && ride.info.kind] && !taken(ride) ? text.replace(/^\S+/, ICONS[ride.info.kind]) : text);
@@ -1418,7 +1421,7 @@
     if (dock >= 0 && [...ferry.others.values()].some(o => o.from === dock)) dock = -1;   // a friend is out with this ship
     $('sail').hidden = dock < 0;
     if (dock < 0) return;
-    const text = I18N.t('sail', { name: I18N.ports[(dock + 1) % ferry.ports.length] });
+    const text = I18N.t('sail', { name: I18N.ports[ferry.next(dock)] });
     face('sail', text);
   }
   // carries whoever is playing, and their car with them
@@ -1511,16 +1514,16 @@
   $('lift').onclick = takeLift;
 
   // ---------- flying as a passenger ----------
-  // A ticket is bought on foot at the desk of either airport. When the airliner next stands at that gate its holder gets
-  // on, and gets off at the other end.
+  // Every route has its own desk at the airport, and a ticket is bought there on foot. When the airliner next stands at its gate
+  // the holder gets on, and gets off at the other end. `ticket` is the number of the desk it was bought at.
   let ticket = -1, desk = -1, called = false;
   const NEAR = 45;
-  const other = airport => I18N.airports[1 - airport];
+  const other = n => I18N.airports[AIRPORTS.desks[n].to];
   function updateTicket() {
     const away = !player || isTrain(player) || player.plane || player.jet || ferry.sailing || cranes.riding || cable.riding || pillion || racing() || inGame();
     desk = away || (player !== ethan && Math.abs(player.v) > 6) ? -1 : AIRPORTS.desks.findIndex(q => Math.hypot(player.x - q.x, player.z - q.z) < (player === ethan ? 3 : 7));
     if (ticket >= 0 && player && !pillion) {
-      const q = AIRPORTS.desks[ticket], here = liners.find(l => l.waiting && l.from === ticket), near = Math.hypot(player.x - q.x, player.z - q.z) < NEAR;
+      const q = AIRPORTS.desks[ticket], here = liners.here(q), near = Math.hypot(player.x - q.x, player.z - q.z) < NEAR;
       if (here && near && player === ethan && !away) return boardLiner(here);
       if (here && !called) { called = true; hint(I18N.t(near ? 'planeOnFoot' : 'planeHere')); }
       if (!here) called = false;
@@ -1528,7 +1531,7 @@
     const shown = !away && (ticket >= 0 || desk >= 0);
     $('ticket').hidden = !shown; $('ticket').disabled = ticket >= 0;
     if (!shown) return;
-    const left = ticket < 0 ? 0 : Math.ceil(liners.eta(ticket));
+    const left = ticket < 0 ? 0 : Math.ceil(liners.eta(AIRPORTS.desks[ticket], transit.clock));
     face('ticket', ticket < 0 ? I18N.t('ticket', { name: other(desk) }) : left ? I18N.t('planeIn', { time: Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0') }) : I18N.t('planeNow'));
   }
   function buyTicket() {
@@ -1550,12 +1553,12 @@
   }
   function rideLiner() {
     const liner = pillion;
-    if (liner.waiting && liner.from !== ticket) { const name = I18N.airports[liner.from]; leaveLiner(); return hint(I18N.t('landed', { name })); }
+    if (liner.waiting && liner.at !== AIRPORTS.desks[ticket].airport) { const name = I18N.airports[liner.at]; leaveLiner(); return hint(I18N.t('landed', { name })); }
     follow();
   }
   // off at the gate, and over to the desk there
   function leaveLiner() {
-    const q = AIRPORTS.desks[pillion.from];
+    const q = AIRPORTS.desks.find(d => d.route === pillion.route && d.airport === pillion.at);
     pillion = null; ticket = -1;
     Object.assign(ethan, { x: q.x + 4, y: 0, z: q.z, yaw: q.yaw, stride: 0, swing: 0 }); bump(ethan);
     ETHAN.pose(ethan.mesh, 0); placeEthan(); ethan.mesh.visible = true;
@@ -1579,10 +1582,10 @@
     const walking = player === ethan && !pillion && !cable.riding && !ferry.sailing && !cranes.riding && !racing() && !inGame() && $('result').hidden;
     const home = rooms.inside(ethan);
     stairs = !walking ? null : rooms.way(ethan) || (home ? null : transit.way(ethan));
-    $('stairs').hidden = !stairs; if (stairs) face('stairs', stairs.room ? I18N.t(stairs.out ? 'goOut' : 'goIn', { name: stairs.room.name() }) : I18N.t(transit.below(ethan) ? 'goUp' : 'goDown', { n: 'AB'[stairs.n] }));
+    $('stairs').hidden = !stairs; if (stairs) face('stairs', stairs.room ? I18N.t(stairs.out ? 'goOut' : 'goIn', { name: stairs.room.name() }) : stairs.express ? I18N.t(stairs.down ? 'fromExpress' : 'toExpress', { name: TRANSIT.name(stairs.express.key) }) : I18N.t(transit.below(ethan) ? 'goUp' : 'goDown', { n: 'AB'[stairs.n] }));
     neighbour = walking && !home ? homes.near(ethan) : null; $('swap').hidden = !neighbour; if (neighbour) face('swap', I18N.t('swap', { name: ETHAN.people[neighbour.n].name }));
     plaything = walking ? rooms.toyNear(ethan) : null; $('toy').hidden = !plaything; if (plaything) face('toy', plaything.toyIcon + ' ' + I18N.t('toy_' + plaything.key + (plaything.on && !plaything.toy.pulse ? '_off' : '')));
-    $('hud').classList.toggle('along', !!fair.riding && !fair.riding.steers);
+    $('hud').classList.toggle('along', pillion ? pillion !== player : !!fair.riding && !fair.riding.steers);
     const offered = fair.riding || (walking && !home) ? fair.text(ethan, walking) : ''; $('fun').hidden = !offered; if (offered) face('fun', offered);
     const text = fair.riding ? fair.notice(ethan) : !walking ? '' : home ? rooms.roomOf(ethan).icon + ' ' + rooms.roomOf(ethan).name() : fair.notice(ethan) || transit.notice(ethan, trains); $('board').hidden = !text; if (text) write('board', text);
   }
@@ -1598,12 +1601,12 @@
   $('fun').onclick = () => { updateStop(); if (fair.riding) { if (fair.mayLeave()) { SFX.door(); leaveFair(); } } else if (fair.offer && !$('fun').hidden) fair.board(); updateDoor(); };
   function getAboard(q) {
     pillion = q; ethan.mesh.visible = false; follow(); clearKeys(); called4 = transit.placeOf(q);
-    $('reset').hidden = true; snap = true; hint(I18N.t(q.kind === 'bus' ? 'onBus' : 'onSub')); updateDoor();
+    $('reset').hidden = true; snap = true; hint(I18N.t({ bus: 'onBus', sub: 'onSub', express: 'onExpress' }[q.kind])); updateDoor();
   }
   function rideAlong() {
     follow();
     if (!pillion.waiting) { called4 = ''; return; }
-    const at = transit.placeOf(pillion); if (at !== called4) { called4 = at; SFX.chime(); hint((pillion.kind === 'bus' ? '🚏 ' : '🚇 ') + at); }
+    const at = transit.placeOf(pillion); if (at !== called4) { called4 = at; SFX.chime(); hint({ bus: '🚏 ', sub: '🚇 ', express: '🚄 ' }[pillion.kind] + at); }
   }
   function alight() {
     const at = transit.off(pillion); pillion = null;
@@ -1685,14 +1688,17 @@
 
   // ---------- the map screen: a flat map to look around and pick a destination on ----------
   const chart = { open: false, cx: 0, cy: 0, k: .1 }, sheet = $('chart'), paper = $('chartPaper');
+  // the most important first (see nav.js): what takes one from city to city, then what there is to do
   const places = [
-    ...AIRPORTS.list.map(a => [(a.area[0] + a.area[2]) / 2, (a.area[1] + a.area[3]) / 2, '✈']),
-    ...AIRPORTS.desks.map(q => [...rug(q.x, q.z), '🎫']),
+    ...AIRPORTS.list.map(a => [(a.area[0] + a.area[2]) / 2, (a.area[1] + a.area[3]) / 2, '✈']), ...transit.express.halls.map(h => [h.px, h.py, '🚄']),
+    ...AIRPORTS.desks.filter(q => !q.n).map(q => [...rug(q.x, q.z), '🎫']),
     ...ferry.ports.map(q => [...rug(q.x, q.z), '⚓']),
     [MOUNTAIN.CX, MOUNTAIN.CY + 2230, '🏁'], [MOUNTAIN.meet.x, MOUNTAIN.meet.y, '🚦'], [STARS.MEET.x, STARS.MEET.y, '⭐'], [MOTO.AREA.x1 + 60, MOTO.AREA.y0 + MOTO.GATE * 10, '🏍'], [FOOTBALL.MEET.x, FOOTBALL.MEET.y, '⚽'], [BASEBALL.HOME.x, BASEBALL.HOME.y, '⚾'], [(AIRRACE.YARD.x0 + AIRRACE.YARD.x1) / 2, (AIRRACE.YARD.y0 + AIRRACE.YARD.y1) / 2, '🛩'], [JETSKI.JETTY.x, JETSKI.JETTY.y1 - 60, '🚤'], [...VOLCANO.view, '🌋'],
     [(DIGGER.AREA.x0 + DIGGER.AREA.x1) / 2, (DIGGER.AREA.y0 + DIGGER.AREA.y1) / 2, '🚧'], ...rooms.places,
     ...WEST.stations.map(([x, y]) => [x, y, '🚡']), ...CARNIVAL.places, ...homes.places, ...transit.places, ...CITIES.places,
   ];
+  const towns = [[-300, 500, 'Toy City'], ...CITIES.list.map(c => [(c.land[0].reduce((s, q) => s + q[0], 0)) / c.land[0].length, (c.land[0].reduce((s, q) => s + q[1], 0)) / c.land[0].length, c.names[I18N.lang] || c.names.en])];
+  const net = { lines: transit.busWays, stops: transit.busStops, metros: transit.metroWays, express: transit.express.pts, sea: ferry.ports.map(q => q.route.getSpacedPoints(60).map(v => rug(v.x, v.z))), air: liners.ways };
   const dpr = () => Math.min(devicePixelRatio || 1, 2);
   const fit = () => Math.min(innerWidth / (B.x1 - B.x0), innerHeight / (B.y1 - B.y0));
   function settle() {
@@ -1705,7 +1711,7 @@
   function drawChart(who) {
     const w = Math.round(innerWidth * dpr()), h = Math.round(innerHeight * dpr());
     if (paper.width !== w || paper.height !== h) { paper.width = w; paper.height = h; }
-    NAV.draw(paper, { cx: chart.cx, cy: chart.cy, k: chart.k * dpr(), who, path, target, star: starChase.mark || air.mark || jets.mark, friends: crew.filter(f => f.here), places, buses: transit, dot: dpr() });
+    NAV.draw(paper, { cx: chart.cx, cy: chart.cy, k: chart.k * dpr(), who, path, target, star: starChase.mark || air.mark || jets.mark, friends: crew.filter(f => f.here), places, towns, net, dot: dpr() });
   }
   function centre() { [chart.cx, chart.cy] = rug(followed().x, followed().z); settle(); }
   function openChart() {
@@ -1835,7 +1841,7 @@
     if (!NET.on || (sendIn -= dt) > 0) return;
     sendIn = 1 / 15;
     // what runs on its own: the host keeps the time, the cable car, the cranes and the airliner, and the train is told by whoever runs it
-    if (NET.hosting || trains.some(q => q.conductor)) NET.send({ t: 'lines', ...(NET.hosting && { cable: +cable.clock.toFixed(3), hour: +hour.toFixed(5), day, cranes: cranes.clocks, liners: liners.map(l => l.state), sub: +transit.clock.toFixed(3), buses: transit.state(), ...((tick = (tick + 1) % 3) || { cars: traffic.state() }) }), trains: trains.map(q => q.conductor ? [+q.d.toFixed(3), +q.v.toFixed(3), +q.waiting] : 0) });
+    if (NET.hosting || trains.some(q => q.conductor)) NET.send({ t: 'lines', ...(NET.hosting && { cable: +cable.clock.toFixed(3), hour: +hour.toFixed(5), day, cranes: cranes.clocks, sub: +transit.clock.toFixed(3), buses: transit.state(), ...((tick = (tick + 1) % 3) || { cars: traffic.state() }) }), trains: trains.map(q => q.conductor ? [+q.d.toFixed(3), +q.v.toFixed(3), +q.waiting] : 0) });
     const who = picked;
     if (!player) return NET.send({ t: 'at', w: who, b: petPicked, n: -2 });
     const carried = pillion || (cable.riding ? cable.rider : isTrain(player) ? player : null), m = now ? now.mesh : ethan.mesh;
@@ -1892,7 +1898,6 @@
       if (from === 0) {
         if (sound([m.cable], 1)) cable.follow(m.cable);
         if (sound(m.cranes, cranes.cranes.length)) cranes.followClocks(m.cranes);
-        if (Array.isArray(m.liners)) liners.forEach((q, i) => { const l = m.liners[i]; if (sound(l, 5) && (l[0] === 0 || l[0] === 1)) q.follow(l); });
         transit.follow(m.sub, m.buses);
         if (m.cars) traffic.follow(m.cars);
         if (sound([m.hour, m.day], 2) && m.hour >= 0 && m.hour < 24 && m.day >= 0 && m.day <= 1e6) { const gap = (Math.floor(m.day) - day) * 24 + m.hour - hour; passTime(Math.abs(gap) > .1 ? gap : gap * .2); }
@@ -2068,7 +2073,7 @@
     if (shared && full(fleet[n])) return say('bikeFull');
     if (n < count) player = fleet[n];
     else {
-      const free = planes.slice(n === count ? 0 : 2, n === count ? 2 : 4).find(q => !driverOf(q));
+      const free = planes.slice(0, AIRPORTS.list.length * 2).filter(q => q.heli === (n !== count)).find(q => !driverOf(q));
       if (!free) return say('carTaken');
       player = free; park(player); told = false; air.atYard(player) || hint(I18N.t(player.heli ? 'howToHover' : 'howToFly'));
     }
@@ -2275,7 +2280,7 @@
     if ((saveIn -= real) < 0) { saveIn = 2; store.set('time', hour.toFixed(3)); store.set('day', String(day)); saveSpot(); }
     runTrains(dt); runCrossings(dt); runBuses(dt); runTraffic(dt);
     const followed = pillion || (cable.riding ? cable.rider : ferry.sailing ? boat : cranes.riding ? rider : player);
-    homes.update(dt, player ? followed : null, whoIsOut()); transit.update(dt, player && !rooms.inside(followed) ? followed : null); fair.update(dt, followed); rooms.update(dt, player ? followed : null); runVolcano(real);
+    homes.update(dt, player ? followed : null, whoIsOut()); transit.update(Math.min(.25, real), player && !rooms.inside(followed) ? followed : null); fair.update(dt, followed); rooms.update(dt, player ? followed : null); runVolcano(real);
     const under = !!player && transit.below(followed), skyNow = { time: day * 24 + hour, dt, below: under, menu: !player, cold: player ? coldAt(followed.x, followed.z, followed.y) : 0, sheltered: !!player && inTunnel(followed.x, followed.z, followed.y), sfx: SFX };
     const silent = !player || player === ethan; if ($('horn').hidden !== silent) $('horn').hidden = silent;   // nothing to hoot with on foot
     if ($('mini').hidden !== under) $('mini').hidden = under;   // the street map says nothing about a room under the ground
@@ -2302,7 +2307,7 @@
     sounds(dt);
     cranes.update(dt); site.update(dt);
     cable.update(dt);
-    runFlights(Math.min(.25, real));
+    runFlights();
     ferry.update(dt);
     moveCrew(dt);
     for (const f of crew) { const quiet = NET.quietOf(f.seat); if (quiet !== !!f.quiet) { f.quiet = quiet; if (quiet) hint(I18N.t('friendAway', { name: nameOf(f) })); } }

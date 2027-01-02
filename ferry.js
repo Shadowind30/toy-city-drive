@@ -1,4 +1,4 @@
-// The sea round the island, its six docks and the ferries. Positions are "rug pixels" (10 px = 1 world unit).
+// The sea round the island, the eight docks and the ferries. Positions are "rug pixels" (10 px = 1 world unit).
 const PORTS = (() => {
   CITY.bounds = { x0: -4200, y0: -5900, x1: 12200, y1: 4900 };
 
@@ -8,7 +8,7 @@ const PORTS = (() => {
     [500,2500],[0,2540],[-330,2450],[-1500,2750],[-2600,2600],[-3100,2050],[-3190,900],[-3150,-300],[-2650,-1300],[-1500,-1600],[-500,-1500],
     [-430,-2200],[-520,-2900]];
 
-  // in the order the ferry visits them: berth = where the ship ties up, shore = where you step off
+  // berth = where the ship ties up, shore = where you step off; the first six have a crane as well (see cranes.js)
   const list = [
     { berth: [-3430,900], shore: [-3270,900], heading: [1,0] },    // city harbour
     { berth: [1050,-3640], shore: [1050,-3480], heading: [0,1] }, // snow
@@ -16,15 +16,21 @@ const PORTS = (() => {
     { berth: [3800,3180], shore: [3800,3020], heading: [0,-1] },  // desert
     { berth: [900,2950], shore: [900,2790], heading: [0,-1] },    // south beach
     { berth: [-4430,1100], shore: [-4590,1100], heading: [-1,0] }, // carnival island
+    { berth: [3720,-6855], shore: [3560,-6855], heading: [-1,0] }, // Snow York, its east pier
+    { berth: [1000,5180], shore: [1000,5340], heading: [0,1] },    // Coral Bay, under the express
   ];
-  // open-water points between each dock and the next
+  // the order the ferry visits them in
+  const ORDER = [0, 1, 6, 2, 3, 4, 7, 5], next = i => ORDER[(ORDER.indexOf(i) + 1) % ORDER.length];
+  // open-water points between each dock and the one after it
   const lanes = [
     [[-3750,0],[-3500,-1500],[-3130,-3000],[-2050,-4080],[-200,-3950]],
-    [[1150,-4250],[1500,-4720],[3000,-4820],[4300,-5250],[5600,-5550],[7900,-5450],[9250,-4600],[11200,-2900],[11900,-1200]],
+    [[1150,-4250],[1600,-4850],[2900,-5150],[3750,-5700],[4050,-6300],[3850,-6650]],
     [[11900,1200],[11200,2900],[10300,4300],[10150,5700],[9300,6950],[7500,7300],[5900,6800],[5150,5500],[4900,4300],[4500,3500]],
     [[3950,4000],[3700,4550],[2500,4650],[1100,4500],[950,3600]],
-    [[0,2900],[-1500,3150],[-3000,2950],[-3850,2450],[-4000,1700]],
+    [[880,3500],[900,4150],[1200,4720],[1330,5100]],
     [[-4200,700],[-3850,500],[-3600,640]],
+    [[3850,-6550],[4250,-6050],[5100,-5620],[6400,-5500],[7900,-5450],[9250,-4600],[11200,-2900],[11900,-1200]],
+    [[700,5050],[150,4350],[-450,4020],[-1500,4050],[-2700,3900],[-3600,3150],[-3960,2400],[-4000,1700]],
   ];
 
   CITY.piers.splice(1, 1, [-3360,863,370,75]);
@@ -55,12 +61,20 @@ const PORTS = (() => {
     return g;
   }
 
+  // the sign of a dock, at the side of its pier
+  let anchor;
+  function post(scene, { x, z, yaw }) {
+    if (!anchor) { const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 128; g.fillStyle = '#14507a'; g.fillRect(0, 0, 128, 128); g.strokeStyle = '#fff'; g.lineWidth = 7; g.strokeRect(7, 7, 114, 114); g.fillStyle = '#fff'; g.font = '800 84px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('⚓', 64, 70); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; anchor = { look: new THREE.MeshLambertMaterial({ map: t }), side: new THREE.MeshLambertMaterial({ color: 0x14507a }), pole: new THREE.MeshLambertMaterial({ color: 0xf4f6fa }) }; }
+    const g = new THREE.Group(), { look, side, pole } = anchor; g.position.set(x + Math.cos(yaw) * 3.4, 0, z - Math.sin(yaw) * 3.4); g.rotation.y = yaw;
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(.13, .13, 4.4, 8), pole), plate = new THREE.Mesh(new THREE.BoxGeometry(2.3, 2.3, .16), [side, side, side, side, look, look]); rod.position.y = 2.2; plate.position.y = 5.2; rod.castShadow = plate.castShadow = true; g.add(rod, plate); scene.add(g);
+  }
   const DECK = 1.15, SECONDS = 7;
+  const way = i => { const c = new THREE.CatmullRomCurve3([list[i].berth, ...lanes[i], list[next(i)].berth].map(([x, y]) => new THREE.Vector3(x, 0, y)), false, 'centripetal'); return c.getPoints(80).map(p => [p.x, p.z]); };
   function make(scene) {
     const wx = x => MAP.wx(x), wz = y => MAP.wz(y), v = ([x, y]) => new THREE.Vector3(wx(x), 0, wz(y));
     const ports = list.map((p, i) => {
-      const next = list[(i + 1) % list.length];
-      const route = new THREE.CatmullRomCurve3([p.berth, ...lanes[i], next.berth].map(v), false, 'centripetal');
+      const to = list[next(i)];
+      const route = new THREE.CatmullRomCurve3([p.berth, ...lanes[i], to.berth].map(v), false, 'centripetal');
       route.arcLengthDivisions = 600;
       const mesh = ship(), moored = v(p.berth);
       // tied up broadside to the pier, bow pointing the way it will leave
@@ -73,6 +87,7 @@ const PORTS = (() => {
         moor() { mesh.position.copy(moored); mesh.rotation.y = angle; mesh.visible = true; },
       };
       port.moor();
+      post(scene, port);
       return port;
     });
 
@@ -80,7 +95,6 @@ const PORTS = (() => {
     // several may be under way at once: one's own and the friends', each on the ship of the port it left
     const boat = { x: 0, y: DECK, z: 0, yaw: 0 }, others = new Map();   // by the friend's seat: { from, t, boat }
     let trip = null;
-    const next = from => (from + 1) % ports.length;
     // puts every ship where it belongs
     function draw() {
       ports.forEach((port, i) => {
@@ -106,7 +120,7 @@ const PORTS = (() => {
       return reached;
     }
     return {
-      ports, boat, others, sail, step, finish: () => trip && step(SECONDS),
+      ports, boat, others, next, sail, step, finish: () => trip && step(SECONDS),
       get sailing() { return !!trip; }, get trip() { return trip; },
       // a friend's trip as they tell it, or null when they are not sailing; true when it has just begun
       follow(who, from, t) {
@@ -122,5 +136,5 @@ const PORTS = (() => {
   }
 
   // the ways the ships go, for whoever wants to build something across the sea
-  return { make, DECK, lanes: list.map((p, i) => [p.berth, ...lanes[i], list[(i + 1) % list.length].berth]) };
+  return { make, DECK, lanes: list.map((p, i) => way(i)) };
 })();

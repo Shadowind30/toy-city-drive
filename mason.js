@@ -31,9 +31,11 @@ const MASON = (() => {
     for (const k in WALLS) looks[k] = wall(k);
     const lots = new Map(), solids = [], tops = [], tint = new THREE.Color(), tints = new Map();
     const rgb = c => { let t = tints.get(c); if (!t) { tint.set(c); tints.set(c, t = [tint.r, tint.g, tint.b]); } return t; };
-    let ox = 0, oy = 0, oz = 0, cs = 1, sn = 0, home = '';
+    let ox = 0, oy = 0, oz = 0, cs = 1, sn = 0, home = '', hushed = false;
     // where the shapes that follow are put: their own middle, and which way they are turned
-    function at(x, y, z, yaw = 0) { ox = x; oy = y; oz = z; cs = Math.cos(yaw); sn = Math.sin(yaw); home = Math.floor(x / SQUARE) + ':' + Math.floor(z / SQUARE); return api; }
+    function at(x, y, z, yaw = 0) { ox = x; oy = y; oz = z; cs = Math.cos(yaw); sn = Math.sin(yaw); home = Math.floor(x / SQUARE) + ':' + Math.floor(z / SQUARE); hushed = false; return api; }
+    // leaves out what is put down here, until the next place
+    const hush = () => { hushed = true; return api; };
     const lot = look => { const key = look + ':' + home; let l = lots.get(key); if (!l) lots.set(key, l = { look, home, pos: [], nor: [], col: [], uv: [], idx: [], n: 0 }); return l; };
     function corner(l, x, y, z, nx, ny, nz, c, u, v) { l.pos.push(ox + x * cs + z * sn, oy + y, oz - x * sn + z * cs); l.nor.push(nx * cs + nz * sn, ny, nz * cs - nx * sn); l.col.push(c[0], c[1], c[2]); l.uv.push(u, v); return l.n++; }
     function face(l, c, p, n, uv) { const i = l.n; for (let k = 0; k < 4; k++) corner(l, p[k][0], p[k][1], p[k][2], n[0], n[1], n[2], c, uv ? uv[k][0] : 0, uv ? uv[k][1] : 0); l.idx.push(i, i + 1, i + 2, i, i + 2, i + 3); }
@@ -99,7 +101,7 @@ const MASON = (() => {
     }
     // nobody gets through a block of w by d, or into a circle; h is how high it is for whoever flies
     function solid(x, z, w, d, h, y) { const wx = ox + x * cs + z * sn, wz = oz - x * sn + z * cs, hx = (Math.abs(w * cs) + Math.abs(d * sn)) / 2, hz = (Math.abs(w * sn) + Math.abs(d * cs)) / 2; solids.push({ x: wx, z: wz, hx, hz, ...(y !== undefined && { y }) }); if (h) tops.push([wx - hx, wx + hx, wz - hz, wz + hz, oy + h]); return api; }
-    function post(x, z, r, h) { const wx = ox + x * cs + z * sn, wz = oz - x * sn + z * cs; solids.push({ x: wx, z: wz, r }); if (h) tops.push([wx - r, wx + r, wz - r, wz + r, oy + h]); return api; }
+    function post(x, z, r, h) { if (hushed) return api; const wx = ox + x * cs + z * sn, wz = oz - x * sn + z * cs; solids.push({ x: wx, z: wz, r }); if (h) tops.push([wx - r, wx + r, wz - r, wz + r, oy + h]); return api; }
     const high = (x, z, w, d, h) => { solid(x, z, w, d, h); solids.pop(); return api; };
 
     // Things there are hundreds of, as trees and lamps, are made once: `stamp` describes one, `put` sets one down where `at` is.
@@ -110,6 +112,7 @@ const MASON = (() => {
       const parts = []; for (const [k, l] of lots) if (l.home === '*' + name) { parts.push([looks[l.look], shape(l)]); lots.delete(k); } stamps.set(name, { far, parts }); return api;
     }
     function put(name, x = 0, z = 0, size = 1, yaw = 0, color = 0xffffff, tall = size) {
+      if (hushed) return api;
       const key = name + '|' + home; if (!places.has(key)) places.set(key, []); places.get(key).push([ox + x * cs + z * sn, oy, oz - x * sn + z * cs, Math.atan2(sn, cs) + yaw, size, tall, color]); return api;
     }
     function shape(l) {
@@ -137,7 +140,7 @@ const MASON = (() => {
       places.clear();
       return { small, near(o) { for (const [m, x, z, far] of small) m.visible = Math.max(Math.abs(o.x - x), Math.abs(o.z - z)) < SQUARE / 2 + far * .55 && (o.y || 0) < 160; } };
     }
-    const api = { at, box, rod, ball, gable, tent, beam, leaf, panel, slab, solid, post, high, stamp, put, parts: name => stamps.get(name).parts, finish, looks, solids, tops };
+    const api = { at, hush, box, rod, ball, gable, tent, beam, leaf, panel, slab, solid, post, high, stamp, put, parts: name => stamps.get(name).parts, finish, looks, solids, tops };
     return api;
   }
   return { make, dice, canvas, WALLS };

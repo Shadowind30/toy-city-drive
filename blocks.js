@@ -134,7 +134,7 @@ const BLOCKS = (() => {
   function build(M, g) {
     const { list, height } = g, pics = sheets(g.lang), glow = []; Object.assign(M.looks, pics); M.looks.screen.vertexColors = false;
     for (const k in MASON.WALLS) glow.push(M.looks[k]); for (const m of [pics.sign, pics.route]) { m.userData.glow = 0xd8d8d8; glow.push(m); }
-    const on = (px, py, yaw = 0) => { const x = wx(px), z = wz(py); M.at(x, height(x, z), z, yaw); return M; };
+    const on = (px, py, yaw = 0) => { const x = wx(px), z = wz(py); M.at(x, height(x, z), z, yaw); if (!NETWORK.clear(px, py) || AIRPORTS.inside(px, py, 10)) M.hush(); return M; };
     const beacons = [];
     let r, cold;
 
@@ -313,7 +313,7 @@ const BLOCKS = (() => {
         for (const p of [-170, 150, 470, 790]) for (let y = 9640; y < 9940; y += 92) for (const s of [-1, 1]) if (r.odds(.85)) yacht(p + s * 78, y, s > 0 ? Math.PI / 2 : -Math.PI / 2, r.in(.8, 1.15)); liner(1380, 9720);
       },
       quay(b) { for (let y = b.y0 + 30; y < b.y1; y += 120) { if ([6600, 7200, 8400].some(k => Math.abs(k - y) < 110)) continue; palm((b.x0 + b.x1) / 2, y); lamp((b.x0 + b.x1) / 2, y + 60, b.x0 < 1800 ? Math.PI / 2 : -Math.PI / 2); } for (let i = 0; i < 5; i++) { const y = r.in(b.y0 + 100, b.y1 - 100); if ([6600, 7200, 8400].some(k => Math.abs(k - y) < 170)) continue; if (b.x0 < 1800) yacht(b.x1 + r.in(160, 280), y, r.in(-.4, .4), r.in(.7, 1)); } },
-      shore(b) { for (let x = b.x0 + 40; x < b.x1; x += 92) { if (Math.abs(x + 450) < 120) continue; palm(x, b.y0 + r.in(125, 140)); if (r.odds(.4)) palm(x + 40, b.y0 + r.in(240, 320)); if (r.odds(.35)) bench(x + 46, b.y0 + 228, Math.PI); } for (let x = b.x0 + 80; x < b.x1; x += 150) if (Math.abs(x + 450) > 110) lamp(x, b.y0 + 228, Math.PI); welcome(-300, 5760); },
+      shore(b) { for (let x = b.x0 + 40; x < b.x1; x += 92) { if (Math.abs(x + 450) < 120 || [300, 1000].some(v => Math.abs(x - v) < 75)) continue; palm(x, b.y0 + r.in(125, 140)); if (r.odds(.4)) palm(x + 40, b.y0 + r.in(240, 320)); if (r.odds(.35)) bench(x + 46, b.y0 + 228, Math.PI); } for (let x = b.x0 + 80; x < b.x1; x += 150) if (Math.abs(x + 450) > 110 && ![250, 1000].some(v => Math.abs(x - v) < 60)) lamp(x, b.y0 + 228, Math.PI); welcome(-300, 5760); },
       grove(b) { for (let i = 0; i < 46; i++) { const x = r.in(b.x0, b.x1), y = r.in(b.y0, b.y1); if (Math.abs(x + 2250) < 90) continue; r.odds(.5) ? leafy(x, y, 0xf08a24) : palm(x, y); } },
       hill(b) {
         for (const v of villas()) villa(v); const road = [[-2500,7200],[-2750,7330],[-3200,7370],[-3800,7330],[-4010,6900],[-3960,6350],[-3650,6020],[-3150,5980],[-2700,6080],[-2250,6000],[-2600,7800],[-2760,8000],[-2700,8250],[-3980,6800],[-3600,6800],[-3470,6780]];

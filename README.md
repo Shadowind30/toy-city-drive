@@ -56,18 +56,18 @@ drives them. There are none on the race courses, and fewer during star chase.
 **Elevated roads:** a highway crosses the south of the rug above the streets and the car parks, and the train's
 southern stretch runs on a viaduct with roads passing underneath.
 
-**Airports:** a big one on the southern cape below the city and one on the snowy northern cape, each with a plane and
-a helicopter. Two airliners fly between them and swap places, so the next plane is at most about a minute away.
+**Airports:** four of them: at Toy City, in the Snow Village, and one each at Snow York and Coral Bay, each with a plane and
+a helicopter.
 
 **Planes:** choose **Plane** on the first screen, or walk up to one on foot. Speed up with ▲, hold ⤒ (`Space`) to
-take off, steer with ◀ ▶ and come down with ⤓ (`Shift`) over either airport.
+take off, steer with ◀ ▶ and come down with ⤓ (`Shift`) over any airport.
 
 **Helicopters:** ⤒ ⤓ go straight up and down, ▲ ▼ forwards and backwards, ◀ ▶ turn. Land on any open ground.
 
 **Playing together:** two to four devices on the same Wi-Fi can share the city. Tap **Play together** on the first screen; one hosts and
 the others type the room code or scan the QR code. Each player's car, plane or character shows up on the other screens, and
 as a coloured arrow on the map. Those who pick the same character wear different colours. The train and the cable car are the same
-for all: whoever boards the train first drives, and the others can ride along. The ferries, cranes,
+for all: whoever boards the train first drives, and the others can ride along. The express, buses, subways, ferries, cranes,
 airliners and time of day match as well.
 The devices are introduced by the free [PeerJS](https://peerjs.com) service, which needs internet; the game itself goes directly between the guests and the host.
 
@@ -83,8 +83,6 @@ empties it where you point. The machine cannot leave its fence and is not on the
 **The river:** winds from the snow airport down to the south coast, splits round an island and takes in a stream from the lake.
 Cross it by the bridges, wherever a road or the railway meets it.
 
-**Flying as a passenger:** stand in the yellow ring at the ticket desk of either airport (🎫 on the map) and buy a ticket (or `B`). You get
-on by yourself when an airliner is next at the gate, as long as you wait near the desk on foot, and get off at the other airport.
 **Two more cities:** a bridge leads north from the ring road to **Snow York** (🗽), a winter city of towers, brick streets, lit screens on
 the square, a skating rink, a snowy park, piers and a lady with an ice cream. Another leads south from the beach to **Coral Bay** (🌴): neon
 hotels along the beach, glass towers, a marina, gardens with pools, and a hill with an observatory and the city's name in tall letters.
@@ -105,7 +103,7 @@ hops up on whatever you get into; a friend you play with sees it too.
 **The race course:** the whole mountain east of the countryside is a circuit, from the grandstands at its foot up through the
 hairpins to the summit and down again. Follow the arrows; crossing the finish line starts the clock, and your best lap is remembered.
 Lanes at both ends of the finishing straight join the ring road round the foot. A tunnel runs straight through underneath,
-and the ferry calls at the eastern shore.
+and the ferry and the express call at the eastern shore.
 
 **Homes:** every car, motorbike and character lives in another part of the land; the first screen says where. Picking another character
 also picks the ride parked at their door, and starts there. Whoever nobody plays stands at home, by the letterbox with their name, and waves:
@@ -161,12 +159,24 @@ barn, igloo and circus. Each has something to play with (`X`), and friends see e
 or race through floating arches on one of four routes (south bay, sunset coast, round the volcano, whole island), 1 or 3 laps, against friends, the
 computer's riders or both. An arch gives a boost, a missed one costs 3 seconds. Floating ramps throw you into the air.
 
-**Cranes:** every dock has one, busy shifting a container. Stop on the yellow ring on the pier and tap **Crane ride**
+**Cranes:** six of the docks have one, busy shifting a container. Stop on the yellow ring on the pier and tap **Crane ride**
 (`G`) to be lifted and swung over the sea.
 
-**Buses, subway and train stops:** on foot at a stop, a notice counts down to what comes next. Four bus lines (numbered and coloured on the map) run
-round the island and wait for whatever is on the road. The subway (🚇) is a loop with eight stations; each has a way in on either side of
-the street, so it is also a passage underneath. Two trains stop at six platforms (🚉) and drive themselves until ▲ or ▼ is touched.
+**Public transport** has two levels. Every stop counts down to what comes next, no wait is longer than about a minute, and everything that
+rides by itself is a yellow button at the stop: get on, and off again at whichever stop you like. Zoomed out, the map shows the lines between
+the cities; zoomed in, those inside them as well.
+
+*Inside the cities:* Toy City has bus lines 1 to 4, a subway with eight stations (🚇) and two trains at six platforms (🚉), which drive themselves until
+▲ or ▼ is touched. Snow York has buses 5 and 6 and a subway, Coral Bay has bus 7, the beach trolley 8 and a subway, with six stations each.
+Every subway station has a way in on either side of the street, so it is also a passage underneath. Buses wait for whatever is on the road.
+
+*Between the cities:*
+- **Express (🚄):** trains on a track high over the sea, both ways round the whole land, with stations at the west coast, Snow York, Pine Pass, Race Mountain,
+  Sunset Mesa and Coral Bay. Stand in the yellow ring, take the lift up (🛗), and get on from either side of the platform.
+- **Coaches A and B:** round all the cities by road, one line each way.
+- **Flights:** stand in the yellow ring at a ticket desk (🎫) and buy a ticket (or `B`). You get on by yourself when the plane is at the gate, as long as you
+  wait near the desk on foot. Toy City flies to all three other airports, and Snow York to Coral Bay.
+- **Ferries (⚓):** from dock to dock round the land, with your car if you like: city harbour, snow dock, Snow York, the mountain, the desert, south beach, Coral Bay, Carnival Island.
 
 **Riding the train:** get off your car, walk up to the train (it waits for you) and tap 🚂. ▲ and ▼
 are the throttle and the brake or reverse; the track does the steering. Slow down to get off (🚶).
@@ -191,7 +201,7 @@ Android / desktop Chrome: browser menu → Install app (or Add to Home screen). 
 
 ## Files
 
-`map.js` the original rug, `homes.js` where the characters live, `weather.js` the weather, sun, moon and clouds, `fireworks.js` the New Year's fireworks, `fuse.js` joins what stands still into fewer pieces, `detail.js` what is left out when seen from high up, `city.js` the districts around it, `cities.js` the other two cities and the land between (roads, shores, ground), `blocks.js` what stands there, `mason.js` the building kit for it, `country.js` the countryside, `volcano.js` the volcanic land, `baseball.js` the baseball stadium and its game, `carnival.js` Carnival Island and its rides, `stars.js` the star chase, `motocross.js` the motocross course and its bikes, `football.js` the football ground and penalties, `airrace.js` the plane races, `jetski.js` the jet skis and their races, `transit.js` the train platforms, buses and subway, `interiors.js` the rooms inside buildings, `roads.js` the kinds of road, their lines, junctions and traffic lights, `traffic.js` the traffic, `digger.js` the digging ground and its excavator, `ferry.js` the coastline, docks and ferries, `net.js` the connection between the devices, `nav.js` minimap and routes, `sfx.js` sounds, `airports.js` the airports and plane model, `mountain.js` the mountain and its race course, `westside.js` the western districts and cable car, `river.js` the river and bridges, `cranes.js` the dock cranes, `viaduct.js` the elevated highway and rail, `cars.js` the ten cars and four motorbikes, `pets.js` the pets, `crossings.js` the barriers at the level crossings, `rivals.js` the computer's drivers, `hazards.js` the oil and rocks of a race, `ethan.js` the walking characters, `daynight.js` the clock and lighting, `game.js` driving, cameras and menus.
+`map.js` the original rug, `homes.js` where the characters live, `weather.js` the weather, sun, moon and clouds, `fireworks.js` the New Year's fireworks, `fuse.js` joins what stands still into fewer pieces, `detail.js` what is left out when seen from high up, `city.js` the districts around it, `cities.js` the other two cities and the land between (roads, shores, ground), `blocks.js` what stands there, `mason.js` the building kit for it, `country.js` the countryside, `volcano.js` the volcanic land, `baseball.js` the baseball stadium and its game, `carnival.js` Carnival Island and its rides, `stars.js` the star chase, `motocross.js` the motocross course and its bikes, `football.js` the football ground and penalties, `airrace.js` the plane races, `jetski.js` the jet skis and their races, `network.js` the lines and stops of the public transport, `transit.js` its buses, subways and train platforms, `express.js` the railway round the whole land, `interiors.js` the rooms inside buildings, `roads.js` the kinds of road, their lines, junctions and traffic lights, `traffic.js` the traffic, `digger.js` the digging ground and its excavator, `ferry.js` the coastline, docks and ferries, `net.js` the connection between the devices, `nav.js` minimap and routes, `sfx.js` sounds, `airports.js` the airports and plane model, `mountain.js` the mountain and its race course, `westside.js` the western districts and cable car, `river.js` the river and bridges, `cranes.js` the dock cranes, `viaduct.js` the elevated highway and rail, `cars.js` the ten cars and four motorbikes, `pets.js` the pets, `crossings.js` the barriers at the level crossings, `rivals.js` the computer's drivers, `hazards.js` the oil and rocks of a race, `ethan.js` the walking characters, `daynight.js` the clock and lighting, `game.js` driving, cameras and menus.
 3D rendering by [three.js](https://threejs.org) r160 (MIT), vendored in `vendor/` along with PeerJS and qrcode-generator (both MIT).
 
 `sw.js` saves everything `index.html` names for offline play, and the game opens from that copy; only files loaded later need adding to `ALSO` there. A file is fetched again only when its `?v=` number changes, also on a local server.

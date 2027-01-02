@@ -42,10 +42,12 @@ const DETAIL = (() => {
     }
     // On the ground: what is so far away for its size that it would be a dot of a few pixels is left out. A part of the list is looked at
     // in each frame; all of it after a jump. Seen from straight above (the map view) everything is there.
-    const FAR = 240, BIT = 20, was = new THREE.Vector3(Infinity, 0, 0); let list = [], next = 0, turn = 0, whole = true;
+    const FAR = 240, BIT = 20, was = new THREE.Vector3(Infinity, 0, 0); let list = [], next = 0, turn = 0, whole = true, again = 0;
     function trim(cam) {
       if (cam.isOrthographicCamera) { if (!whole) { for (const o of list) o.layers.enable(0); whole = true; was.x = Infinity; } return; }
-      const p = cam.position, all = whole || p.distanceToSquared(was) > 900; was.copy(p); whole = false;
+      const p = cam.position, jump = whole || p.distanceToSquared(was) > 900, all = jump || again > 0; was.copy(p); whole = false;
+      // whoever jumped along is to be seen where they are now, and who only follows a frame later as well
+      if (jump) again = 2; else if (again) again--; if (all) scene.updateMatrixWorld();
       if (all || next >= list.length) { next = 0; if (all || ++turn % 4 === 0) { list = []; scene.traverse(o => { if (o.isMesh && !o.isInstancedMesh && o.frustumCulled && !o.userData.always) list.push(o); }); } }
       const end = all ? list.length : Math.min(list.length, next + Math.ceil(list.length / BIT));
       for (; next < end; next++) {
