@@ -416,7 +416,7 @@ const QUESTS = (() => {
         if (done.has(m.id)) li.append(el('em', '', '✓')); else if (m.at || m.room || m.k === 'tour') { const go = el('button', '', '🧭'); go.title = t('questWay'); go.setAttribute('aria-label', t('questWay') + ': ' + title(m)); go.onclick = () => { const to = wayTo(m); shut(); if (to) g.setTarget(to); }; li.append(go); }
         return li;
       }));
-      const n = score(); write('sheetSum', `${n}/${MAIN.length}`); $('sheetBar').firstElementChild.style.transform = `scaleX(${n / MAIN.length})`; listing = false;
+      const n = score(); write('sheetSum', `${n}/${MAIN.length}`); write('sheetPrize', t(n === MAIN.length ? 'prizeWon' : 'prize', { n: MAIN.length })); $('sheetBar').firstElementChild.style.transform = `scaleX(${n / MAIN.length})`; listing = false;
     }
     function show() {
       const me = g.followed(); if (!me || g.quiet()) return; g.clearKeys(); open = true; hide('sheet', false);
@@ -496,7 +496,7 @@ const QUESTS = (() => {
     }
     return {
       update, quit, show, shut, done, begin, press, strike, tap, settle, startAt, spotsOf, bringTo, goalOf, wayTo, postOf, folk, inside, told, title, textOf, progress, near: near, finish,
-      get run() { return run; }, get ask() { return ask; }, get offer() { return offer; }, get bud() { return bud; }, get shown() { return shown; }, get held() { return held(); }, get open() { return open; }, get party() { return party; }, get score() { return score(); },
+      get complete() { return MAIN.every(m => done.has(m.id)); }, get run() { return run; }, get ask() { return ask; }, get offer() { return offer; }, get bud() { return bud; }, get shown() { return shown; }, get held() { return held(); }, get open() { return open; }, get party() { return party; }, get score() { return score(); },
       // which character is out in the land for a mission, so as not to be at home as well
       get out() { return bud.mode === 'gone' ? -1 : bud.n; },
       // for the maps: what is being looked for, and on the big one everything still to be done

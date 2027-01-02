@@ -596,6 +596,7 @@
     if (soccer.playing) { snap = true; return soccer.camera(chase); }
     if (park1.playing) { snap = true; return park1.camera(chase); }
     if (chase.far !== 900) { chase.far = 900; chase.near = .5; chase.updateProjectionMatrix(); }   // as it was before the baseball
+    { const wide = 62 + 10 * blaze, by = (wide - chase.fov) * (1 - Math.exp(-dt * 5)); if (Math.abs(by) > .01 || chase.fov !== 62 && !blaze) { chase.fov = Math.abs(wide - chase.fov) < .05 ? wide : chase.fov + by; chase.updateProjectionMatrix(); } }   // the world rushes by
     if (fair.riding) { if (snap) swing = tilt = 0; snap = false; const cam = fair.camera(chase, dt, swing, tilt); eye.copy(cam.position); return cam; }
     if (transit.below(who)) {
       if (snap) swing = tilt = panX = panZ = 0;
@@ -747,14 +748,14 @@
   const endsOf = car => ENDS.map(e => [car.x + Math.sin(car.yaw) * e, car.z + Math.cos(car.yaw) * e]);
   function drive(car, dt) {
     if (hazards.held) { car.v = 0; place(car); return; }   // stuck behind a rock until that gives way
-    const i = starChase.playing ? { ...CARS.EVEN, bike: car.info.bike } : car.info, max = i.speed * PACE * (onRoad(car.x, car.z) || inTunnel(car.x, car.z, car.y) || onDeck(car.x, car.z, car.y) ? 1 : i.rough || .5);
+    const i = starChase.playing ? { ...CARS.EVEN, bike: car.info.bike } : car.info, hot = burn(car, dt), max = i.speed * PACE * (1 + .5 * hot) * (onRoad(car.x, car.z) || inTunnel(car.x, car.z, car.y) || onDeck(car.x, car.z, car.y) ? 1 : i.rough || .5);
     const before = car.v;
-    if (keys.up) car.v += i.accel * PACE * (car.v < 0 ? 2.5 : 1) * dt;
+    if (keys.up || hot) car.v += i.accel * PACE * (1 + 1.4 * hot) * (car.v < 0 ? 2.5 : 1) * dt;
     else if (keys.down) car.v -= i.accel * PACE * (car.v > 0 ? i.brake || 2.5 : .7) * dt;
     else car.v -= Math.sign(car.v) * Math.min(Math.abs(car.v), 14 * (i.coast || 1) * dt);
     if (car.v > max) car.v = Math.max(max, car.v - 50 * dt);
     car.v = Math.max(car.v, -max * .4);
-    if (keys.up || keys.down || Math.abs(car.v) > .5) car.v -= (car.slope || 0) * 12 * (i.climb ?? 1) * dt;
+    if (keys.up || keys.down || hot || Math.abs(car.v) > .5) car.v -= (car.slope || 0) * 12 * (i.climb ?? 1) * dt;
     // on oil neither the engine nor the brakes do much
     if (car.slick > 0) { car.slick -= dt; car.v = before + (car.v - before) * .15; }
     const want = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
@@ -1311,7 +1312,7 @@
   let swamBefore = false, stamina = 1, sprint = false, winded = false, wasTired = false;
   // only while the button is held, as with Shift
   const setSprint = on => { sprint = on; };
-  $('sprint').addEventListener('pointerdown', e => { e.preventDefault(); try { $('sprint').setPointerCapture(e.pointerId); } catch {} setSprint(true); if (winded) hint(I18N.t('outOfBreath')); });
+  $('sprint').addEventListener('pointerdown', e => { e.preventDefault(); try { $('sprint').setPointerCapture(e.pointerId); } catch {} setSprint(true); if (winded && strolling()) hint(I18N.t('outOfBreath')); });
   for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) $('sprint').addEventListener(t, () => setSprint(false));
   addEventListener('blur', () => setSprint(false));
   function breathe(dt, busy, moving) {
@@ -1319,13 +1320,38 @@
     if (stamina === 0 && !winded) { winded = true; if (!wasTired) { wasTired = true; hint(I18N.t('outOfBreath')); } }
     if (winded && stamina > .35) winded = false;
   }
+  // Nitro: what whoever has done all hundred missions gets for their cars. It works like the breath of a walker: for as long as the
+  // button is held and there is some left. Races stay fair, there nobody has any.
+  let nitro = 1, spent = false, blaze = 0;
+  const fuelled = () => quests.complete && !pillion && fleet.includes(player) && !racing() && !inGame();
+  function burn(car, dt) {
+    const on = fuelled() && (sprint || keys.dive) && !spent && !keys.down;
+    if (on && !blaze) SFX.nitro(); nitro = Math.max(0, Math.min(1, nitro + (on ? -dt / 4.5 : dt / 9))); blaze = on ? 1 : 0;
+    if (!nitro) spent = true; else if (spent && nitro > .35) spent = false;
+    return blaze;
+  }
+  // the flames at the back of a car, one for a bike and two for the others
+  const jetsOf = new Map(), flameLook = [0xff8a1e, 0xbfe6ff].map(color => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: .85, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })), flameShape = new THREE.ConeGeometry(.42, 2.6, 10, 1, true).translate(0, 1.3, 0).rotateX(-Math.PI / 2);
+  function flames(car, on) {
+    let f = jetsOf.get(car); if (!f && !on) return;
+    if (!f) {
+      const box = new THREE.Box3(), one = new THREE.Box3(), back = new THREE.Matrix4(); car.mesh.updateMatrixWorld(true); back.copy(car.mesh.matrixWorld).invert();
+      car.mesh.traverse(m => { if (!m.isMesh) return; m.geometry.computeBoundingBox(); box.union(one.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld).applyMatrix4(back)); });
+      f = new THREE.Group(); for (const x of car.info.bike ? [0] : [-1, 1]) for (const [n, look] of flameLook.entries()) { const m = new THREE.Mesh(flameShape, look); m.scale.setScalar(n ? .55 : 1); m.position.set(x * box.max.x * .5, car.info.bike ? .9 : .95, box.min.z + .1); f.add(m); }
+      car.mesh.add(f); jetsOf.set(car, f);
+    }
+    f.visible = on; if (on) for (const m of f.children) m.scale.z = (m.material === flameLook[1] ? .55 : 1) * (.75 + Math.random() * .6);
+  }
+  const showFlames = () => { for (const c of fleet) flames(c, c === player ? blaze > 0 : crew.some(f => f.here && f.hot && f.ride === c)); };
   function showSprint() {
-    const on = strolling(), b = $('sprint');
+    const on = strolling(), hot = !on && fuelled(), b = $('sprint');
     if ($('stick').hidden === on) { $('stick').hidden = !on; $('hud').classList.toggle('afoot', on); lean.x = lean.y = 0; if (on && !store.get('strolled')) { store.set('strolled', 1); hint(I18N.t('howToWalk')); } }
-    if (b.hidden === on) { b.hidden = !on; if (!on) setSprint(false); }
-    if (!on) return;
-    write('sprint', ethan.swims ? '🏊' : '🏃'); const left = Math.round(stamina * 100) + '%'; if (b.dataset.left !== left) { b.dataset.left = left; b.style.setProperty('--left', left); }
-    b.classList.toggle('on', sprint); b.classList.toggle('tired', winded);
+    if (!hot) blaze = 0; showFlames();
+    if (b.hidden === (on || hot)) { b.hidden = !(on || hot); if (b.hidden) setSprint(false); }
+    if (b.hidden) return;
+    const named = I18N.t(hot ? 'nitro' : 'run'); if (b.title !== named) { b.title = named; b.setAttribute('aria-label', named); }
+    write('sprint', hot ? '🔥' : ethan.swims ? '🏊' : '🏃'); const left = Math.round((hot ? nitro : stamina) * 100) + '%'; if (b.dataset.left !== left) { b.dataset.left = left; b.style.setProperty('--left', left); }
+    b.classList.toggle('on', sprint); b.classList.toggle('tired', hot ? spent : winded);
   }
   function walk(dt) {
     const push = pushed(), go = push ? push.force : 0, swam = ethan.swims, fast = go > .5 && (sprint || keys.dive) && !winded, pace = swam ? (fast ? 7 : 4) : fast ? 10 : 5.5;
@@ -1946,7 +1972,7 @@
     const carried = pillion || (cable.riding ? cable.rider : isTrain(player) ? player : null), m = now ? now.mesh : ethan.mesh;
     const p = carried ? [carried.x, carried.y, carried.z, 0, carried.yaw, 0] : [m.position.x, m.position.y, m.position.z, m.rotation.x, m.rotation.y, m.rotation.z];
     const still = carried || ferry.sailing || cranes.riding;
-    NET.send({ t: 'at', w: who, b: petPicked, ...(park1.playing && { bt: 1 }), n: now ? vehicles.indexOf(now) : -1, p: p.map(v => +v.toFixed(3)), c: pillion ? (isRide(pillion) ? 'a' : 'p') : cable.riding ? 'c' : isTrain(player) ? 't' : '', ...(isRide(pillion) && { l: carriers.indexOf(pillion) }), ...(pillion && !isRide(pillion) && { q: vehicles.indexOf(pillion) }), ...(isTrain(player) && { tr: player.n, ...(player.conductor && { d: 1 }) }),
+    NET.send({ t: 'at', w: who, b: petPicked, ...(park1.playing && { bt: 1 }), ...(blaze && { hot: 1 }), n: now ? vehicles.indexOf(now) : -1, p: p.map(v => +v.toFixed(3)), c: pillion ? (isRide(pillion) ? 'a' : 'p') : cable.riding ? 'c' : isTrain(player) ? 't' : '', ...(isRide(pillion) && { l: carriers.indexOf(pillion) }), ...(pillion && !isRide(pillion) && { q: vehicles.indexOf(pillion) }), ...(isTrain(player) && { tr: player.n, ...(player.conductor && { d: 1 }) }),
       ...(duel.phase === 'run' && { r: +duel.total.toFixed(4) }), ...(fair.riding && { fun: fair.word() }), ...(ferry.trip && { sail: [ferry.trip.from, +ferry.trip.t.toFixed(4)] }), ...(cranes.ride && { lift: [cranes.ride.i, +cranes.ride.t.toFixed(3), +cranes.ride.yaw.toFixed(3)] }),
       // height it stands at, speed, steering, stride
       s: [now ? now.y : p[1], still || !now ? 0 : now.v, now ? now.steer : 0, carried ? 0 : ethan.swing].map(v => +v.toFixed(3)) });
@@ -2017,7 +2043,7 @@
     const carried = here && !ride && (m.c === 't' || m.c === 'c' || m.c === 'a' || (m.c === 'p' && fleet.includes(vehicle(m.q)))) ? m.c : '', on = carried === 'p' ? vehicle(m.q) : carried === 'a' ? carriers[m.l] || carriers[0] : null;
     if (f.ride && f.ride.racer && f.ride !== ride && f.ride !== player && !f.ride.rival) toPit(f.ride);
     const wore = f.who, fresh = !f.here || f.ride !== ride || f.aboard !== on, changed = fresh || wore !== m.w || f.carried !== carried;
-    Object.assign(f, { linked: true, here, bats: m.bt === 1 && here && !ride && !carried, walking: here && !ride && !carried, ride, aboard: on, carried, train: Number.isInteger(m.tr) && trains[m.tr] ? m.tr : 0, drives: carried === 't' && m.d === 1, fun: here && !ride && !carried ? fair.sound(m.fun) : null, who: m.w, pet: PETS.list[m.b] ? m.b : -1 });
+    Object.assign(f, { linked: true, here, hot: m.hot === 1, bats: m.bt === 1 && here && !ride && !carried, walking: here && !ride && !carried, ride, aboard: on, carried, train: Number.isInteger(m.tr) && trains[m.tr] ? m.tr : 0, drives: carried === 't' && m.d === 1, fun: here && !ride && !carried ? fair.sound(m.fun) : null, who: m.w, pet: PETS.list[m.b] ? m.b : -1 });
     if (here) {
       f.to = { x: m.p[0], y: m.p[1], z: m.p[2], rx: m.p[3], yaw: m.p[4], rz: m.p[5], base: m.s[0], v: m.s[1], steer: m.s[2], swing: m.s[3] };
       if (fresh) f.jump = true;
@@ -2464,5 +2490,5 @@
   // keeps the game installable and playable offline (not possible from a file:// page)
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
-  window.toycity = { quests, homes, detail, cities, onRoad, inSea, topAt, renderer, scene, get sharp() { return sharp; }, baseball: park1, fireworks, fair, rooms, traffic, get stamina() { return stamina; }, set stamina(v) { stamina = v; }, weather, get day() { return day; }, set day(d) { day = d; }, transit, trains, get byHand() { return trains.some(q => q.byHand); }, volcano, site, moto, soccer, air, jets, chase: starChase, get hour() { return hour; }, set hour(h) { hour = h; }, get ticket() { return ticket; }, cpu, crossings, get pillion() { return pillion; }, hazards, keys, pet, crew, get friend() { return crew.find(f => f.linked) || crew[1]; }, get friendPet() { return this.friend.companion; }, bodyOf, nameOf, lookOf, duel, race, cable, chart, get camera() { return { swing, tilt, panX, panZ }; }, liners, topAt, scene, planes, surface, cranes, setTarget, get path() { return path; }, ferry, train: trains[0], get trainD() { return trains[0].d; }, get conductor() { return trains[0].conductor; }, setTrain: f => { trains.forEach((q, i) => { q.d = along(f * trackLength + i * trackLength / trains.length); }); }, get player() { return player; }, inSea, ground, wagons: trains[0].wagons, get hour() { return hour; }, setTime: h => { hour = h; }, fleet, ethan, solids, onRoad };
+  window.toycity = { quests, homes, detail, cities, onRoad, inSea, topAt, renderer, scene, get sharp() { return sharp; }, baseball: park1, fireworks, fair, rooms, traffic, get stamina() { return stamina; }, set stamina(v) { stamina = v; }, get nitro() { return nitro; }, set nitro(v) { nitro = v; }, get blaze() { return blaze; }, weather, get day() { return day; }, set day(d) { day = d; }, transit, trains, get byHand() { return trains.some(q => q.byHand); }, volcano, site, moto, soccer, air, jets, chase: starChase, get hour() { return hour; }, set hour(h) { hour = h; }, get ticket() { return ticket; }, cpu, crossings, get pillion() { return pillion; }, hazards, keys, pet, crew, get friend() { return crew.find(f => f.linked) || crew[1]; }, get friendPet() { return this.friend.companion; }, bodyOf, nameOf, lookOf, duel, race, cable, chart, get camera() { return { swing, tilt, panX, panZ }; }, liners, topAt, scene, planes, surface, cranes, setTarget, get path() { return path; }, ferry, train: trains[0], get trainD() { return trains[0].d; }, get conductor() { return trains[0].conductor; }, setTrain: f => { trains.forEach((q, i) => { q.d = along(f * trackLength + i * trackLength / trains.length); }); }, get player() { return player; }, inSea, ground, wagons: trains[0].wagons, get hour() { return hour; }, setTime: h => { hour = h; }, fleet, ethan, solids, onRoad };
 })();

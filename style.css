@@ -257,7 +257,7 @@ button{font:inherit;font-weight:800;border:0;cursor:pointer;color:#23304a;backgr
 @media (min-width:900px) and (max-width:1240px) and (min-height:561px){body:not(.touch) #keysHelp:not([hidden]){max-width:calc(50vw - 230px)}}
 /* the mission sheet: its button beside the small map, and under that what one is busy with */
 :root{--mini:104px}
-#questButton{position:absolute;left:calc(100% + 8px);top:0;width:52px;height:48px;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:12px;line-height:1.15;font-variant-numeric:tabular-nums;pointer-events:auto;touch-action:manipulation}
+#questButton{position:absolute;left:calc(100% + 8px);top:0;width:52px;height:48px;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11.5px;letter-spacing:-.4px;line-height:1.15;font-variant-numeric:tabular-nums;pointer-events:auto;touch-action:manipulation}
 #questButton[hidden]{display:none}
 #questButton i{font-style:normal;font-size:19px}
 #task,#questDone{position:fixed;left:calc(16px + var(--mini) + env(safe-area-inset-left));right:calc(8px + env(safe-area-inset-right));top:calc(118px + env(safe-area-inset-top));max-width:290px;display:flex;align-items:center;gap:6px;padding:4px 4px 4px 11px;border-radius:13px;background:#14233ad9;color:#fff;font-size:13px;line-height:1.3;pointer-events:none}
@@ -305,6 +305,7 @@ button{font:inherit;font-weight:800;border:0;cursor:pointer;color:#23304a;backgr
 #sheetSum{font-size:18px;font-variant-numeric:tabular-nums}
 #sheetClose{width:48px;height:48px;font-size:19px;background:#fff;touch-action:manipulation}
 #sheetBar{height:8px;margin:0 16px;border-radius:4px;background:#23304a22;overflow:hidden}
+#sheetPrize{margin:6px 16px 0;font-size:13px;font-weight:700;color:#8a5a00}
 #sheetBar i{display:block;height:100%;background:#1f9a50;transform:scaleX(0);transform-origin:left}
 #sheetTabs{display:flex;gap:8px;padding:12px 16px;overflow-x:auto;scrollbar-width:none;flex:none}
 #sheetTabs::-webkit-scrollbar{display:none}

@@ -157,6 +157,8 @@ device. The whole list is in [MISSIONS.md](MISSIONS.md).
 
 **Running:** hold 🏃 (or Shift) to run, or to swim fast, until out of breath; the bar round the button shows how much is left. Rest to get it back.
 
+**Nitro:** the prize for all hundred missions. Hold 🔥 (or Shift) while driving a car or a bike; it fills up again by itself. Races and games stay fair: nobody has any there.
+
 **Going inside:** eight buildings can be walked into, by the sign beside their door (on the map too): house, school, hospital, police, fire station,
 barn, igloo and circus. Each has something to play with (`X`), and friends see each other in there.
 

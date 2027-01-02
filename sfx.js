@@ -54,6 +54,7 @@ const SFX = (() => {
     },
     rain(level) { if (drizzle) drizzle.gain.setTargetAtTime(level * .05, ctx.currentTime, .5); },
     bump(force) { noise(.18, 220, .25 + force * .5); tone(90, .15, { type: 'sine', vol: .3, to: 45 }); },
+    nitro() { noise(1.1, 1300, .4); noise(.5, 300, .5); tone(90, .9, { type: 'sawtooth', vol: .12, to: 260 }); },
     door() { noise(.09, 900, .35); tone(180, .08, { type: 'sine', vol: .2 }); },
     step() { noise(.05, 1400, .12); },
     rocket(vol) { tone(420, .8, { type: 'sine', vol: .05 * vol, to: 1500 }); },

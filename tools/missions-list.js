@@ -11,6 +11,8 @@ const out = [`# Missions
 
 All ${MISSIONS.all.length} missions of the game, and ${MISSIONS.extras.length} extras that do not count towards them. In the game they are on the mission sheet (📋 under the small map, or key L).
 
+Whoever has done all ${MISSIONS.all.length} gets nitro for the cars: hold 🔥 (or Shift) while driving.
+
 To give feedback, name a mission by its number or its id, for example "41: too hard" or "\`pizza\`: two more stops".
 
 This file is written from \`missions.js\`; after a change there run \`node tools/missions-list.js\`.
