@@ -78,6 +78,7 @@ const SFX = (() => {
     chuff(vol) { noise(.12, 700, .18 * vol); },
     rumble(vol) { noise(1.9, 55, .8 * vol); noise(1.3, 110, .35 * vol, .15); },
     scoop(way) { tone(way < 0 ? 95 : 130, .5, { type: 'sawtooth', vol: .07 }); noise(.45, 420, .3, .35); noise(.35, 220, .35, .6); },
+    roar(vol) { noise(1.25, 260, .32 * vol); noise(1.25, 900, .07 * vol); },   // the engines of a rocket, for about a second
     crumble() { noise(.35, 420, .55); noise(.5, 160, .5, .06); for (const when of [.1, .2, .33]) noise(.06, 900, .25, when); },
     skid() { noise(.7, 1900, .22); noise(.5, 2600, .12, .1); },
     bell(vol) { tone(1050, .22, { type: 'triangle', vol: .16 * vol, to: 1030 }); },

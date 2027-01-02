@@ -18,6 +18,8 @@ To give feedback, name a mission by its number or its id, for example "41: too h
 This file is written from \`missions.js\`; after a change there run \`node tools/missions-list.js\`.
 `];
 for (const r of MISSIONS.REGIONS) { const list = MISSIONS.all.filter(m => m.r === r.key); out.push(`## ${r.icon} ${r.names[0]} (${list.length})\n\n${table(list)}\n`); }
-out.push(`## ⭐ Extras (${MISSIONS.extras.length})\n\nThese depend on luck, on the date or on friends, so they are not needed to finish the game.\n\n${table(MISSIONS.extras)}\n`);
+const moon = MISSIONS.extras.filter(m => m.r === 'moon'), others = MISSIONS.extras.filter(m => m.r === 'extra');
+out.push(`## ⭐ Extras (${others.length})\n\nThese depend on luck, on the date or on friends, so they are not needed to finish the game.\n\n${table(others)}\n`);
+out.push(`## ${MISSIONS.MOON.icon} ${MISSIONS.MOON.names[0]} (${moon.length})\n\nExtras too: take the spaceship from the space center, on the island west of Coral Bay. Its gate opens when 10 of the 100 missions are done.\n\n${table(moon)}\n`);
 fs.writeFileSync(path.join(root, 'MISSIONS.md'), out.join('\n'));
 console.log(MISSIONS.all.length, 'missions,', MISSIONS.extras.length, 'extras');

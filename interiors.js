@@ -130,7 +130,7 @@ const INTERIORS = (() => {
       return { ...r, spot: r.toy.at, toyIcon: r.toy.icon, n, o, x: o.position.x, z: o.position.z, w, d, h, walls, toy, on: !!toy.on, left: 0, name: () => g.t('room_' + r.key) };
     });
 
-    const inside = o => !!o && (o.y || 0) < -80, roomOf = o => rooms.reduce((b, r) => Math.hypot(r.x - o.x, r.z - o.z) < Math.hypot(b.x - o.x, b.z - o.z) ? r : b);
+    const inside = o => !!o && (o.y || 0) < -80 && o.y > -1000, roomOf = o => rooms.reduce((b, r) => Math.hypot(r.x - o.x, r.z - o.z) < Math.hypot(b.x - o.x, b.z - o.z) ? r : b);
     // within the walls and off the furniture; true if it had to be moved
     function keep(o) {
       const r = roomOf(o), BODY = .45, wasX = o.x, wasZ = o.z; let a = o.x - r.x, b = o.z - r.z;

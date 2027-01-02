@@ -78,6 +78,17 @@ const PETS = (() => {
   const SIZE = .5, turn = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
 
   // One pet with its owner. `world` says how high the ground is and pushes things out of walls.
+  // on the Moon they wear a glass ball over the head, like everybody else
+  const glass = new THREE.MeshLambertMaterial({ color: 0xdcefff, transparent: true, opacity: .28, depthWrite: false });
+  function bubble(body, on) {
+    const u = body.userData; if (!u.glass && !on) return;
+    if (!u.glass) {
+      const head = u.head, turned = head.rotation.clone(), from = head.parent; head.rotation.set(0, 0, 0); from.remove(head); const at = head.position.clone(), size = head.scale.clone(); head.position.set(0, 0, 0); head.scale.set(1, 1, 1); head.updateMatrixWorld(true);
+      const ball = new THREE.Box3().setFromObject(head).getBoundingSphere(new THREE.Sphere()); head.position.copy(at); head.scale.copy(size); head.rotation.copy(turned); from.add(head);
+      u.glass = new THREE.Mesh(new THREE.SphereGeometry(ball.radius * .88, 18, 14), glass); u.glass.position.copy(ball.center); head.add(u.glass);
+    }
+    u.glass.visible = on;
+  }
   function companion(scene, world) {
     const bodies = {}, pos = new THREE.Vector3(), from = new THREE.Vector3(), goal = new THREE.Vector3(), way = new THREE.Vector3();
     let body = null, on = null, hop = 1, shown = false, yaw = 0, stride = 0, swing = 0, clock = 0, trail = [], fresh = true;
@@ -95,7 +106,7 @@ const PETS = (() => {
       wear(n, look);
       if (!body) return;
       if (!owner) { body.visible = false; fresh = true; on = null; return; }
-      clock += dt;
+      clock += dt; bubble(body, owner.y < -1000);
       const seat = owner.seat || null, post = !seat && owner.post || null, key = seat ? seat.mesh.uuid : post ? 'post' : null;
       if (post || body.userData.gear) for (const o of body.userData.gear ||= dress(body)) o.visible = !!post;
       let moved = 0;
@@ -112,7 +123,7 @@ const PETS = (() => {
         while (trail.length > 1 && Math.hypot(owner.x - trail[1].x, owner.z - trail[1].z) > .5) trail.shift();
         const c = trail[0], heel = { x: c.x + Math.cos(owner.yaw) * 1.2, y: c.y, z: c.z - Math.sin(owner.yaw) * 1.2 };
         world.push(heel);
-        const spot = (world.wet(heel.x, heel.z) && !world.wet(owner.x, owner.z)) || Math.hypot(heel.x - owner.x, heel.z - owner.z) > 4 ? c : heel;
+        const spot = (world.wet(heel.x, heel.z, owner.y) && !world.wet(owner.x, owner.z, owner.y)) || Math.hypot(heel.x - owner.x, heel.z - owner.z) > 4 ? c : heel;
         goal.set(spot.x, world.height(spot.x, spot.z, owner.y), spot.z);
       }
       if (hop < 1) {

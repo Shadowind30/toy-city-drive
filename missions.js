@@ -16,6 +16,7 @@
 // `with` is who takes part, run by the computer; should somebody play that character, another one comes. {who} is their name.
 // `npc`: who of npcs.js stands there and asks for it; `riders`: who waits at the stops, one after the other; `last`: the mark at the last one.
 // `lot`: may stand on tarmac, `streets`: has to, `deck`: up on a bridge.
+// `moon`: up on the Moon.
 // `at` is where it starts, in rug pixels (see map.js); `room` the building it happens in. `ride`: only on foot, or in what.
 const MISSIONS = (() => {
   const [RETHAN, RUSTIN, YAYA, GERLIVIRY, CIELA] = [0, 1, 2, 3, 4];
@@ -28,7 +29,9 @@ const MISSIONS = (() => {
     { key: 'coral', icon: '🌴', names: ['Coral Bay', 'Bahía Coral'] },
     { key: 'mesa', icon: '🌵', names: ['Sunset Mesa', 'Mesa del Sol'] },
     { key: 'far', icon: '🧭', names: ['All over the land', 'Por todo el mapa'] },
-  ];
+  ], MOON = { key: 'moon', icon: '🌙', names: ['To the Moon', 'A la Luna'] };
+  // somewhere on the Moon (`moon: true`): so and so many metres east and south of its landing pad
+  const luna = (x, z) => [-6200 + x * 10, 5900 + z * 10];
   // n spots spread evenly over a round patch
   const around = (x, y, r, n, turn = 0) => Array.from({ length: n }, (_, i) => { const a = i * 2.39996 + turn, d = r * Math.sqrt((i + .6) / n); return [Math.round(x + Math.cos(a) * d), Math.round(y + Math.sin(a) * d)]; });
   // a question, its answers with the right one first (they are shuffled when asked)
@@ -180,9 +183,24 @@ const MISSIONS = (() => {
     { id: 'rain', i: '☔', t: ['Singing in the rain', 'Bajo la lluvia'], d: ['Walk 100 metres in the rain.', 'Camina 100 metros bajo la lluvia.'], k: 'event', on: 'rain', need: 100 },
     { id: 'storm', i: '⛈️', t: ['Flash and thunder', 'Rayos y truenos'], d: ['Be outdoors in a thunderstorm.', 'Quédate al aire libre en una tormenta.'], k: 'event', on: 'storm' },
     { id: 'moonswim', i: '🌙', t: ['Swim by moonlight', 'Nado a la luz de la luna'], d: ['Swim at midnight.', 'Nada a medianoche.'], k: 'event', on: 'moonswim' },
+    // ---------- the spaceship and the Moon ----------
+    { id: 'liftoff', r: 'moon', i: '🚀', t: ['Lift-off!', '¡Despegue!'], d: ['Fly to the Moon from the space center, west of Coral Bay. It opens when you have done 10 missions.', 'Vuela a la Luna desde el centro espacial, al oeste de Bahía Coral. Abre cuando completes 10 misiones.'], npc: 'stella', k: 'event', on: 'moon', at: [-6560, 5420], lot: true },
+    { id: 'earthrise', r: 'moon', i: '📸', t: ['Home, far away', 'Nuestra casa, a lo lejos'], d: ['Climb Mount Cheese on the Moon and take a photo of the Earth.', 'Sube al Monte Queso, en la Luna, y saca una foto de la Tierra.'], k: 'visit', act: true, moon: true, at: luna(-100, 27), reach: 6, ride: 'foot', end: ['Every place you know is on that little ball!', '¡Todos los lugares que conoces están en esa bolita!'] },
+    { id: 'moonrocks', r: 'moon', i: '🪨', t: ['Moon rocks', 'Rocas lunares'], d: ['Pick up seven glittering rocks and bring them to the base.', 'Recoge siete rocas brillantes y llévalas a la base.'], npc: 'cosmo', k: 'collect', moon: true, at: luna(36, -8), item: '💎', spots: [luna(-12, -52), luna(-58, -48), luna(30, -62), luna(84, -52), luna(70, 26), luna(18, 48), luna(-30, 26)], bring: luna(44, -12), mark: '🔬' },
+    { id: 'rally', r: 'moon', i: '🏁', t: ['Moon rover rally', 'Rally lunar'], d: ['Drive the rover past six flags before the time is up.', 'Pasa con el vehículo lunar por seis banderas antes de que acabe el tiempo.'], npc: 'dusty', k: 'run', moon: true, ride: 'rover', at: luna(30, 24), mark: '🚩', stops: [luna(66, 30), luna(100, 10), luna(104, -36), luna(52, -62), luna(-4, -56), luna(-26, -6)] },
+    { id: 'leap', r: 'moon', i: '🦘', t: ['A giant leap', 'Un gran salto'], d: ['Leap 35 metres in one go. Run down from a hill or off the edge of a crater!', 'Da un salto de 35 metros. ¡Corre desde una colina o desde el borde de un cráter!'], k: 'event', on: 'leap', min: 35, moon: true },
+    { id: 'moonhide', r: 'moon', i: '🙈', t: ['Hide and seek in the craters', 'Escondite en los cráteres'], d: ['{who} came along and hides behind the rocks. Find them three times.', '{who} vino también y se esconde tras las rocas. Encuentra su escondite tres veces.'], k: 'hide', with: YAYA, moon: true, at: luna(-22, 16), ride: 'foot', spots: [luna(-52, 40), luna(-44, -60), luna(-4, 56), luna(26, 34), luna(-68, 8), luna(20, -44), luna(-20, 84)] },
+    { id: 'aliensong', r: 'moon', i: '👽', t: ['The song of the green ones', 'La canción verde'], d: ['Say hello in the village of the little green people: repeat their song.', 'Saluda en la aldea de la gente verde: repite su canción.'], npc: 'zib', k: 'memory', moon: true, at: luna(86, 86), ride: 'foot', cards: ['🟢', '🔵', '🟣', '🟡'], rounds: [3, 4, 5, 6] },
+    { id: 'starquiz', r: 'moon', i: '🔭', t: ['Star school', 'Escuela de estrellas'], d: ['Answer five questions about space at the big dish.', 'Responde cinco preguntas sobre el espacio junto a la gran antena.'], npc: 'vega', k: 'quiz', moon: true, at: luna(74, -20), ride: 'foot', ask: 5, questions: [
+      q('What does the Moon go round?', '¿Alrededor de qué gira la Luna?', ['The Earth', 'La Tierra'], ['The Sun', 'El Sol'], ['Mars', 'Marte']), q('Which planet is closest to the Sun?', '¿Qué planeta está más cerca del Sol?', ['Mercury', 'Mercurio'], ['Venus', 'Venus'], ['Jupiter', 'Júpiter']),
+      q('What is the Sun?', '¿Qué es el Sol?', ['A star', 'Una estrella'], ['A planet', 'Un planeta'], ['A moon', 'Una luna']), q('Which planet has the widest rings?', '¿Qué planeta tiene los anillos más grandes?', ['Saturn', 'Saturno'], ['Mars', 'Marte'], ['Earth', 'La Tierra']),
+      q('Why is the sky black on the Moon?', '¿Por qué el cielo de la Luna es negro?', ['There is no air', 'No hay aire'], ['It is always night', 'Siempre es de noche'], ['It is painted', 'Está pintado']), q('Which planet is the largest?', '¿Cuál es el planeta más grande?', ['Jupiter', 'Júpiter'], ['Earth', 'La Tierra'], ['Mercury', 'Mercurio']),
+      q('Who walked on the Moon first?', '¿Quién caminó primero en la Luna?', 'Neil Armstrong', 'Albert Einstein', 'Galileo Galilei'), q('What colour is Mars?', '¿De qué color es Marte?', ['Red', 'Rojo'], ['Green', 'Verde'], ['Blue', 'Azul']),
+    ] },
+    { id: 'splashdown', r: 'moon', i: '🌍', t: ['Home again', 'De vuelta en casa'], d: ['Fly back to the Earth on the spaceship.', 'Vuelve a la Tierra en la nave.'], k: 'event', on: 'home', moon: true },
   ];
-  all.forEach((m, n) => { m.n = n + 1; }); extras.forEach((m, n) => { m.n = 'E' + (n + 1); m.r = 'extra'; m.extra = true; });
+  all.forEach((m, n) => { m.n = n + 1; }); extras.forEach((m, n) => { m.n = 'E' + (n + 1); m.r ||= 'extra'; m.extra = true; });
   // what happens in the game is told here, whoever wants to know: note('bus'), note('feet', 512), note('halt', 3)
   let listener = null;
-  return { REGIONS, all, extras, list: [...all, ...extras], around, note(what, value = 1) { if (listener) listener(what, value); }, listen(f) { listener = f; } };
+  return { REGIONS, MOON, all, extras, list: [...all, ...extras], around, note(what, value = 1) { if (listener) listener(what, value); }, listen(f) { listener = f; } };
 })();

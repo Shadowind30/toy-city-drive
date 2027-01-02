@@ -231,7 +231,7 @@ const TRANSIT = (() => {
     const here = (h, x, z) => { const p = h.o.position, a = h.o.rotation.y, dx = x - p.x, dz = z - p.z; return [dx * Math.cos(a) - dz * Math.sin(a), dx * Math.sin(a) + dz * Math.cos(a)]; };
     const there = (h, a, b) => { const p = h.o.position, r = h.o.rotation.y; return [p.x + a * Math.cos(r) + b * Math.sin(r), p.z - a * Math.sin(r) + b * Math.cos(r)]; };
     const hallOf = o => halls.reduce((b, h) => Math.hypot(h.c.x - o.x, h.c.z - o.z) < Math.hypot(b.c.x - o.x, b.c.z - o.z) ? h : b);
-    const below = o => !!o && (o.y || 0) < -30;
+    const below = o => !!o && (o.y || 0) < -30 && o.y > -1000;   // the Moon is further down still
     // keeps somebody on the platform, off the pillars and the benches
     function keep(o) {
       if (express.up(o)) return express.keep(o);
@@ -379,7 +379,7 @@ const TRANSIT = (() => {
     }
     update(0, null); runBuses(0, true, []); ready = true;
     return {
-      update, runBuses, circles, list, buses, subs, lines, halts, halls, ways, below, keep, DEEP, drive, release: rail => { rail.set = false; }, ride, off, notice, way, take, camera, placeOf, express, onPlatform, near: q => !ready || g.close(q), trainAt, trainEta, besideHalt, offTrain, railTable, railStarts, aloft, spotOn, towers, metros, due,
+      update, runBuses, circles, list, buses, subs, lines, halts, halls, ways, below: o => !!o && (o.y || 0) < -30, keep, DEEP, drive, release: rail => { rail.set = false; }, ride, off, notice, way, take, camera, placeOf, express, onPlatform, near: q => !ready || g.close(q), trainAt, trainEta, besideHalt, offTrain, railTable, railStarts, aloft, spotOn, towers, metros, due,
       haltName: i => name(halts[i].key),
       solids: [...express.solids, ...towers, ...posts.map(p => ({ x: p.x, z: p.z, r: .18, y: p.y > 2 ? p.y : undefined })), ...ways.flatMap(w => w.solids)],
       get clock() { return clock; }, state: () => buses.map(q => [+q.s.toFixed(2), +q.v.toFixed(2), q.next, +q.hold.toFixed(2), +q.side.toFixed(2)]),

@@ -1,6 +1,6 @@
 # Missions
 
-All 100 missions of the game, and 8 extras that do not count towards them. In the game they are on the mission sheet (📋 under the small map, or key L).
+All 100 missions of the game, and 17 extras that do not count towards them. In the game they are on the mission sheet (📋 under the small map, or key L).
 
 Whoever has done all 100 gets nitro for the cars: hold 🔥 (or Shift) while driving.
 
@@ -121,7 +121,7 @@ This file is written from `missions.js`; after a change there run `node tools/mi
 | 82 | 🎬 | First night | Meet Gerliviry in the park and go to the cinema together. | go there | with Gerliviry | `cinema` |
 | 83 | 🐠 | Sea class | Answer four questions at the aquarium. | questions | Nereo (looks after the fish) | `aquarium` |
 | 84 | 🛍️ | Shopping list | Get everything for the beach in front of the mall: cap, shorts, sandals, sunglasses, a swimsuit and a ball. | collect | Bella (off to the beach) | `mall` |
-| 85 | 🪐 | Star class | Answer four questions on the observatory hill. | questions | Stella (astronomer) | `observatory` |
+| 85 | 🪐 | Star class | Answer four questions on the observatory hill. | questions | Stella (pilot of the spaceship) | `observatory` |
 | 86 | 🍩 | Donut round | Bring donuts to three places in town while they are fresh. | against the clock | Dina (donut baker) | `donuts` |
 | 87 | 🛟 | Lifeguard | Three swimmers are tired. Swim out to them and bring them back to the beach. | collect | Marina (lifeguard) | `lifeguard` |
 
@@ -162,3 +162,19 @@ These depend on luck, on the date or on friends, so they are not needed to finis
 | E6 | ☔ | Singing in the rain | Walk 100 metres in the rain. | in the game | – | `rain` |
 | E7 | ⛈️ | Flash and thunder | Be outdoors in a thunderstorm. | in the game | – | `storm` |
 | E8 | 🌙 | Swim by moonlight | Swim at midnight. | in the game | – | `moonswim` |
+
+## 🌙 To the Moon (9)
+
+Extras too: take the spaceship from the space center, on the island west of Coral Bay. Its gate opens when 10 of the 100 missions are done.
+
+| # | | Mission | What to do | Kind | Who | id |
+|---|---|---|---|---|---|---|
+| E9 | 🚀 | Lift-off! | Fly to the Moon from the space center, west of Coral Bay. It opens when you have done 10 missions. | in the game | Stella (pilot of the spaceship) | `liftoff` |
+| E10 | 📸 | Home, far away | Climb Mount Cheese on the Moon and take a photo of the Earth. | go there | – | `earthrise` |
+| E11 | 🪨 | Moon rocks | Pick up seven glittering rocks and bring them to the base. | collect | Cosmo (moon geologist) | `moonrocks` |
+| E12 | 🏁 | Moon rover rally | Drive the rover past six flags before the time is up. | against the clock | Dusty (rover mechanic) | `rally` |
+| E13 | 🦘 | A giant leap | Leap 35 metres in one go. Run down from a hill or off the edge of a crater! | in the game | – | `leap` |
+| E14 | 🙈 | Hide and seek in the craters | Yaya came along and hides behind the rocks. Find them three times. | hide and seek | with Yaya | `moonhide` |
+| E15 | 👽 | The song of the green ones | Say hello in the village of the little green people: repeat their song. | memory | Zib (one of the green ones) | `aliensong` |
+| E16 | 🔭 | Star school | Answer five questions about space at the big dish. | questions | Vega (astronomer) | `starquiz` |
+| E17 | 🌍 | Home again | Fly back to the Earth on the spaceship. | in the game | – | `splashdown` |

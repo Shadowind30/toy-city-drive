@@ -23,6 +23,7 @@ const QUESTS = (() => {
     const save = () => { dirty = false; g.store.set('missions', JSON.stringify({ done: [...done], count, seen })); };
     const score = () => MAIN.filter(m => done.has(m.id)).length;
     const waiting = [];   // what was done while nothing may pop up
+    let opened = score() >= SPACE.NEED;   // the space center
     function finish(m) {
       if (done.has(m.id)) return;
       done.add(m.id); delete count[m.id]; delete seen[m.id]; save(); waiting.push(m); listing = true; if (m.end) g.hint(m.end[L]);
@@ -42,14 +43,16 @@ const QUESTS = (() => {
 
     // ---------- where it all is ----------
     const px = o => [o.x * 10 + MAP.W / 2, o.z * 10 + MAP.H / 2], roomOf = key => rooms.rooms.find(r => r.key === key), doorOf = r => rooms.doors[r.n];
+    // the Moon has a ground, stones and no water of its own
+    const up = o => g.up(o), W = m => m.moon ? g.moon : g;
     // the nearest place to the one that was meant where there is room: on land, off the street and clear of everything, or in the water, or in the street
     function settle(x0, y0, m = {}, room = m.streets ? 3 : onFoot(m) ? 1.5 : 2.6) {
       const a = wx(x0), b = wz(y0);
       for (let i = 0; i < 900; i++) {
         const d = .8 * Math.sqrt(i), x = a + Math.cos(i * 2.39996) * d, z = b + Math.sin(i * 2.39996) * d;
-        if ((m.wet ? g.wet(x, z) : !g.wet(x, z) && (m.lot || m.k === 'visit' || g.road(x, z) === !!m.streets)) && g.clear(x, z, room)) return { x, z, y: m.wet ? 0 : g.ground(x, z), off: d };
+        const w = W(m); if ((m.wet ? w.wet(x, z) : !w.wet(x, z) && (m.lot || m.k === 'visit' || w.road(x, z) === !!m.streets)) && w.clear(x, z, room)) return { x, z, y: m.wet ? 0 : w.ground(x, z), off: d };
       }
-      return { x: a, z: b, y: g.ground(a, b), off: 99 };
+      return { x: a, z: b, y: W(m).ground(a, b), off: 99 };
     }
     const places = new Map();
     const keep = (m, what, f) => { const k = m.id + what; if (!places.has(k)) places.set(k, f()); return places.get(k); };
@@ -73,10 +76,10 @@ const QUESTS = (() => {
       if (m.k === 'tour') return m.spots.map(([x, y]) => ({ x: wx(x), z: wz(y), y: g.ground(wx(x), wz(y)), off: 0 }));
       return (m.stops || m.course || m.spots || []).map(([x, y]) => m.deck ? { x: wx(x), z: wz(y), y: g.deck(wx(x), wz(y)), off: 0 } : settle(x, y, m));
     });
-    const bringTo = m => keep(m, 'bring', () => settle(m.bring[0], m.bring[1], { ride: m.ride })), goalOf = m => keep(m, 'to', () => settle(m.to[0], m.to[1], { ride: 'foot' }));
+    const bringTo = m => keep(m, 'bring', () => settle(m.bring[0], m.bring[1], { ride: m.ride, moon: m.moon, lot: m.moon })), goalOf = m => keep(m, 'to', () => settle(m.to[0], m.to[1], { ride: 'foot' }));
     // where to go for it, in rug pixels; what there is several of, the nearest
     function wayTo(m) {
-      const me = g.followed(), [x, y] = me ? px(me) : [980, 946];
+      const me = g.followed(), [x, y] = me ? px(me) : [980, 946]; if (m.moon) return g.pad;   // that way there
       if (Array.isArray(m.at)) return px(startOf(m));
       if (m.room) return px(doorOf(roomOf(m.room)));
       if (m.k === 'tour') { const s = seen[m.id] || [], left = spotsOf(m).filter((_, i) => !s.includes(i)); return left.length ? px(left.reduce((p, q) => Math.hypot(wx(x) - q.x, wz(y) - q.z) < Math.hypot(wx(x) - p.x, wz(y) - p.z) ? q : p)) : null; }
@@ -154,10 +157,10 @@ const QUESTS = (() => {
       bud.y = g.surface(bud.x, bud.z, bud.y); const swims = bud.y > -3 && bud.y < 1 && g.wet(bud.x, bud.z);
       bud.stride += dt * bud.v * 1.6; bud.swing += ((bud.v ? Math.sin(bud.stride) * clamp(bud.v / 6, .6, 1.4) : 0) - bud.swing) * (1 - Math.exp(-dt * 14));
       if (bud.hop > 0) bud.hop = Math.max(0, bud.hop - dt);
-      const up = bud.hop > 0 ? Math.abs(Math.sin(bud.hop * 8)) * .8 : 0;
+      const lifted = bud.hop > 0 ? Math.abs(Math.sin(bud.hop * 8)) * .8 : up(bud) && bud.v ? Math.abs(Math.sin(bud.stride * .28)) * 1.5 : 0;
       if (swims) { m.position.set(bud.x, bud.y - 2.3 * m.scale.y * 1.2, bud.z); m.rotation.set(bud.v ? .9 : .15, bud.yaw, 0, 'YXZ'); ETHAN.swim(m, time, !!bud.v); return; }
-      m.position.set(bud.x, bud.y + up, bud.z); m.rotation.set(0, bud.yaw, 0); ETHAN.pose(m, bud.swing); jig(m, bud.jig, dt);
-      const arm = m.userData.arms[0]; if (bud.mode === 'wait') arm.rotation.x = -2.5 + Math.sin(time * 7) * .35; else if (up) for (const a of m.userData.arms) a.rotation.x = -2.6;
+      m.position.set(bud.x, bud.y + lifted, bud.z); m.rotation.set(0, bud.yaw, 0); ETHAN.pose(m, bud.swing); jig(m, bud.jig, dt);
+      const arm = m.userData.arms[0]; if (bud.mode === 'wait') arm.rotation.x = -2.5 + Math.sin(time * 7) * .35; else if (bud.hop > 0) for (const a of m.userData.arms) a.rotation.x = -2.6;
     }
     // a step of a dance: 0 left, 1 up, 2 down, 3 right
     function jig(m, j, dt) {
@@ -171,7 +174,7 @@ const QUESTS = (() => {
     const freeBy = (o, d, near, ok) => { for (let i = 0; i < 60; i++) { const a = i * 2.4 + .8, r = d + (i / 60) * near, q = { x: o.x + Math.sin(a) * r, y: o.y, z: o.z + Math.cos(a) * r }; if (ok(q)) return q; } return { x: o.x + d, y: o.y, z: o.z }; };
     function postOf(m) {
       return keep(m, 'npc', () => {
-        if (!m.room) { const o = startOf(m), q = freeBy(o, onFoot(m) || m.k === 'visit' ? 2.5 : 5.6, m.streets ? 16 : 5, q => !g.wet(q.x, q.z) && (m.lot || m.k === 'visit' || !g.road(q.x, q.z)) && g.clear(q.x, q.z, .8)); return { ...q, y: g.ground(q.x, q.z), to: o }; }
+        if (!m.room) { const o = startOf(m), q = freeBy(o, onFoot(m) || m.k === 'visit' ? 2.5 : 5.6, m.streets ? 16 : 5, q => !W(m).wet(q.x, q.z) && (m.lot || m.k === 'visit' || !W(m).road(q.x, q.z)) && W(m).clear(q.x, q.z, .8)); return { ...q, y: W(m).ground(q.x, q.z), to: o }; }
         const r = roomOf(m.room), all = LIST.filter(o => o.room === m.room && begun(o) && !Array.isArray(o.at)).map(inside), o = inside(m);
         return { ...freeBy(o, 2.5, 1.6, q => !rooms.keep({ ...q }) && !(Math.abs(q.x - r.x) < 2.2 && q.z - r.z > r.d / 2 - 3) && all.every(s => s === o || far(s, q) > 2.4)), to: o };
       });
@@ -183,14 +186,14 @@ const QUESTS = (() => {
       g.circles.length = 0;
       for (const p of folk) {
         const far1 = !p.m.room && Array.isArray(p.m.at) && p.key === p.m.npc && distant(p.m, me), s = !far1 && p.on() ? p.at() : null, d = s ? far(s, me) : 1e9;
-        if (d > 110 || ((me.y || 0) < -80) !== (s.y < -80)) { if (p.mesh) p.mesh.visible = false; continue; }
+        if (d > 110 || ((me.y || 0) < -80) !== (s.y < -80) || up(me) !== up(s)) { if (p.mesh) p.mesh.visible = false; continue; }
         if (!p.spot) { p.spot = s; Object.assign(p, { x: s.x, y: s.y, z: s.z, sway: Math.random() * 9, wave: 0, hop: 0, yaw: Math.atan2(s.to.x - s.x, s.to.z - s.z) }); p.home = p.yaw; p.mesh = g.folk(p.key); }
         const m = p.mesh, near = d < 16; m.visible = true; g.circles.push({ x: p.x, y: p.y, z: p.z, r: .5 });
         p.sway += dt; const turn = (near ? Math.atan2(me.x - p.x, me.z - p.z) : p.home) - p.yaw; p.yaw += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * 5)); p.hop = Math.max(0, p.hop - dt);
-        const up = p.hop ? Math.abs(Math.sin(p.hop * 8)) * .7 : 0; m.position.set(p.x, p.y + up, p.z); m.rotation.set(0, p.yaw, 0); ETHAN.pose(m, Math.sin(p.sway * 1.6) * .07);
+        const risen = p.hop ? Math.abs(Math.sin(p.hop * 8)) * .7 : 0; m.position.set(p.x, p.y + risen, p.z); m.rotation.set(0, p.yaw, 0); ETHAN.pose(m, Math.sin(p.sway * 1.6) * .07);
         // holds still what is in one hand, and waves with the other
         p.wave += ((d < 30 && d > 3.4 && !run && !done.has(p.m.id) || p.key !== p.m.npc ? 1 : 0) - p.wave) * (1 - Math.exp(-dt * 6)); const [left, right] = m.userData.arms; left.rotation.x = Math.sin(p.sway * 1.6) * .03;
-        if (up) left.rotation.x = right.rotation.x = -2.6; else if (p.wave > .02) right.rotation.x = -2.75 * p.wave + Math.sin(p.sway * 9) * .28 * p.wave; jig(m, p.jig, dt);
+        if (risen) left.rotation.x = right.rotation.x = -2.6; else if (p.wave > .02) right.rotation.x = -2.75 * p.wave + Math.sin(p.sway * 9) * .28 * p.wave; jig(m, p.jig, dt);
       }
     }
 
@@ -205,9 +208,9 @@ const QUESTS = (() => {
     // ---------- playing one of them ----------
     let run = null, offer = null, resting = 0, stays = {}, party = -1;
     // can it be done the way one is under way? how: foot, car, bike, heli, plane, moto, jet, train, or '' while something else has one
-    const suits = (m, how) => !how ? false : m.ride === 'heli' ? how === 'heli' : m.ride === 'car' ? how === 'car' || how === 'bike' : onFoot(m) ? how === 'foot' : how !== 'train';
+    const suits = (m, how) => !how ? false : m.ride === 'heli' || m.ride === 'rover' ? how === m.ride : m.ride === 'car' ? how === 'car' || how === 'bike' : onFoot(m) ? how === 'foot' : how !== 'train';
     const level = (o, me) => Math.abs((o.y || 0) - (me.y || 0)) < 5, near = (o, me, d) => far(o, me) < d && level(o, me);
-    const distant = (m, me) => Array.isArray(m.at) && Math.hypot(wx(m.at[0]) - me.x, wz(m.at[1]) - me.z) > SEEN + 60;   // not worth looking for its exact place yet
+    const distant = (m, me) => up(me) !== !!m.moon || Array.isArray(m.at) && Math.hypot(wx(m.at[0]) - me.x, wz(m.at[1]) - me.z) > (m.moon ? 400 : SEEN + 60);   // not worth looking for its exact place yet
     const startAt = m => m.room && !(m.k === 'visit' && m.with !== undefined) ? inside(m) : startOf(m);
     function begin(m) {
       const me = g.followed(); offer = null; stays = {};
@@ -223,9 +226,9 @@ const QUESTS = (() => {
       lookIn = 0; paintTask();
     }
     // as long as the way takes at an easy pace, and a while for each stop
-    function limit(m, from, stops) { let sum = 0, at = from; for (const s of stops) { sum += m.ride === 'heli' ? far(at, s) * 1.1 / 20 + 22 : Math.max(far(at, s), g.wayLong(px(at), px(s))) / (m.ride === 'foot' ? 5 : 15) + 9; at = s; } return Math.round(sum + 12); }
+    function limit(m, from, stops) { let sum = 0, at = from; for (const s of stops) { sum += m.ride === 'heli' ? far(at, s) * 1.1 / 20 + 22 : Math.max(far(at, s), m.moon ? 0 : g.wayLong(px(at), px(s))) / (m.ride === 'foot' ? 5 : m.moon ? 8 : 15) + 9; at = s; } return Math.round(sum + 12); }
     const markOf = (m, i) => m.last && i === m.stops.length - 1 ? m.last : m.mark;
-    const lead = o => g.lead(o ? px(o) : null);
+    const lead = o => g.lead(o && !up(o) ? px(o) : null);
     function end(won) {
       if (!run) return; const m = run.m; run = null; resting = 1.2; lead(null); g.count(null); closePanel(); hide('task', true); lookIn = 0;
       if (!won) { bud.leave = .1; if (bud.mode !== 'gone') bud.mode = 'stand'; }
@@ -398,13 +401,13 @@ const QUESTS = (() => {
     function announce(dt) {
       if (toastIn > 0) { if ((toastIn -= dt) <= 0) hide('questDone', true); return; }
       if (!waiting.length || ask || open || g.quiet()) return;
-      const m = waiting.shift(); toastIn = 3.6; sfx.fanfare(); write('questDoneText', `${m.i} ${title(m)}`); write('questDoneCount', m.extra ? '⭐ ' + t('questExtra') : `${score()}/${MAIN.length}`); hide('questDone', false);
+      const m = waiting.shift(); if (!m.extra && score() >= SPACE.NEED && !opened) { opened = true; g.hint(t('siteOpen')); } toastIn = 3.6; sfx.fanfare(); write('questDoneText', `${m.i} ${title(m)}`); write('questDoneCount', m.extra ? '⭐ ' + t('questExtra') : `${score()}/${MAIN.length}`); hide('questDone', false);
       if (!m.extra && score() === MAIN.length && !waiting.some(o => !o.extra)) { toastIn = 5; party = 0; sfx.cheer(); g.result('🏆 ' + t('questAll'), t('questAllText', { n: MAIN.length })); }
     }
 
     // ---------- the sheet ----------
     let open = false, tab = '', listing = false;
-    const regions = [...REGIONS.map(r => ({ ...r, name: r.names[L], list: MAIN.filter(m => m.r === r.key) })), { key: 'extra', icon: '⭐', name: t('questExtra'), list: EXTRAS }];
+    const regions = [...REGIONS.map(r => ({ ...r, name: r.names[L], list: MAIN.filter(m => m.r === r.key) })), { ...MISSIONS.MOON, name: MISSIONS.MOON.names[L], list: EXTRAS.filter(m => m.r === 'moon') }, { key: 'extra', icon: '⭐', name: t('questExtra'), list: EXTRAS.filter(m => m.r === 'extra') }];
     const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
     function showTab(key) {
       tab = key; const r = regions.find(o => o.key === key) || regions[0];
@@ -413,17 +416,17 @@ const QUESTS = (() => {
         const li = el('li', done.has(m.id) ? 'done' : run && run.m === m ? 'now' : ''), what = el('div'), p = progress(m), b = el('b', '', `${m.extra ? '' : m.n + '. '}${title(m)}`); what.append(b, el('p', '', textOf(m))); const n = m.npc && NPCS.list[m.npc]; if (n) what.append(el('small', 'who', `${n.name}, ${n.job[L]}`));
         if (p && !done.has(m.id) && p[0]) what.append(el('small', '', `${p[0]}/${p[1]}`));
         li.append(el('i', '', m.i), what);
-        if (done.has(m.id)) li.append(el('em', '', '✓')); else if (m.at || m.room || m.k === 'tour') { const go = el('button', '', '🧭'); go.title = t('questWay'); go.setAttribute('aria-label', t('questWay') + ': ' + title(m)); go.onclick = () => { const to = wayTo(m); shut(); if (to) g.setTarget(to); }; li.append(go); }
+        if (done.has(m.id)) li.append(el('em', '', '✓')); else if ((m.at || m.room || m.moon || m.k === 'tour') && !up(g.followed())) { const go = el('button', '', '🧭'); go.title = t('questWay'); go.setAttribute('aria-label', t('questWay') + ': ' + title(m)); go.onclick = () => { const to = wayTo(m); shut(); if (to) g.setTarget(to); }; li.append(go); }
         return li;
       }));
-      const n = score(); write('sheetSum', `${n}/${MAIN.length}`); write('sheetPrize', t(n === MAIN.length ? 'prizeWon' : 'prize', { n: MAIN.length })); $('sheetBar').firstElementChild.style.transform = `scaleX(${n / MAIN.length})`; listing = false;
+      const n = score(); write('sheetSum', `${n}/${MAIN.length}`); write('sheetPrize', n < SPACE.NEED ? t(r.key === 'moon' ? 'siteShut' : 'prizeFirst', { n: SPACE.NEED, of: n, all: MAIN.length }) : t(n === MAIN.length ? 'prizeWon' : 'prize', { n: MAIN.length })); $('sheetBar').firstElementChild.style.transform = `scaleX(${n / MAIN.length})`; listing = false;
     }
     function show() {
       const me = g.followed(); if (!me || g.quiet()) return; g.clearKeys(); open = true; hide('sheet', false);
-      const [x, y] = px(me), here = regionAt(x, y); showTab(tab || here); $('sheetList').scrollTop = 0; $('sheetClose').focus({ preventScroll: true });
+      const [x, y] = px(me), here = up(me) ? 'moon' : regionAt(x, y); showTab(tab || here); $('sheetList').scrollTop = 0; $('sheetClose').focus({ preventScroll: true });
     }
     const shut = () => { if (!open) return; open = false; hide('sheet', true); };
-    const regionAt = (x, y) => { const c = CITIES.at(x, y); return c ? { snow: 'york', pine: 'pine', coral: 'coral', mesa: 'mesa' }[c.key] : x < -4600 ? 'fair' : x > 3200 || y < -900 || y > 3000 ? 'land' : 'toy'; };
+    const regionAt = (x, y) => { const c = CITIES.at(x, y); return c ? { snow: 'york', pine: 'pine', coral: 'coral', mesa: 'mesa' }[c.key] : x < -4300 && y > 4000 ? 'moon' : x < -4600 ? 'fair' : x > 3200 || y < -900 || y > 3000 ? 'land' : 'toy'; };
     $('questButton').onclick = show; $('sheetClose').onclick = shut; $('taskQuit').onclick = $('askQuit').onclick = quit;
     $('quest').onclick = press; $('askGo').addEventListener('pointerdown', e => { e.preventDefault(); strike(); });
     addEventListener('keydown', e => {
@@ -438,7 +441,7 @@ const QUESTS = (() => {
     // all there is to see near somebody
     function look(me) {
       const out = [], within = rooms.inside(me), here = within ? rooms.roomOf(me) : null;
-      const add = (key, icon, o, more = {}) => { if (o && far(o, me) < SEEN && (!within ? o.y > -80 : o.y < -80 && rooms.roomOf(o) === here)) out.push({ key, icon, x: o.x, y: o.y, z: o.z, ...more }); };
+      const add = (key, icon, o, more = {}) => { if (o && far(o, me) < SEEN * (up(me) ? 2 : 1) && up(o) === up(me) && (!within ? o.y > -80 || up(o) : o.y < -80 && rooms.roomOf(o) === here)) out.push({ key, icon, x: o.x, y: o.y, z: o.z, ...more }); };
       if (g.gaming()) return out;
       if (run) {
         const { m } = run;
@@ -469,7 +472,7 @@ const QUESTS = (() => {
       if (how === 'foot' && d > 0 && d < 1.5) { if (o.pet) told('pet', d); if (o.wet) told('rain', d); }
       if (lookOut >= 0) return; lookOut = .5;
       if (o.storm) told('storm'); if (o.friend) told('friend'); if (o.shared) told('shared'); if (o.midnight && g.swims()) told('moonswim');
-      if ((me.y || 0) < -80) return; const key = o.volcano ? 'volcano' : regionAt(...px(me)); if (key !== land && key !== 'land') { land = key; told('land', key); }
+      if ((me.y || 0) < -80) return; const key = o.volcano ? 'volcano' : regionAt(...px(me)); if (key !== land && key !== 'land' && key !== 'moon') { land = key; told('land', key); }
     }
 
     // each picture: dt of the game, real seconds
@@ -500,8 +503,9 @@ const QUESTS = (() => {
       // which character is out in the land for a mission, so as not to be at home as well
       get out() { return bud.mode === 'gone' ? -1 : bud.n; },
       // for the maps: what is being looked for, and on the big one everything still to be done
+      moonMarks: () => [...shown.values()].filter(o => up(o.at)).map(o => o.at),
       marks: () => g.gaming() ? [] : [...shown.values()].filter(o => o.at.y > -80).map(o => [...px(o.at), o.at.icon, false, true]),
-      todo: () => LIST.filter(m => !done.has(m.id) && (Array.isArray(m.at) || m.room)).map(m => [...(Array.isArray(m.at) ? m.at : px(doorOf(roomOf(m.room)))), m.i, false, true]),
+      todo: () => LIST.filter(m => !done.has(m.id) && !m.moon && (Array.isArray(m.at) || m.room)).map(m => [...(Array.isArray(m.at) ? m.at : px(doorOf(roomOf(m.room)))), m.i, false, true]),
     };
   }
   return { make };

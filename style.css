@@ -208,6 +208,9 @@ button{font:inherit;font-weight:800;border:0;cursor:pointer;color:#23304a;backgr
 /* where a car or a character lives */
 .lives{font-size:11px;font-weight:600;opacity:.75;margin-top:2px;line-height:1.2;text-align:center}
 /* the ring round the runner is the breath that is left */
+#veil{position:fixed;inset:0;background:#04050c;opacity:0;pointer-events:none}
+#hud.soaring #board{bottom:calc(20px + env(safe-area-inset-bottom))}   /* the picture is the thing on a flight, and there is nothing to press */
+#hud.aloft :is(#mapButton,#cam){display:none}   /* there is no street map of the Moon */
 #sprint{touch-action:none;position:fixed;right:calc(14px + env(safe-area-inset-right));bottom:calc(104px + env(safe-area-inset-bottom));width:74px;height:66px;padding:0;border-radius:20px;font-size:30px;background:linear-gradient(#ffffffd9,#ffffffd9) padding-box,linear-gradient(90deg,#35b85a var(--left,100%),#14233a55 var(--left,100%)) border-box;border:6px solid transparent}
 #sprint[hidden]{display:none}
 #hud.afoot #sprint{bottom:calc(20px + env(safe-area-inset-bottom));width:78px;height:78px;border-radius:50%}

@@ -49,6 +49,12 @@ const NPCS = (() => {
     ada: { name: 'Ada', job: ['needs a taxi', 'espera un taxi'], says: ['Taxi!', '¡Taxi!'], skin: 1, hair: GREY, cut: 'bob', shirt: 0x8a4fd0, skirt: 0x3a3f4f, coat: 0xb39a78, scarf: 0xffcf33, glasses: 0x23304a },
     hugo: { name: 'Hugo', job: ['needs a taxi', 'espera un taxi'], says: ['Taxi!', '¡Taxi!'], skin: 4, hair: DARK, beard: DARK, tall: 1.12, shirt: 0xf4efe4, pants: 0x2b2f3c, coat: 0x2b2f3c, tie: 0x2f8a7a },
     mei: { name: 'Mei', job: ['needs a taxi', 'espera un taxi'], says: ['Taxi!', '¡Taxi!'], skin: 0, hair: DARK, cut: 'long', shirt: 0xe0452a, pants: 0x3a5a8a, scarf: 0xf4efe4, hat: 'beanie', top: 0xe0452a },
+    // at the space center and on the Moon
+    stella: { name: 'Stella', job: ['pilot of the spaceship', 'piloto de la nave'], says: ['The rocket is fuelled. Walk up to the tower and get in!', 'El cohete está listo. ¡Ve a la torre y sube!'], skin: 3, hair: DARK, cut: 'puffs', shirt: 0xf07a1c, pants: 0xf07a1c, scarf: 0xf4f4f4, shoes: 0x2b2f3a },
+    cosmo: { name: 'Cosmo', job: ['moon geologist', 'geólogo lunar'], says: ['These rocks are older than the dinosaurs!', '¡Estas rocas son más viejas que los dinosaurios!'], skin: 1, hair: GREY, beard: GREY, glasses: 0x3a3f4f, shirt: 0x4f7fc0, pants: 0x3a3f4f },
+    dusty: { name: 'Dusty', job: ['rover mechanic', 'mecánica lunar'], says: ['Take a rover and show me what you can do!', '¡Toma un vehículo y muéstrame qué sabes hacer!'], skin: 2, hair: RED, cut: 'tail', shirt: 0xd8342c, pants: 0x3f6aa8 },
+    vega: { name: 'Vega', job: ['astronomer', 'astrónoma'], says: ['So many stars. Do you know them?', 'Cuántas estrellas. ¿Las conoces?'], skin: 4, hair: DARK, cut: 'bun', glasses: 0xffcf33, shirt: 0x6a4fd0, pants: 0x2b2f3a },
+    zib: { name: 'Zib', job: ['one of the green ones', 'de la gente verde'], says: ['Bip bop? Bip bop!', '¿Bip bop? ¡Bip bop!'], alien: true, skin: 0, tall: .8, shirt: 0x8a5ad0, pants: 0x4a3a8a, shoes: 0xffcf33 },
   };
 
   function make(key) {
