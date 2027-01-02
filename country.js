@@ -95,7 +95,7 @@ const COUNTRY = (() => {
   }
   const fields = [['#c9c46a',3050,450],['#8db45e',3400,500],['#d8b45c',3050,720],['#7fae66',4150,800],['#c9c46a',4480,780],['#8db45e',3000,-750],['#d8b45c',4150,-800]];   // each 300 by 220
   const paintLakes = ctx => { for (const l of lakes) oval(ctx, l, 0, '#8ec1e0'); };
-  const paintWater = ctx => { for (const l of lakes) oval(ctx, l, 0, '#0f0'); };
+  const paintWater = ctx => { for (const l of lakes) oval(ctx, l, 0, '#00ff80'); };
 
   // ---------- 3D ----------
   function build(k) {

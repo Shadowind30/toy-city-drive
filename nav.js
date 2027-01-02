@@ -100,7 +100,7 @@ const NAV = (() => {
   function draw(canvas, { cx, cy, k, who, path, target, star, friends = [], places = [], towns = [], net, dot = 1 }) {
     const b = CITY.bounds, g = canvas.getContext('2d'), w = canvas.width, h = canvas.height;
     const sx = x => w / 2 + (x - cx) * k, sy = y => h / 2 + (y - cy) * k;
-    g.fillStyle = '#a9cbe0'; g.fillRect(0, 0, w, h);
+    g.fillStyle = WATER.DEEP; g.fillRect(0, 0, w, h);
     g.drawImage(island(), sx(b.x0), sy(b.y0), (b.x1 - b.x0) * k, (b.y1 - b.y0) * k);
     for (const c of CITIES.list) { const [x0, y0, x1, y1] = c.region; if (sx(x0) < w && sx(x1) > 0 && sy(y0) < h && sy(y1) > 0) g.drawImage(CITIES.picture(c), sx(x0), sy(y0), (x1 - x0) * k, (y1 - y0) * k); }
     for (const q of CITIES.BRIDGES) { g.beginPath(); g.moveTo(sx(q.x), sy(q.y0)); g.lineTo(sx(q.x), sy(q.y1)); g.strokeStyle = '#5b5e70'; g.lineWidth = 110 * k; g.stroke(); }

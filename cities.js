@@ -157,6 +157,7 @@ const CITIES = (() => {
     for (const [x, y, a, b] of c.rocks || []) for (const [k, col] of [[1.5, '#d9a877'], [1.22, '#cc9163']]) { ctx.beginPath(); ctx.ellipse(x, y, a * k, a * k * .9, 0, 0, 7); ctx.fillStyle = col; ctx.fill(); }
     for (const [x, y, a, b] of c.water || []) for (const [k, col] of [[34, c.cold ? '#c7d3de' : '#cfd08a'], [14, c.cold ? '#aebccb' : '#f0dfae'], [0, c.cold ? '#8fc4dc' : '#58bfd8']]) { ctx.beginPath(); ctx.ellipse(x, y, a + k, b + k, 0, 0, 7); ctx.fillStyle = col; ctx.fill(); }
     for (const [x, y, a, b] of c.ice || []) { for (const [k, col] of [[22, '#c4d2de'], [0, '#bfe0f0'], [-40, '#cfe9f5']]) { ctx.beginPath(); ctx.ellipse(x, y, a + k, b + k, 0, 0, 7); ctx.fillStyle = col; ctx.fill(); } const r = MASON.dice(x); ctx.strokeStyle = '#ffffffc0'; ctx.lineWidth = 3; for (let i = 0; i < 16; i++) { const t = r.in(0, 6), u = r.in(.15, .8); ctx.beginPath(); ctx.arc(x + Math.cos(t) * a * u * .8, y + Math.sin(t) * b * u * .8, r.in(20, 70), t, t + r.in(.5, 1.8)); ctx.stroke(); } }
+    WATER.shade(ctx, box, c.cold);
     for (const [x, y, w, h] of c.piers) { ctx.fillStyle = c.cold && !c.wild ? '#8f95a5' : '#b08a62'; ctx.fillRect(x, y, w, h); ctx.fillStyle = c.cold && !c.wild ? '#7d8495' : '#8f6d4c'; if (w > h) for (let i = x + 12; i < x + w; i += 28) ctx.fillRect(i, y, 6, h); else for (let i = y + 12; i < y + h; i += 28) ctx.fillRect(x, i, w, 6); }
     for (const b of c.blocks) if (overlaps(b, box, 40)) { ctx.save(); BLOCKS.paint(ctx, c, b); ctx.restore(); }
     ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.setLineDash([]);
@@ -175,8 +176,8 @@ const CITIES = (() => {
     const [x0, y0, x1, y1] = c.region; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.setLineDash([]);
     ctx.fillStyle = '#0f0'; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
     for (const l of c.land) { trace(ctx, l); ctx.fillStyle = ctx.strokeStyle = '#000'; ctx.fill(); ctx.lineWidth = c.shore[1]; ctx.stroke(); }
-    for (const [x, y, a, b] of c.water || []) { ctx.beginPath(); ctx.ellipse(x, y, a, b, 0, 0, 7); ctx.fillStyle = '#0f0'; ctx.fill(); }
-    for (const [x, y, w, h] of c.piers) { ctx.fillStyle = '#000'; ctx.fillRect(x, y, w, h); }
+    for (const [x, y, a, b] of c.water || []) { ctx.beginPath(); ctx.ellipse(x, y, a, b, 0, 0, 7); ctx.fillStyle = '#00ff80'; ctx.fill(); }
+    for (const [x, y, w, h] of c.piers) { ctx.fillStyle = '#000080'; ctx.fillRect(x, y, w, h); }
     for (const b of c.blocks) { ctx.save(); BLOCKS.mask(ctx, c, b); ctx.restore(); }
     for (const r of crossing(c)) curve(ctx, r.p, r.w + 12, '#f00');
   }
@@ -196,7 +197,7 @@ const CITIES = (() => {
       const [x0, y0, x1, y1] = c.region, nx = Math.ceil((x1 - x0) / SIZE), ny = Math.ceil((y1 - y0) / SIZE), w = (x1 - x0) / nx, h = (y1 - y0) / ny, far = new THREE.CanvasTexture(picture(c)); far.colorSpace = THREE.SRGBColorSpace;
       const plain = new THREE.MeshLambertMaterial({ map: far });
       for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-        const box = [x0 + i * w, y0 + j * h, x0 + (i + 1) * w, y0 + (j + 1) * h], cx = MAP.wx(box[0] + w / 2), cz = MAP.wz(box[1] + h / 2), steep = c.hills.some(q => overlaps({ x0: q.x - q.r, x1: q.x + q.r, y0: q.y - q.r, y1: q.y + q.r }, box));
+        const box = [x0 + i * w, y0 + j * h, x0 + (i + 1) * w, y0 + (j + 1) * h], cx = MAP.wx(box[0] + w / 2), cz = MAP.wz(box[1] + h / 2), steep = c.hills.some(q => overlaps({ x0: q.x - q.r - 130, x1: q.x + q.r + 130, y0: q.y - q.r - 130, y1: q.y + q.r + 130 }, box));
         const geo = new THREE.PlaneGeometry(w / 10, h / 10, steep ? Math.round(w / 25) : 1, steep ? Math.round(h / 25) : 1), p = geo.attributes.position, own = geo.attributes.uv, whole = own.clone();
         if (steep) { for (let k = 0; k < p.count; k++) p.setZ(k, height(cx + p.getX(k), cz - p.getY(k))); geo.computeVertexNormals(); }
         for (let k = 0; k < whole.count; k++) whole.setXY(k, (i + own.getX(k)) / nx, 1 - (j + 1 - own.getY(k)) / ny);

@@ -75,11 +75,11 @@ const BLOCKS = (() => {
     }
   }
   function mask(ctx, c, b) {
-    const q = inner(b), road = z => rect(ctx, z, '#f00'), water = (x, y, w, h) => oval(ctx, x, y, w, h, '#0f0');
+    const q = inner(b), road = z => rect(ctx, z, '#f00'), water = (x, y, w, h) => oval(ctx, x, y, w, h, '#00ff80');
     if (b.t === 'mall') road(part(q, 0, .48, 1, 1)); if (b.t === 'donut') road(part(q, 0, .5, 1, 1)); if (b.t === 'ware') road(part(q, .1, .36, .9, .64)); if (b.t === 'cinema') road(part(q, .05, .32, .95, 1)); if (b.t === 'gas') road(part(q, 0, .05, 1, 1));
     if (['stop', 'motel', 'moose', 'mill', 'rest', 'fruit', 'dino', 'saucer', 'scrap', 'stall'].includes(b.t)) road(grown(b)); if (['camp', 'farm', 'lodge', 'dish'].includes(b.t)) road(strip(b, 110)); if (b.t === 'frontier') road(grown(b));
     if (b.t === 'fountain') { const [x, y, n] = BASIN(b); water(x, y, n - 9, n - 9); } if (b.t === 'aquarium') for (const p of POOLS(b)) water(...p);
-    if (b.t === 'homes') for (const h of homes(b)) if (h.pool) rect(ctx, { x0: h.pool[0] - 27, x1: h.pool[0] + 27, y0: h.pool[1] - 15, y1: h.pool[1] + 15 }, '#0f0');
+    if (b.t === 'homes') for (const h of homes(b)) if (h.pool) rect(ctx, { x0: h.pool[0] - 27, x1: h.pool[0] + 27, y0: h.pool[1] - 15, y1: h.pool[1] + 15 }, '#00ffc0');
   }
 
   // ---------- gardens: a house to each, its drive and sometimes a pool behind it ----------

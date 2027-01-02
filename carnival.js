@@ -64,7 +64,7 @@ const CARNIVAL = (() => {
     rounded(ctx, grown(POOL, -60), 40); ctx.fillStyle = '#3fb2dc'; ctx.fill();
     ctx.lineCap = 'round';
   }
-  function mask(ctx) { loop(ctx, 116, '#f00'); rounded(ctx, POOL, 60); ctx.fillStyle = '#0f0'; ctx.fill(); }
+  function mask(ctx) { loop(ctx, 116, '#f00'); rounded(ctx, POOL, 60); ctx.fillStyle = '#00ffc0'; ctx.fill(); }
 
   const mats = new Map(), mat = c => mats.get(c) || mats.set(c, new THREE.MeshLambertMaterial({ color: c })).get(c);
   const glows = new Map(), bulb = c => glows.get(c) || glows.set(c, new THREE.MeshBasicMaterial({ color: c })).get(c);

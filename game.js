@@ -29,7 +29,24 @@
   const home = CITY.bounds, B = CITIES.bounds, spanX = B.x1 - B.x0, spanY = B.y1 - B.y0;
   const edge = { x0: MAP.wx(B.x0), x1: MAP.wx(B.x1), z0: MAP.wz(B.y0), z1: MAP.wz(B.y1) };
   const midX = MAP.wx((home.x0 + home.x1) / 2), midZ = MAP.wz((home.y0 + home.y1) / 2);
+  CITY.level(MAP.roads);
   const ground = (x, z) => CITY.height(x * 10 + MAP.W / 2, z * 10 + MAP.H / 2);
+  // what is road (1) and what is water (2, and 4 and 8 for its kind, see map.js), a byte for every 4 by 4 pixels: one sheet for each of the cities, one for the rest
+  const maskOf = ([x0, y0, x1, y1], paint) => {
+    const c = document.createElement('canvas'), w = c.width = Math.ceil((x1 - x0) / 4), h = c.height = Math.ceil((y1 - y0) / 4), g = c.getContext('2d', { willReadFrequently: true }), data = new Uint8Array(w * h);
+    g.scale(.25, .25); g.translate(-x0, -y0); paint(g);
+    for (let y = 0; y < h; y += 256) { const n = Math.min(256, h - y), d = new Uint32Array(g.getImageData(0, y, w, n).data.buffer), k = y * w, end = w * n; for (let i = 0; i < end; i++) { const v = d[i]; data[k + i] = (v >> 7 & 1) | (v >> 14 & 2) | (v >> 21 & 4) | (v >> 19 & 8); } }
+    c.width = c.height = 0;   // phones are short of room for pictures
+    return { x0, y0, w, h, data };
+  };
+  const landMask = maskOf([home.x0, home.y0, home.x1, home.y1], MAP.mask), cityMasks = new Map(CITIES.list.map(c => [c, maskOf(c.region, g => CITIES.mask(g, c))]));
+  const sample = (x, z, bit) => {
+    const px = x * 10 + MAP.W / 2, py = z * 10 + MAP.H / 2, m = cityMasks.get(CITIES.at(px, py)) || landMask, i = Math.floor((px - m.x0) / 4), j = Math.floor((py - m.y0) / 4);
+    return i >= 0 && j >= 0 && i < m.w && j < m.h ? (m.data[j * m.w + i] & bit) > 0 : bit === 2;      // further out there is only sea
+  };
+  // how deep the water is somewhere: 0 on land and at the shore, 1 where the deep begins
+  WATER.chart(B, [landMask, ...cityMasks.values()]);
+  const depthAt = (x, z) => sample(x, z, 2) ? Math.max(.02, WATER.depth(x * 10 + MAP.W / 2, z * 10 + MAP.H / 2)) : 0;
   // painted sheets: the city in detail, the plainer countryside at half the resolution
   const limit = Math.min(renderer.capabilities.maxTextureSize, 4096);
   const rugs = [];
@@ -54,22 +71,10 @@
   // open under the digging ground, so that the pits there stay dry
   const seaShape = new THREE.Shape([[-2700, -2700], [2700, -2700], [2700, 2700], [-2700, 2700]].map(p => new THREE.Vector2(...p))), { x0: digX, x1: digX1, y0: digY, y1: digY1 } = DIGGER.AREA;
   seaShape.holes.push(new THREE.Path([[digX, digY], [digX, digY1], [digX1, digY1], [digX1, digY]].map(([x, y]) => new THREE.Vector2(MAP.wx(x), -MAP.wz(y)))));
-  const floor = new THREE.Mesh(new THREE.ShapeGeometry(seaShape), new THREE.MeshLambertMaterial({ color: 0xa9cbe0 })); // open sea beyond the painted sheets
+  const floor = new THREE.Mesh(new THREE.ShapeGeometry(seaShape), new THREE.MeshLambertMaterial({ map: WATER.open(B) })); // open sea beyond the painted sheets
+  { const p = floor.geometry.attributes.position, uv = floor.geometry.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, (p.getX(i) - edge.x0) / (edge.x1 - edge.x0), (p.getY(i) + edge.z1) / (edge.z1 - edge.z0)); }
   floor.rotation.x = -Math.PI / 2; floor.position.y = -.3; scene.add(floor);
 
-  // what is road (1) and what is water (2), a byte for every 4 by 4 pixels: one sheet for each of the cities, one for the rest
-  const maskOf = ([x0, y0, x1, y1], paint) => {
-    const c = document.createElement('canvas'), w = c.width = Math.ceil((x1 - x0) / 4), h = c.height = Math.ceil((y1 - y0) / 4), g = c.getContext('2d', { willReadFrequently: true }), data = new Uint8Array(w * h);
-    g.scale(.25, .25); g.translate(-x0, -y0); paint(g);
-    for (let y = 0; y < h; y += 256) { const n = Math.min(256, h - y), d = new Uint32Array(g.getImageData(0, y, w, n).data.buffer), k = y * w, end = w * n; for (let i = 0; i < end; i++) { const v = d[i]; data[k + i] = (v >> 7 & 1) | (v >> 14 & 2); } }
-    c.width = c.height = 0;   // phones are short of room for pictures
-    return { x0, y0, w, h, data };
-  };
-  const landMask = maskOf([home.x0, home.y0, home.x1, home.y1], MAP.mask), cityMasks = new Map(CITIES.list.map(c => [c, maskOf(c.region, g => CITIES.mask(g, c))]));
-  const sample = (x, z, bit) => {
-    const px = x * 10 + MAP.W / 2, py = z * 10 + MAP.H / 2, m = cityMasks.get(CITIES.at(px, py)) || landMask, i = Math.floor((px - m.x0) / 4), j = Math.floor((py - m.y0) / 4);
-    return i >= 0 && j >= 0 && i < m.w && j < m.h ? (m.data[j * m.w + i] & bit) > 0 : bit === 2;      // further out there is only sea
-  };
   const steep = (x, z) => MOUNTAIN.cliff(x * 10 + MAP.W / 2, z * 10 + MAP.H / 2) || VOLCANO.cliff(x * 10 + MAP.W / 2, z * 10 + MAP.H / 2);
   // anything in the air stays above this near the volcano; 0 elsewhere
   const heat = (x, z) => VOLCANO.ceiling(x * 10 + MAP.W / 2, z * 10 + MAP.H / 2);
@@ -335,6 +340,8 @@
     return { info, racer: !!info.racer, mesh, home, x: home.x, y: 0, z: home.z, yaw: home.yaw, v: 0, steer: 0 };
   });
   // sit on the ground, leaning with the slope
+  // the same for somebody at this height, who may be on a bridge
+  const wadeAt = (x, z, y) => y > -3 && y < 1 && !onDeck(x, z, y) ? depthAt(x, z) : 0;
   const place = c => {
     const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw);
     c.y = surface(c.x, c.z, c.y);
@@ -343,7 +350,7 @@
     const front = at(c.x + fx * f, c.z + fz * f), rear = at(c.x - fx * f, c.z - fz * f);
     const left = at(c.x + fz * s, c.z - fx * s), right = at(c.x - fz * s, c.z + fx * s);
     c.slope = (front - rear) / (2 * f);
-    c.mesh.position.set(c.x, Math.max(c.y, (front + rear) / 2), c.z);
+    c.mesh.position.set(c.x, Math.max(c.y, (front + rear) / 2) - Math.min(.6, 1.1 * wadeAt(c.x, c.z, c.y)), c.z);
     c.mesh.rotation.set(-Math.atan(c.slope), c.yaw, Math.atan((left - right) / (2 * s)) - (c.info.bike ? c.steer * .5 * Math.min(1, Math.abs(c.v) / 14) : 0), 'YXZ');   // a bike leans into its bends
   };
   fleet.forEach(place);
@@ -413,6 +420,7 @@
   }
   // t runs from -1 to 0 while it draws its breath, then from 0 to 1 in the air
   function fling(dt) {
+    if (flung.tow) return haul(dt);
     const { o, walks, from, to, last } = flung, m = o.mesh, was = flung.t;
     // put somewhere else in the meantime, by a game that starts or by the player
     if (Math.hypot(o.x - last.x, o.z - last.z) > .5) { flung = null; m.rotation.set(0, o.yaw, 0); return false; }
@@ -441,6 +449,37 @@
     else { o.yaw = to.yaw; o.y = 0; place(o); SFX.bump(1); for (let i = 0; i < 10; i++) volcano.puff(o.x, .5, o.z, .8, 5); }
     snap = false; hint(I18N.t(walks ? 'blessYou' : 'blessCar'));
     return true;
+  }
+  // ---------- into the deep by car ----------
+  function spray(car, wet, dt) {
+    const v = Math.abs(car.v); if (v < 1) return; car.spray = (car.spray || 0) + v * dt; if (!car.soaked) { car.soaked = true; SFX.splash(Math.min(.8, v / 30)); } if (car.spray < 1.2) return; car.spray = 0;
+    const a = Math.sin(car.yaw), b = Math.cos(car.yaw), s = Math.sign(car.v) * 1.6, w = wide(car) * .9; for (const k of [-w, w]) jets.splash(car.x + a * s + b * k, car.z + b * s - a * k, 1, 2.5 + v * .12, .35 + wet * .25); jets.splash(car.x - a * s, car.z - b * s, 1, 0, 1.1);
+    if (Math.random() < .3) SFX.paddle();
+  }
+  const towing = WATER.tow({ scene, sfx: SFX, ground, near: o => !!player && Math.hypot(followed().x - o.x, followed().z - o.z) < 90 });
+  const dryLand = (x, z, room) => !inSea(x, z) && [[room, 0], [-room, 0], [0, room], [0, -room]].every(([a, b]) => !inSea(x + a, z + b)) && !steep(x, z) && !solids.some(o => o.r !== undefined ? Math.hypot(o.x - x, o.z - z) < o.r + room : Math.abs(o.x - x) < o.hx + room && Math.abs(o.z - z) < o.hz + room);
+  function sink(car) {
+    const way = car.yaw + (car.v < 0 ? Math.PI : 0), from = { x: car.x, z: car.z, yaw: car.yaw }; let at = car.dry;
+    // it has never been on dry land, or not near here: the nearest shore
+    if (!at || Math.hypot(at.x - car.x, at.z - car.z) > 45) { at = null; for (let d = 3; d < 140 && !at; d += 3) for (let i = 0; i < 20 && !at; i++) { const a = way + Math.PI + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * .314, x = car.x + Math.sin(a) * d, z = car.z + Math.cos(a) * d; if (dryLand(x, z, 3)) at = { x, z, y: surface(x, z, 0) }; } }
+    if (!at) at = { x: car.home.x, z: car.home.z, y: 0 };
+    // the truck stands further inland, wherever there is room for it
+    const back = Math.atan2(at.x - car.x, at.z - car.z); let yaw = back; for (const a of [0, .3, -.3, .6, -.6, .95, -.95, 1.3, -1.3]) if (dryLand(at.x + Math.sin(back + a) * 9.5, at.z + Math.cos(back + a) * 9.5, 1.6)) { yaw = back + a; break; }
+    const spot = { x: at.x + Math.sin(yaw) * 9.5, z: at.z + Math.cos(yaw) * 9.5, yaw };
+    flung = { o: car, tow: true, t: 0, from, down: { x: car.x + Math.sin(way) * 2.6, z: car.z + Math.cos(way) * 2.6 }, over: car.v < 0 ? -1 : 1, to: { x: at.x, z: at.z, y: at.y || 0, yaw }, last: { x: car.x, z: car.z } };
+    car.v = 0; car.steer = 0; car.skew = car.slick = 0; SFX.splash(1); jets.splash(car.x + Math.sin(way) * 1.5, car.z + Math.cos(way) * 1.5, 34, 8, .8);
+    towing.call('me', spot, () => flung && flung.tow ? car.mesh : null); hint(I18N.t('tooDeep')); MISSIONS.note('tow'); NET.send({ t: 'tow', p: [spot.x, spot.z, spot.yaw].map(v => +v.toFixed(2)) });
+  }
+  // down it goes, and out again on the rope
+  function haul(dt) {
+    const f = flung, { o, from, down, to, last } = f, m = o.mesh; if (Math.hypot(o.x - last.x, o.z - last.z) > .5) { flung = null; towing.drop('me'); m.rotation.set(0, o.yaw, 0); return false; }
+    f.t += dt; const t = f.t, ease = k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); }, a = Math.min(1, t / 1.5), k = ease((t - towing.PULLS) / (towing.OUT - towing.PULLS)), turned = from.yaw + Math.atan2(Math.sin(to.yaw - from.yaw), Math.cos(to.yaw - from.yaw)) * ease(k * 2.2);
+    const fell = ease(a), deep = -.6 - 4.2 * a * a, x = from.x + (down.x - from.x) * fell, z = from.z + (down.z - from.z) * fell;
+    o.x = last.x = x + (to.x - x) * k; o.z = last.z = z + (to.z - z) * k; o.yaw = turned; o.y = 0; const wet = wadeAt(o.x, o.z, 0), high = wet ? -Math.min(4.6, 1.2 * wet + 2.6 * Math.max(0, wet - .9)) : surface(o.x, o.z, to.y);
+    m.position.set(o.x, k ? Math.max(deep, high) : deep, o.z); m.rotation.set(k ? -.35 * Math.sin(Math.min(1, k * 1.3) * Math.PI) : f.over * .75 * Math.sin(Math.min(1, a * 1.15) * Math.PI / 2), turned, k ? 0 : Math.sin(t * 5) * .08, 'YXZ');
+    if ((f.drip = (f.drip || 0) + dt) > .09) { f.drip = 0; if (k < .98 && (wet || k < .2)) jets.splash(o.x, o.z, k ? 2 : 1, k ? 3 : t < 2.6 ? 1.6 : 0, k ? .5 : .7); } if (k > 0 && !f.pulled) { f.pulled = true; SFX.splash(.7); }
+    if (k < 1) return true;
+    flung = null; Object.assign(o, { x: to.x, z: to.z, y: to.y, yaw: to.yaw, v: 0, soaked: false }); collide(o); place(o); return true;
   }
   function tickle() {
     const r = player === ethan && !pillion && (ethan.y || 0) > -1 && !transit.below(ethan) ? fromCrater(ethan) : 1e9;
@@ -619,7 +658,7 @@
       }));
       const inside = !winged && [-10, 0, 14, 26].some(d => covered(car.x + fx * d, car.z + fz * d, car.y));
       const roofed = walking && !tickled && transit.onPlatform(car) >= 0;   // below the roof of a platform
-      const tossed = !!flung && flung.o === who && flung.t > 0, back = tossed ? 15 : flying ? 34 : swift ? 21 : winged ? (who.heli ? 14 : 18) : inside ? 11 : roofed ? 4.8 : walking ? 5.5 : who === digger ? 9 : under ? 9 : riding ? 16 : sailing ? 28 : lifted ? 24 : 11.5, ahead = walking ? 2.5 : 6;
+      const tossed = !!flung && flung.o === who && (flung.tow || flung.t > 0), back = tossed ? 15 : flying ? 34 : swift ? 21 : winged ? (who.heli ? 14 : 18) : inside ? 11 : roofed ? 4.8 : walking ? 5.5 : who === digger ? 9 : under ? 9 : riding ? 16 : sailing ? 28 : lifted ? 24 : 11.5, ahead = walking ? 2.5 : 6;
       // dragging up and down raises or lowers the camera on an arc round what it follows
       const height = tossed ? 4 : flying ? 13 : swift ? 9.5 : winged ? 6.5 : inside ? 5 : roofed ? 2.3 : under ? 4.5 : walking ? (tickled ? 2.6 : 4.2) : who === digger ? 12.5 : riding ? 13 : sailing || lifted ? 17 : 8;
       const far = Math.hypot(back, height), lean = tilt - .36 * gaze, angle = Math.max(.08, Math.min(1.4, Math.atan2(height, back) + lean));
@@ -757,7 +796,10 @@
     if (keys.up || hot) car.v += i.accel * PACE * (1 + 1.4 * hot) * (car.v < 0 ? 2.5 : 1) * dt;
     else if (keys.down) car.v -= i.accel * PACE * (car.v > 0 ? i.brake || 2.5 : .7) * dt;
     else car.v -= Math.sign(car.v) * Math.min(Math.abs(car.v), 14 * (i.coast || 1) * dt);
-    if (car.v > max) car.v = Math.max(max, car.v - 50 * dt);
+    // water holds it back more with every metre; whatever is good on rough ground does a little better there
+    const wet = wadeAt(car.x, car.z, car.y), most = max * (1 - Math.min(1, wet * 2.2) * (.84 - .16 * (i.rough || .5)));
+    if (wet) spray(car, wet, dt);
+    if (car.v > most) car.v = Math.max(most, car.v - 50 * dt);
     car.v = Math.max(car.v, -max * .4);
     if (keys.up || keys.down || hot || Math.abs(car.v) > .5) car.v -= (car.slope || 0) * 12 * (i.climb ?? 1) * dt;
     // on oil neither the engine nor the brakes do much
@@ -795,9 +837,10 @@
     const fwd = car.v < 0 ? -2 : 2;
     const nx = car.x + Math.sin(course) * fwd, nz = car.z + Math.cos(course) * fwd;
     if (!inTunnel(nx, nz, car.y) && steep(nx, nz)) { car.x = wasX; car.z = wasZ; car.v = 0; if (Math.abs(before) > 5 && !flung && VOLCANO.cliff(nx * 10 + MAP.W / 2, nz * 10 + MAP.H / 2)) sneeze(car); }
-    // the nose may not go into the sea
-    const nose = car.v < 0 ? -4 * CAR : 4 * CAR;
-    if (!onDeck(car.x, car.z, car.y) && inSea(car.x + Math.sin(car.yaw) * nose, car.z + Math.cos(car.yaw) * nose)) { car.x = wasX; car.z = wasZ; car.v = 0; }
+    // the shallows are hard going, and the deep is like a hole
+    const nose = car.v < 0 ? -2.5 * CAR : 2.5 * CAR;
+    if (!flung && wadeAt(car.x + Math.sin(car.yaw) * nose, car.z + Math.cos(car.yaw) * nose, car.y) >= 1) sink(car);
+    else if (!wet && (!car.dry || Math.hypot(car.x - car.dry.x, car.z - car.dry.z) > 2) && !onDeck(car.x, car.z, car.y) && [-1, 1].every(k => !inSea(car.x + Math.sin(car.yaw) * 5 * CAR * k, car.z + Math.cos(car.yaw) * 5 * CAR * k))) car.dry = { x: car.x, z: car.z, y: car.y, yaw: car.yaw };
     place(car);
     const u = car.mesh.userData;
     for (const w of u.wheels) w.rotation.x += car.v * dt / (1.05 * CAR);
@@ -1303,13 +1346,14 @@
   }
   // Whoever walks into the sea, a river or a lake swims. `lay` goes from 0, upright and treading water, to 1, the crawl.
   // The mesh hangs below the surface with only the head and shoulders out; ethan.y stays that of the water.
-  const inWater = o => o.y > -3 && o.y < 1 && inSea(o.x, o.z) && !onDeck(o.x, o.z, o.y);
+  // In the shallows one wades: the feet are on the bottom, and the water comes up to the chest before it gets deep.
+  const inWater = o => o.y > -3 && o.y < 1 && wadeAt(o.x, o.z, o.y) >= (o.swims ? .92 : 1), wading = (o, neck) => Math.min(1, wadeAt(o.x, o.z, o.y)) * neck * .6;
   const placeEthan = () => {
     ethan.y = surface(ethan.x, ethan.z, ethan.y);
     const m = ethan.mesh; ethan.swims = inWater(ethan);
-    if (!ethan.swims) { m.position.set(ethan.x, ethan.y, ethan.z); m.rotation.set(0, ethan.yaw, 0); return; }
-    const lay = ethan.lay || 0, tilt = .15 + 1.2 * lay, neck = 4.1 * m.scale.y, back = neck * .5 * Math.sin(tilt), bob = Math.sin(performance.now() / 420) * .05;
-    m.position.set(ethan.x - Math.sin(ethan.yaw) * back, ethan.y + .38 - .2 * lay + bob - neck * Math.cos(tilt), ethan.z - Math.cos(ethan.yaw) * back);
+    const neck = 4.1 * m.scale.y, low = ethan.y > -3 ? wading(ethan, neck) : 0; if (!ethan.swims) { ethan.floats = 0; m.position.set(ethan.x, ethan.y - low, ethan.z); m.rotation.set(0, ethan.yaw, 0); return; }
+    const lay = (ethan.lay || 0) * (ethan.floats ?? 1), tilt = .15 * (ethan.floats ?? 1) + 1.2 * lay, back = neck * .5 * Math.sin(tilt), bob = Math.sin(performance.now() / 420) * .05;
+    m.position.set(ethan.x - Math.sin(ethan.yaw) * back, ethan.y + (.38 - .2 * lay + bob - neck * Math.cos(tilt)) * (ethan.floats ?? 1) - low * (1 - (ethan.floats ?? 1)), ethan.z - Math.cos(ethan.yaw) * back);
     m.rotation.set(tilt, ethan.yaw, 0, 'YXZ');
   };
 
@@ -1359,7 +1403,7 @@
     b.classList.toggle('on', sprint); b.classList.toggle('tired', hot ? spent : winded);
   }
   function walk(dt) {
-    const push = pushed(), go = push ? push.force : 0, swam = ethan.swims, fast = go > .5 && (sprint || keys.dive) && !winded, pace = swam ? (fast ? 7 : 4) : fast ? 10 : 5.5;
+    const push = pushed(), go = push ? push.force : 0, swam = ethan.swims, fast = go > .5 && (sprint || keys.dive) && !winded, wet = swam ? 0 : Math.min(1, wadeAt(ethan.x, ethan.z, ethan.y)), pace = swam ? (fast ? 7 : 4) : (fast ? 10 : 5.5) * (1 - .5 * wet);
     breathe(dt, fast, !!go); ethan.going = !!go;
     if (push) {
       // from above up is north, otherwise it is where the camera looks; the camera stays as it is while the walker turns
@@ -1372,9 +1416,13 @@
     ethan.beat = (ethan.beat || 0) + dt * (fast ? 1.6 : 1);
     ethan.lay = (ethan.lay || 0) + ((swam && go > 0 ? 1 : 0) - (ethan.lay || 0)) * (1 - Math.exp(-dt * 6));
     ethan.swing += ((go ? Math.sin(ethan.stride) * (fast && !swam ? 1.45 : 1) : 0) - ethan.swing) * (1 - Math.exp(-dt * 14));
-    placeEthan(); if (SPACE.up(ethan)) return space.hop(ethan, dt, go, fast);
-    if (ethan.swims !== swam) { jets.splash(ethan.x, ethan.z, 12, 5, .5); if (ethan.swims) SFX.splash(.6); else SFX.paddle(); }
-    if (!ethan.swims) return ETHAN.pose(ethan.mesh, ethan.swing);
+    ethan.floats = Math.min(1, (ethan.floats || 0) + dt * 3.5); placeEthan(); if (SPACE.up(ethan)) return space.hop(ethan, dt, go, fast);
+    if (ethan.swims !== swam) { jets.splash(ethan.x, ethan.z, 6, 3, .45); if (ethan.swims) SFX.splash(.4); else SFX.paddle(); }
+    if (!ethan.swims) {
+      // rings round the legs, and drops from whoever runs
+      if (wet > .04 && go && (ethan.rings = (ethan.rings || 0) + dt * (fast ? 7 : 4)) > 1) { ethan.rings = 0; jets.splash(ethan.x, ethan.z, 1, 0, .4 + wet * .35); if (fast) jets.splash(ethan.x, ethan.z, 3, 3.5, .35); }
+      return ETHAN.pose(ethan.mesh, ethan.swing * (1 - .35 * wet));
+    }
     ETHAN.swim(ethan.mesh, ethan.beat, go > 0);
     if (go && Math.random() < dt * (fast ? 16 : 7)) jets.splash(ethan.x - Math.sin(ethan.yaw) * .8, ethan.z - Math.cos(ethan.yaw) * .8, 1, 2, .35);
     if (!swamBefore) { swamBefore = true; hint(I18N.t('howToSwim')); }
@@ -1723,7 +1771,7 @@
     followed: () => followed(), gaming: () => racing() || (inGame() && !roving()), quiet: () => racing() || (inGame() && !fair.riding) || !$('result').hidden,
     // on what one is under way: '' while something else does the going
     how: () => roving() ? 'rover' : pillion || cable.riding || ferry.sailing || cranes.riding || fair.riding || flung ? '' : player === ethan ? 'foot' : isTrain(player) ? 'train' : player.heli ? 'heli' : player.plane ? 'plane' : player.moto ? 'moto' : player.jet ? 'jet' : player === digger ? '' : player.info.bike ? 'bike' : 'car',
-    wet: inSea, road: onRoad, deck: (x, z) => (VIADUCT.deck(x, z) || { h: ground(x, z) }).h, swims: () => player === ethan && !pillion && !!ethan.swims, erupting: () => volcano.erupting, homes: () => homes.people,
+    wade: wadeAt, wades: () => player === ethan && !pillion && wadeAt(ethan.x, ethan.z, ethan.y) > .3, wet: inSea, road: onRoad, deck: (x, z) => (VIADUCT.deck(x, z) || { h: ground(x, z) }).h, swims: () => player === ethan && !pillion && !!ethan.swims, erupting: () => volcano.erupting, homes: () => homes.people,
     // room for a walker or a car, clear of everything that stands there or comes by
     clear: (x, z, r) => x > edge.x0 + 4 && x < edge.x1 - 4 && z > edge.z0 + 4 && z < edge.z1 - 4 && !steep(x, z) && !covered(x, z, 0) && RAILWAY.off(...rug(x, z)) > 50 + r * 10 && !VIADUCT.deck(x, z)
       && !around(x, z).some(s => s.r !== undefined ? Math.hypot(s.x - x, s.z - z) < s.r + r : Math.hypot(Math.max(0, Math.abs(s.x - x) - s.hx), Math.max(0, Math.abs(s.z - z) - s.hz)) < r)
@@ -1910,7 +1958,7 @@
     }
     if (player === ethan && !pillion) {
       const side = Math.sign(Math.sin(ethan.stride));
-      if (ethan.going && side !== stepSide) SFX[ethan.swims ? 'paddle' : 'step']();
+      if (ethan.going && side !== stepSide) SFX[ethan.swims || wadeAt(ethan.x, ethan.z, ethan.y) > .05 ? 'paddle' : 'step']();
       stepSide = side;
     }
   }
@@ -2017,6 +2065,7 @@
     if (m.t === 'dig') { if (f.ride === digger && sound(m.d, 3) && Math.abs(m.d[2]) === 1 && site.canDig(m.d[0], m.d[1])) { site.begin(...m.d); if (player && Math.hypot(player.x - m.d[0], player.z - m.d[1]) < 60) SFX.scoop(m.d[2]); } return; }
     if (m.t === 'level') { if (f.ride === digger) site.level(); return; }
     if (m.t === 'soil') { if (from === 0) site.state = m.s; return; }
+    if (m.t === 'tow') { if (sound(m.p, 3)) towing.call(f.seat, { x: m.p[0], z: m.p[1], yaw: m.p[2] }, () => f.here && f.ride && !f.ride.plane ? f.ride.mesh : null); return; }
     if (m.t === 'achoo') { if (sound(m.p, 3) && player) { volcano.blast(...m.p); if (Math.hypot(followed().x - m.p[0], followed().z - m.p[2]) < 200) SFX.achoo(); } return; }
     if (m.t === 'fun') { fair.follow(from, m.cars); return; }
     if (m.t === 'toy') { if (Number.isInteger(m.n) && m.n >= 0 && m.n < rooms.rooms.length) rooms.use(m.n, !!m.on); return; }
@@ -2101,7 +2150,7 @@
         for (const o of u.front) o.rotation.y = to.steer * .45;
       } else if (q.heli) { if (to.y > ground(p.x, p.z) + .3) { u.prop.rotation.y += 22 * dt; u.tail.rotation.x += 30 * dt; } }
       else u.prop.rotation.z += (8 + Math.abs(to.v)) * dt;
-    } else if (f.walking && to.y < -.1 && to.y > -30 && inWater({ x: p.x, y: 0, z: p.z })) ETHAN.swim(m, performance.now() / 1000 + f.seat, to.rx > .7);
+    } else if (f.walking && to.y < -.1 && to.y > -30 && inWater({ x: p.x, y: 0, z: p.z, swims: true })) ETHAN.swim(m, performance.now() / 1000 + f.seat, to.rx > .7);
     else ETHAN.pose(m, to.swing);
     if (f.unseen && !f.fun) { f.unseen = false; m.visible = !!f.walking; }
     if (f.fun) { f.unseen = f.fun[0] === 8; fair.place(m, f.seat, f.fun); Object.assign(f, { x: p.x, y: p.y, z: p.z }); f.jump = true; }   // where their ride is on this screen
@@ -2112,7 +2161,7 @@
 
   // ---------- pets ----------
   // each device moves all the pets by itself; all the others need to be told is which one came along
-  const petWorld = { push: bump, wet: (x, z, y) => !(y < -1000) && inSea(x, z), height: (x, z, y) => { const h = surface(x, z, y); return h - (h < 1 && h > -30 && inWater({ x, y: h, z }) ? .5 : 0); } };
+  const petWorld = { push: bump, wet: (x, z, y) => !(y < -1000) && inSea(x, z), height: (x, z, y) => { const h = surface(x, z, y); return h - (h < 1 && h > -30 ? Math.min(.5, 1.4 * wadeAt(x, z, h)) : 0); } };
   const pet = PETS.companion(scene, petWorld);
   for (const f of crew) f.companion = PETS.companion(scene, petWorld);
   let petPicked = PETS.list[store.get('pet')] ? +store.get('pet') : -1, markPets = () => {};
@@ -2447,7 +2496,7 @@
     for (const f of animations) f(dt);
     cities.update(focus || { x: midX, y: 0, z: MAP.wz(-100) }, dt);
     sounds(dt);
-    cranes.update(dt); site.update(dt);
+    cranes.update(dt); site.update(dt); towing.update(dt);
     cable.update(dt);
     runFlights();
     ferry.update(dt);
@@ -2481,7 +2530,7 @@
       }
       if (!fleet.includes(player) && !$('lap').hidden) { stopLap(); showLap(false); }
       runDuel(dt); starChase.update(dt); moto.update(dt); soccer.update(dt); air.update(dt); jets.update(dt); hazards.update(dt);
-      if (flung && flung.o !== player) flung = null;
+      if (flung && flung.o !== player) { if (flung.tow) { const q = flung.o, to = flung.to; Object.assign(q, { x: to.x, z: to.z, y: to.y, yaw: to.yaw, v: 0 }); if (!driverOf(q)) place(q); towing.drop('me'); } flung = null; }
       tickle(); updateDoor(); showSprint();
       seatPeople(); movePets(dt);
       tellFriend(dt); watchRails();
@@ -2507,5 +2556,5 @@
   // keeps the game installable and playable offline (not possible from a file:// page)
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
-  window.toycity = { quests, space, homes, detail, cities, onRoad, inSea, topAt, renderer, scene, get sharp() { return sharp; }, baseball: park1, fireworks, fair, rooms, traffic, get stamina() { return stamina; }, set stamina(v) { stamina = v; }, get nitro() { return nitro; }, set nitro(v) { nitro = v; }, get blaze() { return blaze; }, weather, get day() { return day; }, set day(d) { day = d; }, transit, trains, get byHand() { return trains.some(q => q.byHand); }, volcano, site, moto, soccer, air, jets, chase: starChase, get hour() { return hour; }, set hour(h) { hour = h; }, get ticket() { return ticket; }, cpu, crossings, get pillion() { return pillion; }, hazards, keys, pet, crew, get friend() { return crew.find(f => f.linked) || crew[1]; }, get friendPet() { return this.friend.companion; }, bodyOf, nameOf, lookOf, duel, race, cable, chart, get camera() { return { swing, tilt, panX, panZ }; }, liners, topAt, scene, planes, surface, cranes, setTarget, get path() { return path; }, ferry, train: trains[0], get trainD() { return trains[0].d; }, get conductor() { return trains[0].conductor; }, setTrain: f => { trains.forEach((q, i) => { q.d = along(f * trackLength + i * trackLength / trains.length); }); }, get player() { return player; }, inSea, ground, wagons: trains[0].wagons, get hour() { return hour; }, setTime: h => { hour = h; }, fleet, ethan, solids, onRoad };
+  window.toycity = { quests, space, homes, detail, cities, onRoad, inSea, depthAt, towing, get flung() { return flung; }, topAt, renderer, scene, get sharp() { return sharp; }, baseball: park1, fireworks, fair, rooms, traffic, get stamina() { return stamina; }, set stamina(v) { stamina = v; }, get nitro() { return nitro; }, set nitro(v) { nitro = v; }, get blaze() { return blaze; }, weather, get day() { return day; }, set day(d) { day = d; }, transit, trains, get byHand() { return trains.some(q => q.byHand); }, volcano, site, moto, soccer, air, jets, chase: starChase, get hour() { return hour; }, set hour(h) { hour = h; }, get ticket() { return ticket; }, cpu, crossings, get pillion() { return pillion; }, hazards, keys, pet, crew, get friend() { return crew.find(f => f.linked) || crew[1]; }, get friendPet() { return this.friend.companion; }, bodyOf, nameOf, lookOf, duel, race, cable, chart, get camera() { return { swing, tilt, panX, panZ }; }, liners, topAt, scene, planes, surface, cranes, setTarget, get path() { return path; }, ferry, train: trains[0], get trainD() { return trains[0].d; }, get conductor() { return trains[0].conductor; }, setTrain: f => { trains.forEach((q, i) => { q.d = along(f * trackLength + i * trackLength / trains.length); }); }, get player() { return player; }, inSea, ground, wagons: trains[0].wagons, get hour() { return hour; }, setTime: h => { hour = h; }, fleet, ethan, solids, onRoad };
 })();

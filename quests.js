@@ -154,12 +154,12 @@ const QUESTS = (() => {
         else if (d > 2.6) stepTo({ x: me.x - Math.sin(me.yaw) * 2 + Math.cos(me.yaw) * 1.4, z: me.z - Math.cos(me.yaw) * 2 - Math.sin(me.yaw) * 1.4 }, clamp(d * 2.2, 3, 12), dt, .5);
       } else if (bud.mode === 'run' && bud.goal) { stepTo(bud.goal, bud.pace, dt); if (bud.stuck > .8) { const a = Math.atan2(bud.goal.x - bud.x, bud.goal.z - bud.z); bud.x += Math.sin(a) * 3; bud.z += Math.cos(a) * 3; bud.stuck = 0; } }
       else if (me && (bud.mode === 'wait' || bud.look)) face2(bud, me, 1 - Math.exp(-dt * 5));
-      bud.y = g.surface(bud.x, bud.z, bud.y); const swims = bud.y > -3 && bud.y < 1 && g.wet(bud.x, bud.z);
+      bud.y = g.surface(bud.x, bud.z, bud.y); const wet = bud.y > -30 ? g.wade(bud.x, bud.z, bud.y) : 0, swims = wet >= 1;
       bud.stride += dt * bud.v * 1.6; bud.swing += ((bud.v ? Math.sin(bud.stride) * clamp(bud.v / 6, .6, 1.4) : 0) - bud.swing) * (1 - Math.exp(-dt * 14));
       if (bud.hop > 0) bud.hop = Math.max(0, bud.hop - dt);
       const lifted = bud.hop > 0 ? Math.abs(Math.sin(bud.hop * 8)) * .8 : up(bud) && bud.v ? Math.abs(Math.sin(bud.stride * .28)) * 1.5 : 0;
       if (swims) { m.position.set(bud.x, bud.y - 2.3 * m.scale.y * 1.2, bud.z); m.rotation.set(bud.v ? .9 : .15, bud.yaw, 0, 'YXZ'); ETHAN.swim(m, time, !!bud.v); return; }
-      m.position.set(bud.x, bud.y + lifted, bud.z); m.rotation.set(0, bud.yaw, 0); ETHAN.pose(m, bud.swing); jig(m, bud.jig, dt);
+      m.position.set(bud.x, bud.y + lifted - wet * 4.1 * m.scale.y * .6, bud.z); m.rotation.set(0, bud.yaw, 0); ETHAN.pose(m, bud.swing); jig(m, bud.jig, dt);
       const arm = m.userData.arms[0]; if (bud.mode === 'wait') arm.rotation.x = -2.5 + Math.sin(time * 7) * .35; else if (bud.hop > 0) for (const a of m.userData.arms) a.rotation.x = -2.6;
     }
     // a step of a dance: 0 left, 1 up, 2 down, 3 right
@@ -290,7 +290,7 @@ const QUESTS = (() => {
         if (begun(m)) { const o = startAt(m), d = o ? far(o, me) : 1e9; if (d < (how === 'foot' ? 2.8 : 7) && d < best && level(o, me) && suits(m, how)) { best = d; offer = m; } continue; }
         if (m.k === 'tour') { spotsOf(m).forEach((o, i) => { const s = seen[m.id] ||= []; if (how && !s.includes(i) && near(o, me, m.reach || 6)) { s.push(i); dirty = listing = true; toss(m.mark || m.i, me, o, 3, .6, 2); sfx.chime(); lookIn = 0; if (s.length >= spotsOf(m).length) finish(m); } }); continue; }
         const r = m.room && roomOf(m.room), o = r ? null : startOf(m);
-        const there = r ? rooms.inside(me) && rooms.roomOf(me) === r : far(o, me) < (m.reach || 5) && Math.abs((me.y || 0) - o.y) < 8 && (m.ride ? suits(m, how) : how !== null) && (!m.wet || g.swims());
+        const there = r ? rooms.inside(me) && rooms.roomOf(me) === r : far(o, me) < (m.reach || 5) && Math.abs((me.y || 0) - o.y) < 8 && (m.ride ? suits(m, how) : how !== null) && (!m.wet || g.swims() || g.wades());
         if (!there || (m.when && !g[m.when]())) { delete stays[m.id]; continue; }
         if (m.act) { const d = far(o, me); if (d < best && how) { best = d; offer = m; } }
         else if (m.stay) { if ((stays[m.id] = (stays[m.id] || 0) + dt) >= m.stay) { delete stays[m.id]; finish(m); } }
