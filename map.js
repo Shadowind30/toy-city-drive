@@ -48,7 +48,17 @@ const MAP = (() => {
   };
   const disc = (ctx, x, y, r, color) => { ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fillStyle = color; ctx.fill(); };
 
-  function paint(ctx) {
+  // the roads with their lines
+  function paintRoads(ctx) {
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    const roads = MAP.roads.filter(r => !r.city);
+    for (const r of roads) stroke(ctx, r.p, r.w + 12, '#6f7283');
+    poly(ctx, lot, '#9598a8');
+    for (const r of roads) stroke(ctx, r.p, r.w, '#9598a8');
+    for (const r of roads) if (r.quiet && r.w > 60) stroke(ctx, r.p, 6, '#e8e8ee', [30, 36]);
+    ROADS.paint(ctx, e => !e.line.r.city);
+  }
+  function paint(ctx, flat = false) {
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     const b = CITY.bounds;
     ctx.fillStyle = '#a9c99a'; ctx.fillRect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0);
@@ -70,12 +80,8 @@ const MAP = (() => {
     stroke(ctx, path, 22, '#a8624a'); stroke(ctx, path2, 22, '#a8624a');
 
     CITY.paintPiers(ctx);
-    const roads = MAP.roads.filter(r => !r.city);
-    for (const r of roads) stroke(ctx, r.p, r.w + 12, '#6f7283');
-    poly(ctx, lot, '#9598a8');
-    for (const r of roads) stroke(ctx, r.p, r.w, '#9598a8');
-    for (const r of roads) if (r.quiet && r.w > 60) stroke(ctx, r.p, 6, '#e8e8ee', [30, 36]);
-    ROADS.paint(ctx, e => !e.line.r.city);
+    paintRoads(ctx);
+    if (!flat) RIVER.cut(ctx);   // on a map the bridges are roads like any other
     MOUNTAIN.paintTrack(ctx); STARS.paint(ctx); MOTO.paint(ctx); AIRRACE.paint(ctx); CARNIVAL.paint(ctx); SPACE.paint(ctx);
 
     RAILWAY.paint(ctx, [CITY.bounds.x0, CITY.bounds.y0, CITY.bounds.x1, CITY.bounds.y1]);
@@ -102,6 +108,7 @@ const MAP = (() => {
     for (const [x, y, w, h] of CITY.piers) { ctx.fillStyle = '#000080'; ctx.fillRect(x, y, w, h); }
     poly(ctx, lot, '#f00');
     for (const r of roads) if (!r.city) stroke(ctx, r.p, r.w + 12, '#f00');
+    RIVER.cutMask(ctx);
     CARNIVAL.mask(ctx); SPACE.mask(ctx);
   }
 
@@ -337,5 +344,5 @@ const MAP = (() => {
     return { solids, animations, glow };
   }
 
-  return { W, H, wx, wz, paint, mask, build, roads, merge };
+  return { W, H, wx, wz, paint, paintRoads, mask, build, roads, merge };
 })();

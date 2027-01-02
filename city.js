@@ -17,27 +17,35 @@ const CITY = (() => {
     return h;
   }
   // Roads are cut into the hills: level from one side to the other, with a bank above and below. Nobody drives on a slant.
-  const SQ = 80, VERGE = 16, BANK = 75, cuts = new Map();   // squares with the dots [x, y, half its width, height] of the roads near them
+  // Near a bridge (see river.js) they climb on banks of earth in the same way, as far as the river, which stays where it is.
+  const SQ = 80, VERGE = 16, BANK = 75, SHORE = 20, cuts = new Map(), wets = new Map();   // squares with the dots [x, y, half its width, height] of the roads near them, and with those of the river
+  const note = (map, dot, reach) => { for (let a = Math.floor((dot[0] - reach) / SQ); a <= (dot[0] + reach) / SQ; a++) for (let b = Math.floor((dot[1] - reach) / SQ); b <= (dot[1] + reach) / SQ; b++) { const key = a * 1e4 + b; map.has(key) ? map.get(key).push(dot) : map.set(key, [dot]); } };
   function level(roads) {
-    cuts.clear();
+    cuts.clear(); wets.clear(); for (const d of RIVER.samples()) note(wets, d, d[2] + SHORE);
+    const high = [...hills, ...RIVER.bridges().map(b => ({ x: b.x, y: b.y, r: b.room + RIVER.CLIMB + 50 }))];
     for (const r of roads) {
-      if (!hills.some(q => r.p.some(([x, y], i) => i && segment(q, r.p[i - 1], r.p[i]) < q.r + 150))) continue;
+      if (!high.some(q => r.p.some(([x, y], i) => i && segment(q, r.p[i - 1], r.p[i]) < q.r + 150))) continue;
       const path = new THREE.Path(), p = r.p; path.moveTo(...p[0]); for (let i = 1; i < p.length - 1; i++) path.quadraticCurveTo(p[i][0], p[i][1], (p[i][0] + p[i + 1][0]) / 2, (p[i][1] + p[i + 1][1]) / 2); path.lineTo(...p[p.length - 1]);
-      const dots = path.getSpacedPoints(Math.ceil(path.getLength() / 14)), own = dots.map(d => wild(d.x, d.y)), reach = r.w / 2 + VERGE + BANK;
+      const dots = path.getSpacedPoints(Math.ceil(path.getLength() / 14)), own = dots.map(d => wild(d.x, d.y) + (r.city ? 0 : RIVER.rise(d.x, d.y))), reach = r.w / 2 + VERGE + BANK;
       dots.forEach((d, i) => {
-        if (!hills.some(q => Math.hypot(d.x - q.x, d.y - q.y) < q.r + 150)) return;
+        if (!high.some(q => Math.hypot(d.x - q.x, d.y - q.y) < q.r + 150) && !own[i]) return;
         let sum = 0, n = 0; for (let k = Math.max(0, i - 4); k <= Math.min(dots.length - 1, i + 4); k++) { sum += own[k]; n++; }   // small bumps along the way go too
-        const dot = [d.x, d.y, r.w / 2, sum / n]; for (let a = Math.floor((d.x - reach) / SQ); a <= (d.x + reach) / SQ; a++) for (let b = Math.floor((d.y - reach) / SQ); b <= (d.y + reach) / SQ; b++) { const key = a * 1e4 + b; cuts.has(key) ? cuts.get(key).push(dot) : cuts.set(key, [dot]); }
+        note(cuts, [d.x, d.y, r.w / 2, sum / n], reach);
       });
     }
   }
   function segment(q, [ax, ay], [bx, by]) { const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((q.x - ax) * dx + (q.y - ay) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(ax + dx * t - q.x, ay + dy * t - q.y); }
   function height(px, py) {
-    const h = wild(px, py), near = cuts.size ? cuts.get(Math.floor(px / SQ) * 1e4 + Math.floor(py / SQ)) : null; if (!near) return h;
+    const key = Math.floor(px / SQ) * 1e4 + Math.floor(py / SQ), h = graded(px, py, key), wet = h > 0 && wets.get(key); if (!wet) return h;
+    let gap = SHORE; for (const d of wet) gap = Math.min(gap, Math.hypot(px - d[0], py - d[1]) - d[2]);
+    const t = Math.max(0, gap - 2) / (SHORE - 2); return h * t * t * (3 - 2 * t);
+  }
+  function graded(px, py, key) {
+    const h = wild(px, py), near = cuts.get(key); if (!near) return h;
     let sum = 0, all = 0, most = 0;
     for (const [x, y, half, z] of near) {
       const d = Math.hypot(px - x, py - y), t = 1 - Math.max(0, Math.min(1, (d - half - VERGE) / BANK)); if (!t) continue;
-      const w = 1 / (d * d / (half * half) + .02) ** 3; sum += z * w; all += w; if (t > most) most = t;
+      const w = 1 / (d * d / (half * half) + .15) ** 3; sum += z * w; all += w; if (t > most) most = t;
     }
     if (!all) return h; const k = most * most * (3 - 2 * most); return h + (sum / all - h) * k;
   }

@@ -23,7 +23,7 @@ const DIGGER = (() => {
   const sunk = (px, py) => px > AREA.x0 + 5 && px < AREA.x1 - 5 && py > AREA.y0 + 5 && py < AREA.y1 - 5;
   const drawn = MAP.paint;
   const paint = ctx => { ctx.fillStyle = '#d8c39a'; ctx.fillRect(AREA.x0 - 14, AREA.y0 - 14, AREA.x1 - AREA.x0 + 28, AREA.y1 - AREA.y0 + 28); };
-  MAP.paint = ctx => { drawn(ctx); paint(ctx); };
+  MAP.paint = (ctx, flat) => { drawn(ctx, flat); paint(ctx); };
 
   function make(scene, CAR) {
     const left = wx(AREA.x0), top = wz(AREA.y0), right = left + long, bottom = top + deep;

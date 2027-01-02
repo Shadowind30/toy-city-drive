@@ -289,7 +289,7 @@ const ETHAN = (() => {
 
   // swing is -1..1 through a stride, 0 when standing
   function pose(mesh, swing) {
-    const { legs, arms } = mesh.userData;
+    const { legs, arms } = mesh.userData; if (mesh.userData.flew) { mesh.userData.flew = false; arms.forEach((a, i) => { a.rotation.z = mesh.userData.hung[i]; }); }
     legs.forEach((l, i) => { l.rotation.x = (i ? -1 : 1) * swing * .6; l.rotation.z = 0; });
     arms.forEach((a, i) => { a.rotation.x = (i ? 1 : -1) * swing * .7 - Math.max(0, Math.abs(swing) - 1) * .8; });
   }
@@ -301,5 +301,12 @@ const ETHAN = (() => {
     arms.forEach((a, i) => { a.rotation.x = going ? -(t * 4.6 + i * Math.PI) % (Math.PI * 2) : -.9 + Math.sin(t * 3 + i * Math.PI) * .35; });
   }
 
-  return { people, make, pose, sit, swim };
+  // in the air: 1 falling face down with arms and legs spread, 2 hanging below a parachute
+  function fly(mesh, state, t) {
+    const d = mesh.userData, { legs, arms } = d; d.hung ||= arms.map(a => a.rotation.z); d.flew = true;
+    legs.forEach((l, i) => { const s = i ? 1 : -1; l.rotation.x = state === 1 ? .35 + Math.sin(t * 9 + i * 2) * .07 : Math.sin(t * 1.6 + i * 1.4) * .16 - .1; l.rotation.z = state === 1 ? s * .42 : 0; });
+    arms.forEach((a, i) => { const s = i ? 1 : -1; a.rotation.x = state === 1 ? -.25 + Math.sin(t * 8 + i) * .06 : -2.85; a.rotation.z = state === 1 ? s * 1.5 : s * .22; });
+  }
+
+  return { people, make, pose, sit, swim, fly };
 })();

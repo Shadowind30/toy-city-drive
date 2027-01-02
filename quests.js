@@ -23,7 +23,7 @@ const QUESTS = (() => {
     const save = () => { dirty = false; g.store.set('missions', JSON.stringify({ done: [...done], count, seen })); };
     const score = () => MAIN.filter(m => done.has(m.id)).length;
     const waiting = [];   // what was done while nothing may pop up
-    let opened = score() >= SPACE.NEED;   // the space center
+    let opened = score() >= SPACE.NEED, packed = score() >= PARACHUTE.NEED;   // the space center, and the parachute
     function finish(m) {
       if (done.has(m.id)) return;
       done.add(m.id); delete count[m.id]; delete seen[m.id]; save(); waiting.push(m); listing = true; if (m.end) g.hint(m.end[L]);
@@ -401,7 +401,7 @@ const QUESTS = (() => {
     function announce(dt) {
       if (toastIn > 0) { if ((toastIn -= dt) <= 0) hide('questDone', true); return; }
       if (!waiting.length || ask || open || g.quiet()) return;
-      const m = waiting.shift(); if (!m.extra && score() >= SPACE.NEED && !opened) { opened = true; g.hint(t('siteOpen')); } toastIn = 3.6; sfx.fanfare(); write('questDoneText', `${m.i} ${title(m)}`); write('questDoneCount', m.extra ? '⭐ ' + t('questExtra') : `${score()}/${MAIN.length}`); hide('questDone', false);
+      const m = waiting.shift(); if (!m.extra && score() >= SPACE.NEED && !opened) { opened = true; g.hint(t('siteOpen')); } if (!m.extra && score() >= PARACHUTE.NEED && !packed) { packed = true; g.hint(t('chuteOpen')); } toastIn = 3.6; sfx.fanfare(); write('questDoneText', `${m.i} ${title(m)}`); write('questDoneCount', m.extra ? '⭐ ' + t('questExtra') : `${score()}/${MAIN.length}`); hide('questDone', false);
       if (!m.extra && score() === MAIN.length && !waiting.some(o => !o.extra)) { toastIn = 5; party = 0; sfx.cheer(); g.result('🏆 ' + t('questAll'), t('questAllText', { n: MAIN.length })); }
     }
 
@@ -419,7 +419,7 @@ const QUESTS = (() => {
         if (done.has(m.id)) li.append(el('em', '', '✓')); else if ((m.at || m.room || m.moon || m.k === 'tour') && !up(g.followed())) { const go = el('button', '', '🧭'); go.title = t('questWay'); go.setAttribute('aria-label', t('questWay') + ': ' + title(m)); go.onclick = () => { const to = wayTo(m); shut(); if (to) g.setTarget(to); }; li.append(go); }
         return li;
       }));
-      const n = score(); write('sheetSum', `${n}/${MAIN.length}`); write('sheetPrize', n < SPACE.NEED ? t(r.key === 'moon' ? 'siteShut' : 'prizeFirst', { n: SPACE.NEED, of: n, all: MAIN.length }) : t(n === MAIN.length ? 'prizeWon' : 'prize', { n: MAIN.length })); $('sheetBar').firstElementChild.style.transform = `scaleX(${n / MAIN.length})`; listing = false;
+      const n = score(); write('sheetSum', `${n}/${MAIN.length}`); write('sheetPrize', n < SPACE.NEED ? t(r.key === 'moon' ? 'siteShut' : 'prizeFirst', { n: SPACE.NEED, of: n, all: MAIN.length }) : n < PARACHUTE.NEED ? t('prizeChute', { n: PARACHUTE.NEED }) : t(n === MAIN.length ? 'prizeWon' : 'prize', { n: MAIN.length })); $('sheetBar').firstElementChild.style.transform = `scaleX(${n / MAIN.length})`; listing = false;
     }
     function show() {
       const me = g.followed(); if (!me || g.quiet()) return; g.clearKeys(); open = true; hide('sheet', false);

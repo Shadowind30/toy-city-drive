@@ -82,7 +82,7 @@ const NAV = (() => {
     picture = document.createElement('canvas');
     picture.width = (b.x1 - b.x0) * SCALE; picture.height = (b.y1 - b.y0) * SCALE;
     const g = picture.getContext('2d');
-    g.scale(SCALE, SCALE); g.translate(-b.x0, -b.y0); MAP.paint(g);
+    g.scale(SCALE, SCALE); g.translate(-b.x0, -b.y0); MAP.paint(g, true);
     g.beginPath(); for (const l of [VIADUCT.line, ...VIADUCT.more]) l.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y));
     g.strokeStyle = '#5b5e70'; g.lineWidth = 110; g.stroke();
     g.beginPath(); MOUNTAIN.tunnel.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y));

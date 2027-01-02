@@ -24,6 +24,8 @@ const WATER = (() => {
       const wide = SEA * (1 + .28 * Math.sin(i * .11 + Math.sin(j * .07) * 2) * Math.cos(j * .09)), reach = what === 3 ? POOL : what === 2 ? INLAND : INLAND + (wide - INLAND) * Math.min(1, mouth[k] / 9);
       field[k] = Math.min(250, Math.max(.05, (d[k] * CELL / 10 - 1) / reach) * 60);
     }
+    // smoother edges where the strips are narrow
+    const own = field.slice(); for (let j = 1; j < ny - 1; j++) for (let i = 1, k = j * nx + 1; i < nx - 1; i++, k++) if (kind[k] === 2) field[k] = (own[k] * 4 + (own[k - 1] + own[k + 1] + own[k - nx] + own[k + nx]) * 2 + own[k - nx - 1] + own[k - nx + 1] + own[k + nx - 1] + own[k + nx + 1]) / 16;
   }
   // how many cells it is to the nearest one that holds 0
   function spread(d) {
