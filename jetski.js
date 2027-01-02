@@ -264,6 +264,7 @@ const JETSKI = (() => {
           const time = (now() - go) / 1000 + missed * MISS; q.boost = 0;
           if (own) finished(g.me(), time); else { st = { ...st, times: st.times.map((v, n) => n === me() ? time : v) }; }
           const won = result(); shown = true; if (won) sfx.fanfare(); else sfx.chime();
+          if (won && st.who.length > 1) { MISSIONS.note('jet'); if (st.who.some(k => k < BOT && k !== g.me())) MISSIONS.note('versus'); }
         }
       } else side = 1;
     }
@@ -341,7 +342,7 @@ const JETSKI = (() => {
       q.touching = hit; if (hit) q.v *= Math.exp(-dt * 5);
       if (lift(q, dt)) {
         sfx.splash(Math.min(1, q.flying / 1.6));
-        const far = Math.round(Math.hypot(q.x - q.fromX, q.z - q.fromZ)); if (far > 9) { const record = far > longest; if (record) longest = far; if (!playing() || record) hint(t(record && far > 20 ? 'motoBest' : 'motoJump', { n: far })); }
+        const far = Math.round(Math.hypot(q.x - q.fromX, q.z - q.fromZ)); if (far > 9) { MISSIONS.note('jetjump'); const record = far > longest; if (record) longest = far; if (!playing() || record) hint(t(record && far > 20 ? 'motoBest' : 'motoJump', { n: far })); }
       }
       if (!told && Math.abs(q.v) > 8) { told = true; if (!playing()) hint(t('howToJet')); }
       show(q);

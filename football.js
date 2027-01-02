@@ -144,6 +144,7 @@ const FOOTBALL = (() => {
     function finish() {
       const side = sideOf(seat()), a = goals(side), b = goals(1 - side), won = a > b;
       g.result(t(won ? 'penWin' : 'penLose'), `${teamName(side)}  ${a}\n${teamName(1 - side)}  ${b}`); if (won) sfx.fanfare(); else sfx.chime();
+      if (won) { MISSIONS.note('pen'); if (st.who.some((k, i) => k < BOT && sideOf(i) !== side)) MISSIONS.note('versus'); }
     }
 
     const whole = (v, a, b) => Number.isInteger(v) && v >= a && v <= b;

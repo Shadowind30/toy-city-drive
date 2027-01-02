@@ -271,7 +271,7 @@ const BASEBALL = (() => {
       const s = 1 - Math.min(1, (c - UP - h.time) / DOWN), low = g.top(h.x, h.z) + .2, left = s * DOWN; return to.set(h.x - h.dx * h.fast * left, low + 34 * left + 10 * left * left, h.z - h.dz * h.fast * left);
     }
     function land() {
-      landed = true; const before = me.best; me.bank += hit.feet; me.best = Math.max(me.best, hit.feet); save(); dirty = true; score();
+      landed = true; const before = me.best; me.bank += hit.feet; me.best = Math.max(me.best, hit.feet); save(); dirty = true; score(); MISSIONS.note('feet', hit.feet);
       word = (hit.feet > before ? '🏆 ' : '') + num(hit.feet) + ' ft'; sub = `📐 ${hit.angle}°  🎯 ${hit.barrel}%\n💨 ${num(hit.mph)} mph\n🌀 ${num(Math.abs(hit.spin))} · 🌱 +${num(hit.roll * FEET)} ft`;
       if (hit.feet >= GOAL) { sfx.fanfare(); sfx.cheer(); party = 0; won = hit.feet; Object.assign(me, { bank: 0, cash: 0, best: 0 }); for (const k in me.lv) me.lv[k] = 0; save(); }
       else if (hit.feet >= 400 || hit.feet > before) sfx.cheer(); else sfx.bump(.3);

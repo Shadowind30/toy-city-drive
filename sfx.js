@@ -85,6 +85,8 @@ const SFX = (() => {
     crack(force) { noise(.09, 1900, .7 * force); tone(900, .07, { type: 'triangle', vol: .3 * force, to: 260 }); },
     swish() { noise(.22, 900, .16); },
     cheer() { noise(1.6, 1100, .3); noise(1.2, 700, .25, .1); [523, 659, 784].forEach((f, i) => tone(f, .25, { type: 'square', vol: .06, when: i * .1 })); },
+    note(i) { tone([392, 494, 587, 784, 880, 988][i] || 392, .32, { type: 'triangle', vol: .2 }); },
+    snap() { noise(.05, 2600, .4); noise(.06, 1700, .35, .09); },
     chime() { [660, 880, 1320].forEach((f, i) => tone(f, .18, { type: 'sine', vol: .2, when: i * .12 })); },
   };
 })();

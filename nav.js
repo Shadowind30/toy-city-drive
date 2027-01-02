@@ -131,10 +131,11 @@ const NAV = (() => {
       for (const [x, y, name] of towns) { const a = sx(x), b = sy(y), half = g.measureText(name).width / 2; g.lineWidth = 4 * dot; g.strokeStyle = '#14233a'; g.strokeText(name, a, b); g.fillStyle = '#fff'; g.fillText(name, a, b); for (let u = -half; u <= half; u += 9 * dot) shown.push([a + u, b]); }
       g.font = `${15 * dot}px system-ui, sans-serif`;
     }
-    for (const [x, y, icon, urban] of places) {
+    for (const [x, y, icon, urban, gold] of places) {
       if (wide && urban) continue;
       const a = sx(x), b = sy(y); if (a < -20 * dot || a > w + 20 * dot || b < -20 * dot || b > h + 20 * dot || shown.some(([u, v]) => Math.hypot(u - a, v - b) < 21 * dot)) continue;
       shown.push([a, b]); g.beginPath(); g.arc(a, b, 13 * dot, 0, 7); g.fillStyle = '#fff'; g.fill();
+      if (gold) { g.lineWidth = 3 * dot; g.strokeStyle = '#ffb400'; g.stroke(); }
       g.fillStyle = '#14233a'; g.fillText(icon, a, b + dot);
     }
     if (target) { g.beginPath(); g.arc(sx(target[0]), sy(target[1]), 7 * dot, 0, 7); g.fillStyle = '#e0218a'; g.fill(); }

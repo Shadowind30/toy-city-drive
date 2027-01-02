@@ -166,6 +166,7 @@ const AIRRACE = (() => {
           const time = (now() - go) / 1000 + missed * MISS; q.boost = 0;
           if (own) finished(g.me(), time); else { st = { ...st, times: st.times.map((v, n) => n === me() ? time : v) }; }
           const won = result(); shown = true; if (won) sfx.fanfare(); else sfx.chime();
+          if (won && st.who.length > 1) { MISSIONS.note('air'); if (st.who.some(k => k < BOT && k !== g.me())) MISSIONS.note('versus'); } if (!missed) MISSIONS.note('airclean');
         }
       } else side = 1;
     }

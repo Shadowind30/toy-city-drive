@@ -208,7 +208,7 @@ button{font:inherit;font-weight:800;border:0;cursor:pointer;color:#23304a;backgr
 /* where a car or a character lives */
 .lives{font-size:11px;font-weight:600;opacity:.75;margin-top:2px;line-height:1.2;text-align:center}
 /* the ring round the runner is the breath that is left */
-#sprint{position:fixed;right:calc(14px + env(safe-area-inset-right));bottom:calc(104px + env(safe-area-inset-bottom));width:74px;height:66px;padding:0;border-radius:20px;font-size:30px;background:linear-gradient(#ffffffd9,#ffffffd9) padding-box,linear-gradient(90deg,#35b85a var(--left,100%),#14233a55 var(--left,100%)) border-box;border:6px solid transparent}
+#sprint{touch-action:none;position:fixed;right:calc(14px + env(safe-area-inset-right));bottom:calc(104px + env(safe-area-inset-bottom));width:74px;height:66px;padding:0;border-radius:20px;font-size:30px;background:linear-gradient(#ffffffd9,#ffffffd9) padding-box,linear-gradient(90deg,#35b85a var(--left,100%),#14233a55 var(--left,100%)) border-box;border:6px solid transparent}
 #sprint[hidden]{display:none}
 #hud.afoot #sprint{bottom:calc(20px + env(safe-area-inset-bottom));width:78px;height:78px;border-radius:50%}
 #sprint.on{background:linear-gradient(#ffcf33,#ffcf33) padding-box,linear-gradient(90deg,#35b85a var(--left,100%),#14233a55 var(--left,100%)) border-box}
@@ -255,6 +255,86 @@ button{font:inherit;font-weight:800;border:0;cursor:pointer;color:#23304a;backgr
   body:not(.touch) #keysHelp:not([hidden]){display:block;position:fixed;left:76px;bottom:27px;padding:8px 14px;border-radius:12px;background:#14233ab3;color:#fff;font-size:13px;pointer-events:none}
 }
 @media (min-width:900px) and (max-width:1240px) and (min-height:561px){body:not(.touch) #keysHelp:not([hidden]){max-width:calc(50vw - 230px)}}
+/* the mission sheet: its button beside the small map, and under that what one is busy with */
+:root{--mini:104px}
+#questButton{position:absolute;left:calc(100% + 8px);top:0;width:52px;height:48px;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:12px;line-height:1.15;font-variant-numeric:tabular-nums;pointer-events:auto;touch-action:manipulation}
+#questButton[hidden]{display:none}
+#questButton i{font-style:normal;font-size:19px}
+#task,#questDone{position:fixed;left:calc(16px + var(--mini) + env(safe-area-inset-left));right:calc(8px + env(safe-area-inset-right));top:calc(118px + env(safe-area-inset-top));max-width:290px;display:flex;align-items:center;gap:6px;padding:4px 4px 4px 11px;border-radius:13px;background:#14233ad9;color:#fff;font-size:13px;line-height:1.3;pointer-events:none}
+#task[hidden],#questDone[hidden],#askPanel[hidden],#askGo[hidden],#sheet[hidden],#askBar[hidden]{display:none}
+#task p{flex:1;min-width:0}
+#task b,#task span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#task span{color:#ffcf33;font-weight:800;font-variant-numeric:tabular-nums}
+#task.says{padding:9px 12px 10px 11px}
+#task.says span{white-space:normal;color:#fff;font-weight:600}
+#taskQuit,#askQuit{flex:none;width:44px;height:44px;padding:0;font-size:14px;background:#ffffff24;color:#fff;box-shadow:none;pointer-events:auto;touch-action:manipulation}
+#taskQuit[hidden]{display:none}
+#questDone{flex-wrap:wrap;gap:1px 8px;padding:9px 12px;background:#1f7a45;animation:questIn .35s ease-out}
+#questDone b::before{content:'✓ '}
+#questDone span{font-weight:800;color:#ffe9a0}
+@keyframes questIn{from{transform:translateY(-14px);opacity:0}}
+#flash{position:fixed;inset:0;z-index:7;background:#fff;opacity:0;pointer-events:none}
+#flash.on{animation:flash .6s ease-out}
+@keyframes flash{from{opacity:.85}to{opacity:0}}
+/* lessons and games on the screen */
+#askPanel{position:fixed;z-index:5;left:50%;transform:translateX(-50%);top:calc(60px + env(safe-area-inset-top));width:min(430px,calc(100vw - 20px));padding:10px 12px 14px;border-radius:18px;background:#14233af2;color:#fff;text-align:center}
+#askPanel header{display:flex;align-items:center;gap:8px;text-align:left;font-size:15px}
+#askTitle{flex:1}
+#askScore{color:#ffcf33;font-weight:800;font-variant-numeric:tabular-nums}
+#askText{min-height:2.6em;display:flex;align-items:center;justify-content:center;margin:4px 0 10px;font-size:18px;font-weight:700;line-height:1.3;text-wrap:balance}
+#askCards{display:flex;flex-direction:column;gap:8px}
+#askCards button{min-height:50px;padding:6px 10px;font-size:17px;touch-action:manipulation}
+.memory #askCards{display:grid;grid-template-columns:repeat(4,1fr)}
+.memory #askCards button{min-height:0;aspect-ratio:1;max-height:92px;width:100%;padding:0;font-size:34px;background:#ffffff38;transition:transform .1s}
+.memory #askCards button:not(:disabled){background:#ffffffd9}
+#askCards button.lit,.memory #askCards button.lit{background:#ffcf33;transform:scale(1.08)}
+#askCards button.right,.memory #askCards button.right{background:#5be36f}
+#askCards button.wrong,.memory #askCards button.wrong{background:#ff8d80}
+.timing #askCards{display:none}
+#askBar{position:relative;height:30px;border-radius:15px;background:#ffffff38;overflow:hidden}
+#askZone{position:absolute;top:0;bottom:0;background:#35b85a}
+#askNeedle{position:absolute;top:0;bottom:0;width:6px;margin-left:-3px;border-radius:3px;background:#fff}
+#askBar.right{box-shadow:0 0 0 4px #5be36f}#askBar.wrong{box-shadow:0 0 0 4px #ff8d80}
+#askGo{position:fixed;right:calc(18px + env(safe-area-inset-right));bottom:calc(28px + env(safe-area-inset-bottom));width:96px;height:96px;padding:0;border-radius:50%;font-size:46px;line-height:1;background:#ffcf33;touch-action:none}
+#askPanel:not([hidden]) ~ #hint{top:auto;bottom:calc(150px + env(safe-area-inset-bottom))}
+#hud.asking :is(#nav,#stick,#sprint,#acts,#board,#steer,#pedals,#keysHelp){display:none!important}
+/* the sheet itself */
+#sheet{position:fixed;inset:0;z-index:8;display:flex;flex-direction:column;background:#eef2f7;color:#23304a;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+#sheet header{display:flex;align-items:center;gap:12px;padding:8px 8px 8px 16px}
+#sheet h2{flex:1;font-size:21px;font-weight:900;font-style:italic}
+#sheetSum{font-size:18px;font-variant-numeric:tabular-nums}
+#sheetClose{width:48px;height:48px;font-size:19px;background:#fff;touch-action:manipulation}
+#sheetBar{height:8px;margin:0 16px;border-radius:4px;background:#23304a22;overflow:hidden}
+#sheetBar i{display:block;height:100%;background:#1f9a50;transform:scaleX(0);transform-origin:left}
+#sheetTabs{display:flex;gap:8px;padding:12px 16px;overflow-x:auto;scrollbar-width:none;flex:none}
+#sheetTabs::-webkit-scrollbar{display:none}
+#sheetTabs button{flex:none;display:flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;font-size:14px;white-space:nowrap;background:#fff;box-shadow:none;touch-action:pan-x}
+#sheetTabs button[aria-pressed=true]{background:#23304a;color:#fff}
+#sheetTabs i{font-style:normal;font-size:18px}
+#sheetTabs small{font-size:12px;opacity:.75;font-variant-numeric:tabular-nums}
+#sheetList{flex:1;overflow-y:auto;overscroll-behavior:contain;list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(330px,100%),1fr));gap:8px;grid-auto-rows:max-content;align-content:start;padding:2px 16px calc(20px + env(safe-area-inset-bottom))}
+#sheetList li{display:flex;align-items:center;gap:12px;min-height:74px;padding:10px 8px 10px 12px;border-radius:14px;background:#fff}
+#sheetList li>i{flex:none;width:36px;font-style:normal;font-size:28px;text-align:center}
+#sheetList li div{flex:1;min-width:0}
+#sheetList b{font-size:15px}
+#sheetList p{margin-top:2px;font-size:13.5px;line-height:1.35;color:#46536d}
+#sheetList small{display:inline-block;margin-top:5px;padding:2px 9px;border-radius:9px;background:#ffe08a;font-size:12px;font-weight:800;font-variant-numeric:tabular-nums}
+#sheetList small.who{display:block;width:max-content;max-width:100%;margin-top:3px;padding:0;background:none;color:#1a6a8a;font-size:12.5px}
+#sheetList button{flex:none;width:48px;height:48px;padding:0;font-size:22px;background:#e4ebf4;box-shadow:none;touch-action:manipulation}
+#sheetList em{flex:none;width:48px;font-style:normal;font-size:24px;font-weight:900;color:#1f9a50;text-align:center}
+#sheetList li.done{background:#dff3e5}
+#sheetList li.now{outline:3px solid #ffb400;outline-offset:-3px}
+@media (max-height:560px){:root{--mini:92px}#sheet h2{font-size:18px}#sheetTabs{padding:8px 16px}#sheetClose{width:44px;height:44px}}
+/* on a phone held sideways the question stands in the gap of the top row, its answers side by side */
+@media (max-height:560px) and (min-width:600px){
+  #askPanel{top:calc(8px + env(safe-area-inset-top));width:min(440px,calc(100vw - 362px));max-height:calc(100dvh - 16px);overflow-y:auto;padding:4px 10px 10px}
+  #askText{min-height:0;margin:2px 0 8px;font-size:15px}
+  #askCards button{min-height:44px;font-size:14px}
+  .memory #askCards button{aspect-ratio:auto;height:64px;font-size:28px}
+}
+@media (min-width:900px) and (min-height:561px){:root{--mini:168px}#askPanel{top:72px}#questButton{width:60px;height:56px}#task,#questDone{top:calc(126px + env(safe-area-inset-top))}}
+@media (max-width:340px){:root{--mini:84px}}
+@media (prefers-reduced-motion:reduce){#flash.on,#questDone{animation:none}}
 @media (hover:hover){button:not(:disabled):hover{filter:brightness(1.06)}}
 button:not(:disabled):active{filter:brightness(.94)}
 button:focus-visible,canvas:focus-visible{outline:3px solid #ffcf33;outline-offset:2px}

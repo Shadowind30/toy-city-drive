@@ -252,6 +252,7 @@ const STARS = (() => {
       const list = ranking(), best = list[0].score, top = list.filter(o => !o.gone && o.score === best), won = top.some(o => o.i === me());
       g.result(t(top.length > 1 ? 'starTie' : won ? 'youWin' : 'theyWin', { name: nameFor(list[0].key) }), list.map((o, n) => `${['🥇', '🥈', '🥉'][list.findIndex(q => q.score === o.score && q.gone === o.gone)] || n + 1 + '.'} ${nameFor(o.key)}  ${o.gone ? t('starLeft') : '⭐ ' + o.score}`).join('\n'));
       if (won) sfx.fanfare(); else sfx.chime();
+      if (won && list.length > 1) { MISSIONS.note('star'); if (list.some(o => o.key < BOT && o.i !== me())) MISSIONS.note('versus'); }
     }
     const clock = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
     let rivals = 2;

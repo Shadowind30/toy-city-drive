@@ -374,7 +374,7 @@ const MOTO = (() => {
       const landed = ride(q, dt, keys.up ? 1 : keys.down ? -1 : 0, (keys.left ? 1 : 0) - (keys.right ? 1 : 0)); nudge(q); dust(q, landed);
       if (!told && !live() && !atYard(q)) { told = true; hint(t('howToMoto')); }
       if (landed > 4) sfx.bump(Math.min(1, landed / 22));
-      if (landed && q.jump.time > .75) { const m = Math.round(q.jump.far); const record = m > best; if (record) best = m; if (!playing() || record) hint(t(record && m > 12 ? 'motoBest' : 'motoJump', { n: m })); }
+      if (landed && q.jump.time > .75) { const m = Math.round(q.jump.far); MISSIONS.note('motojump', m); const record = m > best; if (record) best = m; if (!playing() || record) hint(t(record && m > 12 ? 'motoBest' : 'motoJump', { n: m })); }
       if (playing()) {
         total = onwards(q, total);
         if (g.online() && now() > toldAt) { toldAt = now() + 200; g.send({ t: 'moto', s: 'p', id: st.id, v: +total.toFixed(4) }); }
@@ -382,6 +382,7 @@ const MOTO = (() => {
           const time = (now() - go) / 1000;
           if (own) finished(g.me(), time); else { st = { ...st, times: st.times.map((v, n) => n === me() ? time : v) }; }
           const won = result(); shown = true; if (won) sfx.fanfare(); else sfx.chime();
+          if (won && st.who.length > 1) { MISSIONS.note('moto'); if (st.who.some(k => k < BOT && k !== g.me())) MISSIONS.note('versus'); }
         }
       }
     }

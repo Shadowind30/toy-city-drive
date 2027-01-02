@@ -349,7 +349,7 @@ const CARNIVAL = (() => {
       if (k.touching) k.touching = Math.max(0, k.touching - dt);
       // laps count only when the whole way round was driven
       const u = q.i / D, before = ride.along; ride.along = u; if (ride.lap !== null) ride.lap += dt;
-      if (before !== null) { const go = way(u - before + .5) - .5; ride.gone += go; if (go > 0 && u < before && before > .5) { if (ride.lap !== null && ride.gone > .9) { const time = ride.lap; if (!best || time < best) { best = time; g.store.set('kart', time.toFixed(2)); hint(t('lapBest', { time: lapTime(time) })); } else hint(t('lapDone', { time: lapTime(time) })); } ride.lap = 0; ride.gone = 0; sfx.chime(); } }
+      if (before !== null) { const go = way(u - before + .5) - .5; ride.gone += go; if (go > 0 && u < before && before > .5) { if (ride.lap !== null && ride.gone > .9) { MISSIONS.note('kart'); const time = ride.lap; if (!best || time < best) { best = time; g.store.set('kart', time.toFixed(2)); hint(t('lapBest', { time: lapTime(time) })); } else hint(t('lapDone', { time: lapTime(time) })); } ride.lap = 0; ride.gone = 0; sfx.chime(); } }
     }
     // Bumper cars: people steer their own; the rest are run by the rider on the lowest seat, who tells everybody else.
     const drivers = () => [...(ride && ride.key === 'bumper' ? [[me(), ride.n]] : []), ...g.crew().filter(f => f.fun && f.fun[0] === 4).map(f => [f.seat, f.fun[1]])].sort((a, b) => a[0] - b[0]);
@@ -377,7 +377,7 @@ const CARNIVAL = (() => {
         const nx = dx / d, nz = dz / d, into = (a.vx - b.vx) * nx + (a.vz - b.vz) * nz, ra = a === mine || (a.free && lead), rb = b === mine || (b.free && lead), over = ROUND * 2 - d;
         if (ra) { a.x -= nx * over * (rb ? .5 : 1); a.z -= nz * over * (rb ? .5 : 1); } if (rb) { b.x += nx * over * (ra ? .5 : 1); b.z += nz * over * (ra ? .5 : 1); }
         if (into <= 0) continue; const j = into * .95 + .8; if (ra) { a.vx -= nx * j; a.vz -= nz * j; } if (rb) { b.vx += nx * j; b.vz += nz * j; }
-        if ((a === mine || b === mine) && into > 1.5) { sfx.bump(Math.min(1, into / 12)); hits++; }
+        if ((a === mine || b === mine) && into > 1.5) { sfx.bump(Math.min(1, into / 12)); hits++; MISSIONS.note('bump'); }
       }
       if (mine) mine.v = Math.hypot(mine.vx, mine.vz) * Math.sign(mine.vx * Math.sin(mine.yaw) + mine.vz * Math.cos(mine.yaw) || 1);
       if (lead && (sendIn -= dt) <= 0) { sendIn = 1 / 12; g.send({ t: 'fun', cars: dodgems.map(c => c.free ? [c.x, c.z, c.yaw, Math.hypot(c.vx, c.vz) * Math.sign(c.vx * Math.sin(c.yaw) + c.vz * Math.cos(c.yaw) || 1)].map(v => +v.toFixed(2)) : 0) }); }
@@ -392,11 +392,11 @@ const CARNIVAL = (() => {
     let keysNow = {};
     function step(dt, keys, held) {
       const o = g.ethan; ride.time += dt; keysNow = held ? {} : keys;
-      if (ride.key === 'slide') { ride.u += dt * (5 + 9 * Math.min(1, ride.u * 3)) / slides[ride.n].long; if (ride.u >= 1) { sfx.splash(1); return 'done'; } }
+      if (ride.key === 'slide') { ride.u += dt * (5 + 9 * Math.min(1, ride.u * 3)) / slides[ride.n].long; if (ride.u >= 1) { sfx.splash(1); MISSIONS.note('slide', ride.n); return 'done'; } }
       if (ride.key === 'kart' && !held && dt) driveKart(karts[ride.n], dt, keys);
       put(o.mesh, me(), word()); const p = o.mesh.position; Object.assign(o, { x: p.x, y: p.y, z: p.z }); o.mesh.visible = true;
-      if (ride.key === 'coaster') { const q = coaster.state(ride.n, clock()); coaster.pose(ride.n, 0, clock(), pos, quat); if (!q.waiting) ride.went = true; if (q.waiting && ride.went) { ride.went = false; hint(t('again')); } o.yaw = Math.atan2(off.set(0, 0, 1).applyQuaternion(quat).x, off.z); if (!q.waiting && (ride.click = (ride.click || 0) - dt) <= 0) { ride.click = q.v < 8 ? .28 : .16; sfx.chuff(q.v < 8 ? .35 : .5 + q.v / 40); } }
-      else if (ride.key === 'wheel') o.yaw = Math.PI / 2; else if (ride.key === 'slide') o.yaw = o.mesh.rotation.y; else o.yaw = (ride.key === 'kart' ? karts : dodgems)[ride.n].yaw;
+      if (ride.key === 'coaster') { const q = coaster.state(ride.n, clock()); coaster.pose(ride.n, 0, clock(), pos, quat); if (!q.waiting) ride.went = true; if (q.waiting && ride.went) { ride.went = false; hint(t('again')); MISSIONS.note('coaster'); } o.yaw = Math.atan2(off.set(0, 0, 1).applyQuaternion(quat).x, off.z); if (!q.waiting && (ride.click = (ride.click || 0) - dt) <= 0) { ride.click = q.v < 8 ? .28 : .16; sfx.chuff(q.v < 8 ? .35 : .5 + q.v / 40); } }
+      else if (ride.key === 'wheel') { o.yaw = Math.PI / 2; if (!ride.round && mayLeave()) { ride.round = true; MISSIONS.note('wheel'); } } else if (ride.key === 'slide') o.yaw = o.mesh.rotation.y; else o.yaw = (ride.key === 'kart' ? karts : dodgems)[ride.n].yaw;
       return '';
     }
     const eye = new THREE.Vector3(), look = new THREE.Vector3(), want = new THREE.Vector3(), aimAt = new THREE.Vector3(); let last = '';
@@ -427,7 +427,7 @@ const CARNIVAL = (() => {
     }
 
     return {
-      get riding() { return ride; }, get offer() { return offer; }, text, notice, step, exit, board: board1, mayLeave, camera, update, keepOut, follow, word, sound, place: (m, seat, f) => put(m, seat, f), coaster, karts, dodgems, wheelAt, find, onLap, dots, beside,
+      get riding() { return ride; }, get offer() { return offer; }, text, notice, step, exit, board: board1, mayLeave, camera, update, keepOut, follow, word, sound, place: (m, seat, f) => put(m, seat, f), beside1(m) { if (!ride || (ride.key !== 'wheel' && ride.key !== 'coaster')) return false; put(m, (me() + 1) % 4, word()); return true; }, coaster, karts, dodgems, wheelAt, find, onLap, dots, beside,
     };
   }
 

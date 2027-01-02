@@ -27,7 +27,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=91">
+<link rel="stylesheet" href="style.css?v=92">
 </head>
 <body>
 <canvas id="view" data-i18n-label="view" aria-label="Toy city seen from the game camera"></canvas>
@@ -53,7 +53,7 @@
       $('loadAgain').textContent = es ? 'Intentar de nuevo' : 'Try again'; $('loadAgain').hidden = false;
     };
     $('loadAgain').onclick = () => location.reload();
-    document.addEventListener('load', e => { if (e.target.tagName === 'SCRIPT') bar(Math.min(.9, ++done / 49)); }, true);
+    document.addEventListener('load', e => { if (e.target.tagName === 'SCRIPT') bar(Math.min(.9, ++done / 52)); }, true);
     addEventListener('error', e => { if (e.target === window || e.target.tagName === 'SCRIPT') failed(); }, true);
     window.LOADING = { failed, ready() { if (over) return; over = true; bar(1); $('loading').hidden = true; } };
   })();
@@ -113,6 +113,15 @@
   </div>
   <div id="forecast" hidden><b data-i18n="forecast">Next 24 hours</b><ol id="forecastList"></ol></div>
   <p id="lap" hidden></p>
+  <div id="task" hidden><p><b id="taskName"></b><span id="taskText"></span></p><button id="taskQuit" data-i18n-label="questStop" aria-label="Stop this mission">✖</button></div>
+  <div id="questDone" role="status" hidden><b id="questDoneText"></b><span id="questDoneCount"></span></div>
+  <div id="askPanel" role="group" hidden>
+    <header><b id="askTitle"></b><span id="askScore"></span><button id="askQuit" data-i18n-label="questStop" aria-label="Stop this mission">✖</button></header>
+    <p id="askText" role="status"></p>
+    <div id="askBar" hidden><i id="askZone"></i><b id="askNeedle"></b></div>
+    <div id="askCards"></div>
+  </div>
+  <button id="askGo" hidden></button>
   <button id="duelQuit" data-i18n="duelQuit" hidden>✖ Leave the race</button>
   <div id="duel" role="status" hidden>
     <p id="duelSays"></p>
@@ -192,6 +201,7 @@
   <!-- what can be done right here: a round button each, one above the other over the pedals -->
   <div id="acts">
     <button id="door" hidden></button>
+    <button id="quest" hidden></button>
     <button id="stairs" hidden></button>
     <button id="swap" hidden></button>
     <button id="toy" hidden></button>
@@ -204,9 +214,10 @@
     <button id="cableBack" hidden></button>
     <button id="lift" hidden></button>
   </div>
-  <button id="sprint" data-i18n-label="run" aria-label="Run" aria-pressed="false" hidden>🏃</button>
+  <button id="sprint" data-i18n-label="run" aria-label="Hold to run" hidden>🏃</button>
   <p id="board" role="status" hidden></p>
   <div id="nav">
+    <button id="questButton" data-i18n-label="quests" aria-label="Mission sheet"><i>📋</i><b id="questCount"></b></button>
     <canvas id="mini" width="240" height="240" role="button" data-i18n-label="openMap"></canvas>
     <span id="where" role="status" hidden></span>
     <button id="clear" data-i18n-label="clearRoute" hidden>✖</button>
@@ -218,6 +229,8 @@
   <div id="steer"><button data-k="left" data-i18n-label="left" aria-label="Steer left">◀</button><button data-k="right" data-i18n-label="right" aria-label="Steer right">▶</button></div>
   <div id="pedals"><button data-k="down" data-i18n-label="down" aria-label="Brake and reverse">▼</button><button data-k="up" data-i18n-label="up" aria-label="Accelerate">▲</button></div>
 </div>
+
+<div id="flash" aria-hidden="true"></div>
 
 <div id="update" role="status" hidden><span data-i18n="newVersion">New version available</span><button id="updateNow" data-i18n="update">Update</button></div>
 
@@ -233,53 +246,63 @@
   <p data-i18n="tapMap">Tap to set a route</p>
 </div>
 
+<div id="sheet" role="dialog" aria-modal="true" data-i18n-label="quests" aria-label="Mission sheet" hidden>
+  <header><h2 data-i18n="questsTitle">📋 Missions</h2><b id="sheetSum"></b><button id="sheetClose" data-i18n-label="questsClose" aria-label="Close the mission sheet">✕</button></header>
+  <div id="sheetBar"><i></i></div>
+  <div id="sheetTabs"></div>
+  <ol id="sheetList"></ol>
+</div>
+
 <script src="vendor/three.min.js"></script>
-<script src="railway.js?v=91"></script>
-<script src="city.js?v=91"></script>
-<script src="mountain.js?v=91"></script>
-<script src="stars.js?v=91"></script>
-<script src="motocross.js?v=91"></script>
-<script src="country.js?v=91"></script>
-<script src="ferry.js?v=91"></script>
-<script src="volcano.js?v=91"></script>
-<script src="detail.js?v=91"></script>
-<script src="baseball.js?v=91"></script>
-<script src="cranes.js?v=91"></script>
-<script src="viaduct.js?v=91"></script>
-<script src="airports.js?v=91"></script>
-<script src="westside.js?v=91"></script>
-<script src="river.js?v=91"></script>
-<script src="airrace.js?v=91"></script>
-<script src="jetski.js?v=91"></script>
-<script src="football.js?v=91"></script>
-<script src="carnival.js?v=91"></script>
-<script src="fuse.js?v=91"></script>
-<script src="mason.js?v=91"></script>
-<script src="cities.js?v=91"></script>
-<script src="blocks.js?v=91"></script>
-<script src="map.js?v=91"></script>
-<script src="roads.js?v=91"></script>
-<script src="traffic.js?v=91"></script>
-<script src="digger.js?v=91"></script>
-<script src="cars.js?v=91"></script>
-<script src="sfx.js?v=91"></script>
-<script src="net.js?v=91"></script>
-<script src="nav.js?v=91"></script>
-<script src="i18n.js?v=91"></script>
-<script src="ethan.js?v=91"></script>
-<script src="pets.js?v=91"></script>
-<script src="hazards.js?v=91"></script>
-<script src="crossings.js?v=91"></script>
-<script src="rivals.js?v=91"></script>
-<script src="daynight.js?v=91"></script>
-<script src="weather.js?v=91"></script>
-<script src="fireworks.js?v=91"></script>
-<script src="network.js?v=91"></script>
-<script src="express.js?v=91"></script>
-<script src="transit.js?v=91"></script>
-<script src="homes.js?v=91"></script>
-<script src="interiors.js?v=91"></script>
-<script src="game.js?v=91"></script>
-<script src="version.js?v=91"></script>
+<script src="railway.js?v=92"></script>
+<script src="city.js?v=92"></script>
+<script src="mountain.js?v=92"></script>
+<script src="stars.js?v=92"></script>
+<script src="motocross.js?v=92"></script>
+<script src="country.js?v=92"></script>
+<script src="ferry.js?v=92"></script>
+<script src="volcano.js?v=92"></script>
+<script src="detail.js?v=92"></script>
+<script src="baseball.js?v=92"></script>
+<script src="cranes.js?v=92"></script>
+<script src="viaduct.js?v=92"></script>
+<script src="airports.js?v=92"></script>
+<script src="westside.js?v=92"></script>
+<script src="river.js?v=92"></script>
+<script src="airrace.js?v=92"></script>
+<script src="jetski.js?v=92"></script>
+<script src="football.js?v=92"></script>
+<script src="carnival.js?v=92"></script>
+<script src="fuse.js?v=92"></script>
+<script src="mason.js?v=92"></script>
+<script src="cities.js?v=92"></script>
+<script src="blocks.js?v=92"></script>
+<script src="map.js?v=92"></script>
+<script src="roads.js?v=92"></script>
+<script src="traffic.js?v=92"></script>
+<script src="digger.js?v=92"></script>
+<script src="cars.js?v=92"></script>
+<script src="sfx.js?v=92"></script>
+<script src="net.js?v=92"></script>
+<script src="nav.js?v=92"></script>
+<script src="i18n.js?v=92"></script>
+<script src="ethan.js?v=92"></script>
+<script src="pets.js?v=92"></script>
+<script src="hazards.js?v=92"></script>
+<script src="crossings.js?v=92"></script>
+<script src="rivals.js?v=92"></script>
+<script src="daynight.js?v=92"></script>
+<script src="weather.js?v=92"></script>
+<script src="fireworks.js?v=92"></script>
+<script src="network.js?v=92"></script>
+<script src="express.js?v=92"></script>
+<script src="transit.js?v=92"></script>
+<script src="homes.js?v=92"></script>
+<script src="interiors.js?v=92"></script>
+<script src="npcs.js?v=92"></script>
+<script src="missions.js?v=92"></script>
+<script src="quests.js?v=92"></script>
+<script src="game.js?v=92"></script>
+<script src="version.js?v=92"></script>
 </body>
 </html>
