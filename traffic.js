@@ -239,7 +239,7 @@ const TRAFFIC = (() => {
     function sort() { for (const e of edges) if (e.open) e.run[1].cars.length = e.run[-1].cars.length = 0; for (const q of cars) if (q.e) (q.on ? q.to.e.run[q.to.dir] : q.e.run[q.dir]).cars.push(q); }
 
     // ---------- how many, and where ----------
-    const TOWN = (x, z) => x > wx(-2700) && x < wx(2400) && z > wz(-950) && z < wz(2150), samples = [];
+    const TOWN = (x, z) => x > wx(-2700) && x < wx(2400) && z > wz(-950) && z < wz(2150) || CITIES.town(x * 10 + MAP.W / 2, z * 10 + MAP.H / 2), samples = [];
     for (const e of edges) if (e.open) for (const dir of [1, -1]) { const r = e.run[dir]; for (let s = r.from + 3; s < r.to - 8; s += 12) for (let l = 0; l < e.lanes; l++) { const [x, z] = onEdge(e, dir, s, l, 0, []); samples.push({ e, dir, s, l, x, z, town: TOWN(x, z) }); } }
     const share = h => h < 5 ? .3 : h < 7 ? .3 + (h - 5) * .35 : h < 20 ? 1 : h < 23 ? 1 - (h - 20) * .2 : .35;
     function crowd(dt, eyes, hour, rate) {

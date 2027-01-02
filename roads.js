@@ -3,7 +3,7 @@
 // Positions are "rug pixels" (10 px = 1 world unit). Everybody drives on the right.
 const ROADS = (() => {
   const STEP = 20, MID = { avenue: 4, highway: 15, street: 0 };
-  const TOWN = (x, y) => x > -2700 && x < 2450 && y > -900 && y < 2150;      // zebra crossings are for town
+  const TOWN = (x, y) => x > -2700 && x < 2450 && y > -900 && y < 2150 || CITIES.town(x, y);      // zebra crossings are for town
 
   // ---------- the lines the roads follow, as they are painted ----------
   function smooth(p, step = STEP) {
@@ -44,6 +44,7 @@ const ROADS = (() => {
         // an end that reaches the other road, or comes back to its own
         for (const [one, two] of i === j ? [[a, a]] : [[a, b], [b, a]]) for (const end of [0, one.p.length - 1]) {
           const [x, y] = one.p[end], same = one === two, skip = Math.ceil(300 / STEP);
+          if (x < two.box[0] || y < two.box[1] || x > two.box[2] || y > two.box[3]) continue;
           const [d, f] = same ? (end ? nearest(two.p, x, y, 0, Math.max(0, two.p.length - skip)) : nearest(two.p, x, y, Math.min(two.p.length - 1, skip))) : nearest(two.p, x, y);
           if (d < two.r.w / 2 + 15) meets.push({ x, y, on: [[one, end ? one.long : 0], [two, along(two, f)]] });
         }
@@ -114,7 +115,7 @@ const ROADS = (() => {
       e.stop = [0, 1].map(i => { const n = e.ends[i], arm = n.arms.find(a => a.e === e && a.dir === (i ? -1 : 1)); return e.trim[i] + (e.short ? 0 : n.zebra ? 40 : n.rule === 'lights' || (arm && arm.minor) ? 12 : 0); });
       // no crossing or stop line on the railway: back to where there is room behind it
       [0, 1].forEach(i => {
-        if (e.ends[i].arms.length < 3) return;
+        if (e.ends[i].arms.length < 3 || e.line.r.city) return;   // the railway stays in the first city
         const near = s => { const [x, y] = middle(e, i ? e.long - s : s); return Math.min(...rails.map(([a, b]) => Math.hypot(a - x, b - y))); };
         for (let s = e.stop[i] - 40; s < Math.min(e.stop[i] + 60, e.long * .45); s += 10) if (s > 0 && near(s) < e.w / 2 + 20) { let k = s; while (k < e.long * .45 && near(k) < e.w / 2 + 45) k += 10; if (near(k) < e.w / 2 + 45) { e.bare ||= [0, 0]; e.bare[i] = 1; break; } const add = k + 45 - e.stop[i]; if (add > 0) { e.trim[i] += add; e.stop[i] += add; } break; }
       });
@@ -141,13 +142,14 @@ const ROADS = (() => {
   // the outer lane beside a spot in the middle of a road, for the buses
   let wideOnes = null;
   function outer(x, y) {
-    wideOnes ||= MAP.roads.filter(r => r.kind).map(r => ({ r, p: smooth(r.p, 60) }));
-    let best = null, d = Infinity; for (const { r, p } of wideOnes) { const k = nearest(p, x, y)[0]; if (k < 30 && k < d) { d = k; best = r; } }
+    wideOnes ||= MAP.roads.filter(r => r.kind).map(r => { const p = smooth(r.p, 60), xs = p.map(q => q[0]), ys = p.map(q => q[1]); return { r, p, box: [Math.min(...xs) - 30, Math.min(...ys) - 30, Math.max(...xs) + 30, Math.max(...ys) + 30] }; });
+    let best = null, d = Infinity; for (const { r, p, box } of wideOnes) { if (x < box[0] || y < box[1] || x > box[2] || y > box[3]) continue; const k = nearest(p, x, y)[0]; if (k < 30 && k < d) { d = k; best = r; } }
     return best ? offset({ w: best.w, kind: best.kind, lanes: 2 }, 0) : 21;
   }
 
   // ---------- paint ----------
-  function paint(ctx) {
+  // `on` says which pieces of road are wanted
+  function paint(ctx, on = () => true) {
     const { edges, nodes } = network();
     const line = (e, off, from, to, w, color, dash = []) => {
       if (to - from < 30) return;
@@ -156,7 +158,7 @@ const ROADS = (() => {
     };
     ctx.lineCap = 'butt';
     for (const e of edges) {
-      if (e.short) continue;
+      if (e.short || !on(e)) continue;
       const a = Math.max(e.stop[0], e.trim[0]), b = e.long - Math.max(e.stop[1], e.trim[1]), half = e.w / 2;
       if (e.kind === 'street') { if (e.w > 60) line(e, 0, a, b, 6, '#e8e8ee', [30, 36]); }
       else {
@@ -168,7 +170,7 @@ const ROADS = (() => {
     }
     // zebra crossings and stop lines
     for (const n of nodes) for (const { e, dir, minor } of n.arms) {
-      if (e.short || n.arms.length < 3 || (e.bare && e.bare[dir > 0 ? 0 : 1])) continue;
+      if (e.short || !on(e) || n.arms.length < 3 || (e.bare && e.bare[dir > 0 ? 0 : 1])) continue;
       const i = dir > 0 ? 0 : 1, half = e.w / 2 - 5, at = s => { const [x, y, dx, dy] = middle(e, dir > 0 ? s : e.long - s); return [x, y, dx * dir, dy * dir]; };
       const bar = (s, from, to, thick) => { const [x, y, dx, dy] = at(s); ctx.beginPath(); ctx.moveTo(x - dy * from, y + dx * from); ctx.lineTo(x - dy * to, y + dx * to); ctx.lineWidth = thick; ctx.strokeStyle = '#f2f3f7'; ctx.stroke(); };
       if (n.zebra) for (let o = -half + 5; o < half - 4; o += 18) bar(e.trim[i] + 15, o, o + 9, 24);

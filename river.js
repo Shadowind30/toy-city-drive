@@ -23,7 +23,7 @@ const RIVER = (() => {
     return path.getSpacedPoints(Math.ceil(path.getLength() / 20)).map(v => [v.x, v.y, b.w / 2]);
   });
   // is a spot in the river, or within `room` of its bank
-  const near = (x, y, room = 0) => samples().some(([sx, sy, half]) => Math.abs(x - sx) < half + room && Math.hypot(x - sx, y - sy) < half + room);
+  const near = (x, y, room = 0) => samples().some(([sx, sy, half]) => Math.abs(x - sx) < half + room && Math.abs(y - sy) < half + room && Math.hypot(x - sx, y - sy) < half + room);
 
   function draw(ctx, grow, color) {
     ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = color;

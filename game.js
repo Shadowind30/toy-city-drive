@@ -25,10 +25,10 @@
   sun.shadow.bias = -.001;
   scene.add(sun, sun.target);
 
-  // the ground: one painted sheet over the whole city, raised where there are hills
-  const B = CITY.bounds, spanX = B.x1 - B.x0, spanY = B.y1 - B.y0;
+  // the ground: painted sheets over the first city and its countryside, raised where there are hills; those of the other cities are in cities.js
+  const home = CITY.bounds, B = CITIES.bounds, spanX = B.x1 - B.x0, spanY = B.y1 - B.y0;
   const edge = { x0: MAP.wx(B.x0), x1: MAP.wx(B.x1), z0: MAP.wz(B.y0), z1: MAP.wz(B.y1) };
-  const midX = (edge.x0 + edge.x1) / 2, midZ = (edge.z0 + edge.z1) / 2, halfW = spanX / 20, halfH = spanY / 20;
+  const midX = MAP.wx((home.x0 + home.x1) / 2), midZ = MAP.wz((home.y0 + home.y1) / 2);
   const ground = (x, z) => CITY.height(x * 10 + MAP.W / 2, z * 10 + MAP.H / 2);
   // painted sheets: the city in detail, the plainer countryside at half the resolution
   const limit = Math.min(renderer.capabilities.maxTextureSize, 4096);
@@ -52,30 +52,37 @@
   }
   const detail = DETAIL.make(scene, rugs, renderer.shadowMap);
   // open under the digging ground, so that the pits there stay dry
-  const seaShape = new THREE.Shape([[-1500, -1500], [1500, -1500], [1500, 1500], [-1500, 1500]].map(p => new THREE.Vector2(...p))), { x0: digX, x1: digX1, y0: digY, y1: digY1 } = DIGGER.AREA;
+  const seaShape = new THREE.Shape([[-2700, -2700], [2700, -2700], [2700, 2700], [-2700, 2700]].map(p => new THREE.Vector2(...p))), { x0: digX, x1: digX1, y0: digY, y1: digY1 } = DIGGER.AREA;
   seaShape.holes.push(new THREE.Path([[digX, digY], [digX, digY1], [digX1, digY1], [digX1, digY]].map(([x, y]) => new THREE.Vector2(MAP.wx(x), -MAP.wz(y)))));
   const floor = new THREE.Mesh(new THREE.ShapeGeometry(seaShape), new THREE.MeshLambertMaterial({ color: 0xa9cbe0 })); // open sea beyond the painted sheets
   floor.rotation.x = -Math.PI / 2; floor.position.y = -.3; scene.add(floor);
 
-  const maskCanvas = document.createElement('canvas');
-  maskCanvas.width = spanX / 4; maskCanvas.height = spanY / 4;
-  const mctx = maskCanvas.getContext('2d', { willReadFrequently: true });
-  mctx.scale(.25, .25); mctx.translate(-B.x0, -B.y0); MAP.mask(mctx);
-  const maskW = maskCanvas.width, maskH = maskCanvas.height, maskData = mctx.getImageData(0, 0, maskW, maskH).data;
-  maskCanvas.width = maskCanvas.height = 0;   // phones are short of room for pictures
-  const sample = (x, z, channel) => {
-    const i = Math.floor((x * 10 + MAP.W / 2 - B.x0) / 4), j = Math.floor((z * 10 + MAP.H / 2 - B.y0) / 4);
-    return i >= 0 && j >= 0 && i < maskW && j < maskH && maskData[(j * maskW + i) * 4 + channel] > 127;
+  // what is road (1) and what is water (2), a byte for every 4 by 4 pixels: one sheet for each of the cities, one for the rest
+  const maskOf = ([x0, y0, x1, y1], paint) => {
+    const c = document.createElement('canvas'), w = c.width = Math.ceil((x1 - x0) / 4), h = c.height = Math.ceil((y1 - y0) / 4), g = c.getContext('2d', { willReadFrequently: true }), data = new Uint8Array(w * h);
+    g.scale(.25, .25); g.translate(-x0, -y0); paint(g);
+    for (let y = 0; y < h; y += 256) { const n = Math.min(256, h - y), d = new Uint32Array(g.getImageData(0, y, w, n).data.buffer), k = y * w, end = w * n; for (let i = 0; i < end; i++) { const v = d[i]; data[k + i] = (v >> 7 & 1) | (v >> 14 & 2); } }
+    c.width = c.height = 0;   // phones are short of room for pictures
+    return { x0, y0, w, h, data };
+  };
+  const landMask = maskOf([home.x0, home.y0, home.x1, home.y1], MAP.mask), cityMasks = new Map(CITIES.list.map(c => [c, maskOf(c.region, g => CITIES.mask(g, c))]));
+  const sample = (x, z, bit) => {
+    const px = x * 10 + MAP.W / 2, py = z * 10 + MAP.H / 2, m = cityMasks.get(CITIES.at(px, py)) || landMask, i = Math.floor((px - m.x0) / 4), j = Math.floor((py - m.y0) / 4);
+    return i >= 0 && j >= 0 && i < m.w && j < m.h ? (m.data[j * m.w + i] & bit) > 0 : bit === 2;      // further out there is only sea
   };
   const steep = (x, z) => MOUNTAIN.cliff(x * 10 + MAP.W / 2, z * 10 + MAP.H / 2) || VOLCANO.cliff(x * 10 + MAP.W / 2, z * 10 + MAP.H / 2);
   // anything in the air stays above this near the volcano; 0 elsewhere
   const heat = (x, z) => VOLCANO.ceiling(x * 10 + MAP.W / 2, z * 10 + MAP.H / 2);
+  // and planes this high over the towers of the other cities
+  const towers = (x, z) => CITIES.clear(x * 10 + MAP.W / 2, z * 10 + MAP.H / 2);
   // in the tunnel, at ground level: under the mountain and not on top of it
   const inTunnel = (x, z, y) => y < MOUNTAIN.ROOF && MOUNTAIN.inTunnel(x * 10 + MAP.W / 2, z * 10 + MAP.H / 2);
   const covered = (x, z, y) => y < MOUNTAIN.ROOF && MOUNTAIN.covered(x * 10 + MAP.W / 2, z * 10 + MAP.H / 2);
-  const onRoad = (x, z) => sample(x, z, 0), inSea = (x, z) => sample(x, z, 1);
+  const onRoad = (x, z) => sample(x, z, 1), inSea = (x, z) => sample(x, z, 2);
 
   const { solids, glow, animations } = MAP.build(scene);
+  const cities = CITIES.make({ scene, height: ground, aniso: renderer.capabilities.getMaxAnisotropy(), lang: I18N.lang });
+  solids.push(...cities.solids); glow.push(...cities.glow);
   const sky = DAYNIGHT.make(scene, sun, hemi, glow);
   // the game starts at 8 in the morning and remembers the time
   const saved = parseFloat(store.get('time'));
@@ -112,6 +119,7 @@
             if (x >= 0 && z >= 0 && x < cols && z * cols + x < tops.length) tops[z * cols + x] = Math.max(tops[z * cols + x], high);
       }
     });
+    for (const [x0, x1, z0, z1, high] of cities.tops) for (let z = row(z0); z <= row(z1); z++) for (let x = col(x0); x <= col(x1); x++) if (x >= 0 && x < cols && tops[z * cols + x] < high) tops[z * cols + x] = high;
   }
   // the lowest a helicopter can come down around a spot
   const topAt = (x, z) => [[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]].reduce((h, [dx, dz]) =>
@@ -124,6 +132,12 @@
   // what something at height `from` stands on: the highway if it is on it, the ground if not
   const onDeck = (x, z, from) => { const d = VIADUCT.deck(x, z); return d && Math.abs(d.h - from) < 2.5 && Math.abs(d.off) <= d.half + .3 ? d : null; };
   const surface = (x, z, from) => { if (from < -80) return INTERIORS.Y; if (from < -30) return transit.DEEP; const d = onDeck(x, z, from); return d ? d.h : inTunnel(x, z, from) ? 0 : ground(x, z); };
+  // what stands near a place, looked up in squares of 24 units
+  const SQ = 24, squares = new Map(), NONE = []; let counted = 0;
+  function around(x, z) {
+    for (; counted < solids.length; counted++) { const s = solids[counted], a = (s.r ?? s.hx) + 6, b = (s.r ?? s.hz) + 6; for (let i = Math.floor((s.x - a) / SQ); i <= Math.floor((s.x + a) / SQ); i++) for (let j = Math.floor((s.z - b) / SQ); j <= Math.floor((s.z + b) / SQ); j++) { const k = i * 4096 + j; (squares.get(k) || squares.set(k, []).get(k)).push(s); } }
+    return squares.get(Math.floor(x / SQ) * 4096 + Math.floor(z / SQ)) || NONE;
+  }
   // guard rails up there, and a solid wall beside the low part of a ramp
   function fence(o, width, reach) {
     if (inTunnel(o.x, o.z, o.y)) {
@@ -433,7 +447,7 @@
   // a helicopter either goes up and down, or forwards and backwards, never both at once
   function hover(q, dt) {
     const lift = keys.climb ? 1 : keys.dive ? -1 : 0;
-    const sea = inSea(q.x, q.z), floor = Math.max(sea ? 3 : topAt(q.x, q.z), heat(q.x, q.z));
+    const sea = inSea(q.x, q.z), floor = Math.max(sea ? Math.max(3, topAt(q.x, q.z)) : topAt(q.x, q.z), heat(q.x, q.z));
     const landed = !sea && !heat(q.x, q.z) && q.y <= floor + .3 && lift <= 0;
     const go = lift || landed ? 0 : keys.up ? 28 : keys.down ? -16 : 0;
     if (landed && (keys.up || keys.down) && !told) { told = true; hint(I18N.t('liftFirst')); }
@@ -472,7 +486,7 @@
     const lift = keys.climb ? 1 : keys.dive ? -1 : 0, climb = lift > 0 && q.v < 30 ? 0 : lift * 16;
     const base = ground(q.x, q.z);
     // clear of the towers, and of the mountain both underneath and just ahead
-    const floor = Math.max(AIRPORTS.floor(q.x, q.z), ...[0, 30, 60].map(d => { const h = ground(q.x + Math.sin(q.yaw) * d, q.z + Math.cos(q.yaw) * d); return h > 8 ? h + 22 : 0; }), ...[0, 30, 60, 90, 120].map(d => heat(q.x + Math.sin(q.yaw) * d, q.z + Math.cos(q.yaw) * d)));
+    const floor = Math.max(AIRPORTS.floor(q.x, q.z), ...[0, 30, 60].map(d => { const h = ground(q.x + Math.sin(q.yaw) * d, q.z + Math.cos(q.yaw) * d); return h > 8 ? h + 22 : 0; }), ...[0, 30, 60, 90, 120].map(d => Math.max(heat(q.x + Math.sin(q.yaw) * d, q.z + Math.cos(q.yaw) * d), towers(q.x + Math.sin(q.yaw) * d, q.z + Math.cos(q.yaw) * d))));
     let y = air ? q.y + climb * dt : base + Math.max(0, climb) * dt * 2;
     // away from an airport a plane in the air is eased up until it clears everything
     if (air || climb > 0) {
@@ -599,8 +613,8 @@
     const short = (walking ? 28 : winged ? 120 : 55) * zooms[zoomBird];
     const w = a < 1 ? short : short * a, h = w / a;
     // stop at the edge of the island
-    const clamp = (v, lim) => lim <= 0 ? 0 : Math.max(-lim, Math.min(lim, v));
-    const inX = v => midX + clamp(v - midX, halfW - w / 2 + 8), inZ = v => midZ + clamp(v - midZ, halfH - h / 2 + 18);
+    const clamp = (v, lim) => lim <= 0 ? 0 : Math.max(-lim, Math.min(lim, v)), mx = (edge.x0 + edge.x1) / 2, mz = (edge.z0 + edge.z1) / 2;
+    const inX = v => mx + clamp(v - mx, spanX / 20 - w / 2 + 8), inZ = v => mz + clamp(v - mz, spanY / 20 - h / 2 + 18);
     const baseX = inX(x), baseZ = inZ(z);
     x = inX(baseX + panX); z = inZ(baseZ + panZ);
     panX = x - baseX; panZ = z - baseZ;
@@ -662,7 +676,7 @@
       };
       const tip = { x: cx, z: cz, y: car.y }; if (fair.keepOut(tip, wide(car))) { car.x += tip.x - cx; car.z += tip.z - cz; hit = true; }
       const aloft = (car.y > 4 && onDeck(car.x, car.z, car.y)) || covered(car.x, car.z, car.y);
-      for (const s of solids.concat(trainCircles, planeCircles, crossings.circles, transit.circles, traffic.circles)) {
+      for (const s of around(cx, cz).concat(trainCircles, planeCircles, crossings.circles, transit.circles, traffic.circles)) {
         if (s.of === car || (s.out && inward(s, car))) continue;
         if (s.y === undefined ? aloft : Math.abs(s.y - car.y) > 4) continue;
         if (s.r !== undefined) push(s.x, s.z, s.r + wide(car));
@@ -1217,7 +1231,7 @@
     if (fence(o, BODY, BODY)) hit = true;
     if (fair.keepOut(o, BODY)) hit = true;
     const aloft = (o.y > 4 && onDeck(o.x, o.z, o.y)) || covered(o.x, o.z, o.y);
-    for (const s of solids.concat(trainCircles, planeCircles, crossings.circles, transit.circles, traffic.circles)) {
+    for (const s of around(o.x, o.z).concat(trainCircles, planeCircles, crossings.circles, transit.circles, traffic.circles)) {
       if (s.out && inward(s, o)) continue;
       if (s.y === undefined ? aloft : Math.abs(s.y - o.y) > 4) continue;
       if (s.r !== undefined) push(s.x, s.z, s.r + BODY);
@@ -1616,6 +1630,14 @@
     $('clear').hidden = $('chartClear').hidden = !point;
     if (point) pin.position.set(MAP.wx(point[0]), ground(MAP.wx(point[0]), MAP.wz(point[1])) + 7, MAP.wz(point[1]));
   }
+  // the name of the place under the small map, for a few seconds after coming into it
+  let where, whereFor = 0;
+  function nameLand(px, py, dt) {
+    const c = CITIES.at(px, py) || null;
+    if (c !== where) { const first = where === undefined; where = c; whereFor = first ? 0 : 4; $('where').textContent = c ? c.icon + ' ' + (c.names[I18N.lang] || c.names.en) : '🏠 Toy City'; }
+    else whereFor = Math.max(0, whereFor - dt);
+    $('where').hidden = !whereFor;
+  }
   function navigate(who, dt) {
     if (target) {
       if (Math.hypot(who.x - MAP.wx(target[0]), who.z - MAP.wz(target[1])) < 9) { setTarget(null); SFX.chime(); hint(I18N.t('arrived')); }
@@ -1624,6 +1646,7 @@
     if ((drawMini -= dt) > 0) return;
     drawMini = .1;
     const [cx, cy] = rug(who.x, who.z), mini = $('mini');
+    nameLand(cx, cy, dt);
     if (chart.open) drawChart(who);
     else NAV.draw(mini, { cx, cy, k: mini.width / spans[zoomMini], who, path, target, star: starChase.mark || air.mark || jets.mark, friends: crew.filter(f => f.here) });
   }
@@ -1658,7 +1681,7 @@
     ...ferry.ports.map(q => [...rug(q.x, q.z), '⚓']),
     [MOUNTAIN.CX, MOUNTAIN.CY + 2230, '🏁'], [MOUNTAIN.meet.x, MOUNTAIN.meet.y, '🚦'], [STARS.MEET.x, STARS.MEET.y, '⭐'], [MOTO.AREA.x1 + 60, MOTO.AREA.y0 + MOTO.GATE * 10, '🏍'], [FOOTBALL.MEET.x, FOOTBALL.MEET.y, '⚽'], [BASEBALL.HOME.x, BASEBALL.HOME.y, '⚾'], [(AIRRACE.YARD.x0 + AIRRACE.YARD.x1) / 2, (AIRRACE.YARD.y0 + AIRRACE.YARD.y1) / 2, '🛩'], [JETSKI.JETTY.x, JETSKI.JETTY.y1 - 60, '🚤'], [...VOLCANO.view, '🌋'],
     [(DIGGER.AREA.x0 + DIGGER.AREA.x1) / 2, (DIGGER.AREA.y0 + DIGGER.AREA.y1) / 2, '🚧'], ...rooms.places,
-    ...WEST.stations.map(([x, y]) => [x, y, '🚡']), ...CARNIVAL.places, ...transit.places,
+    ...WEST.stations.map(([x, y]) => [x, y, '🚡']), ...CARNIVAL.places, ...transit.places, ...CITIES.places,
   ];
   const dpr = () => Math.min(devicePixelRatio || 1, 2);
   const fit = () => Math.min(innerWidth / (B.x1 - B.x0), innerHeight / (B.y1 - B.y0));
@@ -2253,6 +2276,7 @@
     sun.position.x += cx; sun.position.z += cz; const cy = focus ? focus.y || 0 : 0;
     sun.position.y += cy; sun.target.position.set(cx, cy, cz);
     for (const f of animations) f(dt);
+    cities.update(focus || { x: midX, y: 0, z: MAP.wz(-100) }, dt);
     sounds(dt);
     cranes.update(dt); site.update(dt);
     cable.update(dt);
@@ -2297,7 +2321,7 @@
       ring.visible = view === 'bird';
       marker.visible = view === 'bird' && (covered(followed.x, followed.z, followed.y || 0) || (followed === ethan && ethan.swims));
       if (marker.visible) marker.position.set(followed.x, 1, followed.z);
-      if (!chart.open) { const cam = aim(followed, dt); weather.place(cam, view === 'bird' && cam === bird ? { x: followed.x, y: (followed.y || 0) + 12, z: followed.z, wide: Math.max(bird.right - bird.left, bird.top - bird.bottom) + 10 } : { x: cam.position.x * .5 + followed.x * .5, y: cam.position.y, z: cam.position.z * .5 + followed.z * .5 }, skyNow); park1.update(dt); detail.show(chase, park1.playing && cam === chase ? cam.position.y : 0); if (park1.playing) for (const f of crew) if (f.here && f.walking && Math.hypot(f.x - MAP.wx(BASEBALL.HOME.x), f.z - MAP.wz(BASEBALL.HOME.y)) < 3.5) bodyOf(f).visible = f.tag.visible = false; fireworks.update(cam, { day, hour, party: park1.party, under: transit.below(followed) || covered(followed.x, followed.z, followed.y || 0) }); renderer.render(scene, cam); }
+      if (!chart.open) { const cam = aim(followed, dt); weather.place(cam, view === 'bird' && cam === bird ? { x: followed.x, y: (followed.y || 0) + 12, z: followed.z, wide: Math.max(bird.right - bird.left, bird.top - bird.bottom) + 10 } : { x: cam.position.x * .5 + followed.x * .5, y: cam.position.y, z: cam.position.z * .5 + followed.z * .5 }, skyNow); park1.update(dt); detail.trim(cam); detail.show(chase, park1.playing && cam === chase ? cam.position.y : 0); if (park1.playing) for (const f of crew) if (f.here && f.walking && Math.hypot(f.x - MAP.wx(BASEBALL.HOME.x), f.z - MAP.wz(BASEBALL.HOME.y)) < 3.5) bodyOf(f).visible = f.tag.visible = false; fireworks.update(cam, { day, hour, party: park1.party, under: transit.below(followed) || covered(followed.x, followed.z, followed.y || 0) }); renderer.render(scene, cam); }
     } else {
       runDuel(dt); starChase.update(dt); moto.update(dt); soccer.update(dt); air.update(dt); jets.update(dt); hazards.update(dt);   // the others may be racing
       seatPeople(); movePets(dt);
@@ -2313,5 +2337,5 @@
   // keeps the game installable and playable offline (not possible from a file:// page)
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
-  window.toycity = { detail, get sharp() { return sharp; }, baseball: park1, fireworks, fair, rooms, traffic, get stamina() { return stamina; }, set stamina(v) { stamina = v; }, weather, get day() { return day; }, set day(d) { day = d; }, transit, trains, get byHand() { return trains.some(q => q.byHand); }, volcano, site, moto, soccer, air, jets, chase: starChase, get hour() { return hour; }, set hour(h) { hour = h; }, get ticket() { return ticket; }, cpu, crossings, get pillion() { return pillion; }, hazards, keys, pet, crew, get friend() { return crew.find(f => f.linked) || crew[1]; }, get friendPet() { return this.friend.companion; }, bodyOf, nameOf, lookOf, duel, race, cable, chart, get camera() { return { swing, tilt, panX, panZ }; }, liners, topAt, scene, planes, surface, cranes, setTarget, get path() { return path; }, ferry, train: trains[0], get trainD() { return trains[0].d; }, get conductor() { return trains[0].conductor; }, setTrain: f => { trains[0].d = f * trackLength; trains[1].d = along(trains[0].d + trackLength / 2); }, get player() { return player; }, inSea, ground, wagons: trains[0].wagons, get hour() { return hour; }, setTime: h => { hour = h; }, fleet, ethan, solids, onRoad };
+  window.toycity = { detail, cities, onRoad, inSea, topAt, renderer, scene, get sharp() { return sharp; }, baseball: park1, fireworks, fair, rooms, traffic, get stamina() { return stamina; }, set stamina(v) { stamina = v; }, weather, get day() { return day; }, set day(d) { day = d; }, transit, trains, get byHand() { return trains.some(q => q.byHand); }, volcano, site, moto, soccer, air, jets, chase: starChase, get hour() { return hour; }, set hour(h) { hour = h; }, get ticket() { return ticket; }, cpu, crossings, get pillion() { return pillion; }, hazards, keys, pet, crew, get friend() { return crew.find(f => f.linked) || crew[1]; }, get friendPet() { return this.friend.companion; }, bodyOf, nameOf, lookOf, duel, race, cable, chart, get camera() { return { swing, tilt, panX, panZ }; }, liners, topAt, scene, planes, surface, cranes, setTarget, get path() { return path; }, ferry, train: trains[0], get trainD() { return trains[0].d; }, get conductor() { return trains[0].conductor; }, setTrain: f => { trains[0].d = f * trackLength; trains[1].d = along(trains[0].d + trackLength / 2); }, get player() { return player; }, inSea, ground, wagons: trains[0].wagons, get hour() { return hour; }, setTime: h => { hour = h; }, fleet, ethan, solids, onRoad };
 })();

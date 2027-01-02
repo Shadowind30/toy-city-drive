@@ -121,5 +121,6 @@ const PORTS = (() => {
     };
   }
 
-  return { make, DECK };
+  // the ways the ships go, for whoever wants to build something across the sea
+  return { make, DECK, lanes: list.map((p, i) => [p.berth, ...lanes[i], list[(i + 1) % list.length].berth]) };
 })();

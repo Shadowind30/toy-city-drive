@@ -54,8 +54,8 @@ const DAYNIGHT = (() => {
       sun.intensity *= Math.min(1, .15 + 2.5 * Math.min(Math.abs(hour - DAWN), Math.abs(hour - DUSK)));
 
       // 0 by day, 1 at night, fading over dawn and dusk; under heavy clouds the lamps come on too
-      const night = Math.max(gloom, Math.min(1, hour < 12 ? (6.75 - hour) / 1.25 : (hour - 18) / 1.5));
-      for (const m of glow) m.emissive.setHex(0xffc860).multiplyScalar(night);
+      const night = Math.max(0, gloom, Math.min(1, hour < 12 ? (6.75 - hour) / 1.25 : (hour - 18) / 1.5));
+      for (const m of glow) m.emissive.setHex(m.userData.glow || 0xffc860).multiplyScalar(night);
       beam.visible = night > 0; beamMat.opacity = .16 * night; beam.rotation.y += dt * .9;
 
       lamp.intensity = car ? 4 * night : 0;

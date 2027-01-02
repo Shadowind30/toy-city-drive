@@ -40,7 +40,21 @@ const DETAIL = (() => {
       const n = plain ? levelAt(high) : 0; if (n === level) return; level = n;
       cam.layers.set(n); shadows.autoUpdate = !n; if (plain) for (const p of plain) p.m.geometry = n ? p.coarse : p.fine;
     }
-    return { ready, show, get level() { return level; }, get sheets() { return plain; } };
+    // On the ground: what is so far away for its size that it would be a dot of a few pixels is left out. A part of the list is looked at
+    // in each frame; all of it after a jump. Seen from straight above (the map view) everything is there.
+    const FAR = 240, BIT = 20, was = new THREE.Vector3(Infinity, 0, 0); let list = [], next = 0, turn = 0, whole = true;
+    function trim(cam) {
+      if (cam.isOrthographicCamera) { if (!whole) { for (const o of list) o.layers.enable(0); whole = true; was.x = Infinity; } return; }
+      const p = cam.position, all = whole || p.distanceToSquared(was) > 900; was.copy(p); whole = false;
+      if (all || next >= list.length) { next = 0; if (all || ++turn % 4 === 0) { list = []; scene.traverse(o => { if (o.isMesh && !o.isInstancedMesh && o.frustumCulled && !o.userData.always) list.push(o); }); } }
+      const end = all ? list.length : Math.min(list.length, next + Math.ceil(list.length / BIT));
+      for (; next < end; next++) {
+        const o = list[next]; if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+        at.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld);
+        if (at.center.distanceToSquared(p) > (at.radius * FAR) ** 2) o.layers.disable(0); else o.layers.enable(0);
+      }
+    }
+    return { ready, show, trim, get level() { return level; }, get sheets() { return plain; } };
   }
   return { make, coarse, levelAt, STEPS };
 })();

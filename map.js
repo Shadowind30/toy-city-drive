@@ -69,11 +69,12 @@ const MAP = (() => {
     stroke(ctx, path, 22, '#a8624a'); stroke(ctx, path2, 22, '#a8624a');
 
     CITY.paintPiers(ctx);
+    const roads = MAP.roads.filter(r => !r.city);
     for (const r of roads) stroke(ctx, r.p, r.w + 12, '#6f7283');
     poly(ctx, lot, '#9598a8');
     for (const r of roads) stroke(ctx, r.p, r.w, '#9598a8');
     for (const r of roads) if (r.quiet && r.w > 60) stroke(ctx, r.p, 6, '#e8e8ee', [30, 36]);
-    ROADS.paint(ctx);
+    ROADS.paint(ctx, e => !e.line.r.city);
     MOUNTAIN.paintTrack(ctx); STARS.paint(ctx); MOTO.paint(ctx); AIRRACE.paint(ctx); CARNIVAL.paint(ctx);
 
     // railway, drawn over the roads as level crossings
@@ -112,7 +113,7 @@ const MAP = (() => {
     disc(ctx, 375, 370, 140, '#000');                                   // lighthouse island
     for (const [x, y, w, h] of CITY.piers) { ctx.fillStyle = '#000'; ctx.fillRect(x, y, w, h); }
     poly(ctx, lot, '#f00');
-    for (const r of roads) stroke(ctx, r.p, r.w + 12, '#f00');
+    for (const r of roads) if (!r.city) stroke(ctx, r.p, r.w + 12, '#f00');
     CARNIVAL.mask(ctx);
   }
 
@@ -164,7 +165,7 @@ const MAP = (() => {
     }
     // every road, the track and the highway as dots with the half-width nothing may grow in
     const taken = [];
-    for (const road of roads) {
+    for (const road of roads) if (!road.city) {
       // the same smoothed curve the road is painted with
       const p = road.p, path = new THREE.Path();
       path.moveTo(...p[0]);
@@ -174,7 +175,15 @@ const MAP = (() => {
     }
     for (const v of railCurve().getSpacedPoints(1200)) taken.push([v.x, v.z, 42]);
     for (const [x, y] of VIADUCT.line) taken.push([x, y, 60]);
-    const open = (px, py, room) => !AIRPORTS.inside(px, py, room) && !WEST.inside(px, py, room) && !RIVER.near(px, py, room + 25) && taken.every(([x, y, half]) => Math.abs(px - x) > half + room || Math.hypot(px - x, py - y) > half + room);
+    // by squares, so that only the ones nearby have to be looked at
+    const SQUARE = 200, squares = new Map(), widest = Math.max(...taken.map(q => q[2])), square = (i, j) => i * 4096 + j;
+    for (const q of taken) { const k = square(Math.floor(q[0] / SQUARE), Math.floor(q[1] / SQUARE)); if (squares.has(k)) squares.get(k).push(q); else squares.set(k, [q]); }
+    const clear = (px, py, room) => {
+      const r = widest + room, x1 = Math.floor((px + r) / SQUARE), y1 = Math.floor((py + r) / SQUARE);
+      for (let i = Math.floor((px - r) / SQUARE); i <= x1; i++) for (let j = Math.floor((py - r) / SQUARE); j <= y1; j++) { const all = squares.get(square(i, j)); if (all) for (const [x, y, half] of all) if (Math.hypot(px - x, py - y) <= half + room) return false; }
+      return true;
+    };
+    const open = (px, py, room) => !AIRPORTS.inside(px, py, room) && !WEST.inside(px, py, room) && clear(px, py, room) && !RIVER.near(px, py, room + 25);
     // where a plant of this size can grow: where it was meant to be, or the nearest clear ground
     function plot(px, py, room) {
       for (let d = 0; d <= 120; d += 10) {
