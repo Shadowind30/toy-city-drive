@@ -2329,7 +2329,7 @@
     runTrains(dt); runCrossings(dt); runBuses(dt); runTraffic(dt);
     const followed = pillion || (cable.riding ? cable.rider : ferry.sailing ? boat : cranes.riding ? rider : player);
     homes.update(dt, player ? followed : null, whoIsOut()); transit.update(Math.min(.25, real), player && !rooms.inside(followed) ? followed : null); fair.update(dt, followed); rooms.update(dt, player ? followed : null); runVolcano(real);
-    const under = !!player && transit.below(followed), skyNow = { time: day * 24 + hour, dt, below: under, menu: !player, cold: player ? coldAt(followed.x, followed.z, followed.y) : 0, sheltered: !!player && inTunnel(followed.x, followed.z, followed.y), sfx: SFX };
+    const under = !!player && transit.below(followed), skyNow = { time: day * 24 + hour, dt, below: under, menu: !player, cold: player ? coldAt(followed.x, followed.z, followed.y) : 0, sheltered: !!player && inTunnel(followed.x, followed.z, followed.y), flying: !!player && (!!followed.plane || isLiner(followed)), sfx: SFX };
     const silent = !player || player === ethan; if ($('horn').hidden !== silent) $('horn').hidden = silent;   // nothing to hoot with on foot
     if ($('mini').hidden !== under) $('mini').hidden = under;   // the street map says nothing about a room under the ground
     const label = WEATHER.text(skyNow.time, skyNow.cold, under && (rooms.inside(followed) ? rooms.roomOf(followed).icon : '🚇'));

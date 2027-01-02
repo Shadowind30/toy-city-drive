@@ -186,7 +186,7 @@ until you touch ▲ or ▼: these are the throttle and the brake or reverse, and
 The city has a day and night cycle: one real second is one game minute, so a day lasts 24 minutes. After
 dark, windows light up, the lighthouse sweeps its beam and your car's headlights come on. Driving off the road is slower. The nine cars you did not pick stay parked as obstacles.
 
-**Weather:** it can change every six game hours (six real minutes): mostly clear or cloudy, with one spell of rain, one storm and one foggy stretch in four days.
+**Weather:** it can change every six game hours (six real minutes): mostly clear or cloudy, with one spell of rain, one storm and one foggy stretch in four days. Fly into a cloud and there is nothing but white round you until you are out on the other side.
 A tap on the clock shows the next 24 hours and how likely rain is.
 In the north and high up it snows instead of raining, and a rainbow may follow the rain. The sun and the moon cross the sky from east to west, and the
 moon goes through its phases. It is only for looks, everything drives the same. Friends in a room share the same sky.

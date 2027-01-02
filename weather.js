@@ -95,20 +95,32 @@ const WEATHER = (() => {
     }); bow.position.set(-160, -60, -740); bow.lookAt(0, -60, 0); sky.add(bow);
 
     // ---------- clouds ----------
-    // each is a heap of balls, drifting with the wind through a square of sky that goes along with the camera
+    // Each is a heap of balls, drifting with the wind through a square of sky that goes along with the camera. Close to the camera
+    // they dissolve, speck by speck, so that one can fly right through them; inside there is nothing but white mist.
     const CLOUDS = 64, PUFFS = 6, SPAN = 1500, fluff = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: .25, fog: false }), heap = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), fluff, CLOUDS * PUFFS), dummy = new THREE.Object3D(); heap.frustumCulled = false; scene.add(heap);
+    const close = { value: new THREE.Vector2(30, 80) }, mist = { value: 0 }, haze = { value: new THREE.Color(0xffffff) };   // where they dissolve, how deep inside one the camera is, and the colour in there
+    fluff.onBeforeCompile = s => {
+      Object.assign(s.uniforms, { close, mist, haze });
+      s.fragmentShader = 'uniform vec2 close; uniform float mist; uniform vec3 haze;\n' + s.fragmentShader
+        .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nfloat gap = length(vViewPosition); if (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) > smoothstep(close.x, close.y, gap)) discard;')
+        .replace('#include <opaque_fragment>', 'outgoingLight = mix(outgoingLight, haze, mist * smoothstep(6., 34., gap));\n#include <opaque_fragment>');
+    };
     const wrap = (p, mid, span) => p - Math.floor((p - mid) / span + .5) * span;
-    function drift(time, cover, cam) {
+    let deep = 0;
+    function drift(time, cover, cam, flying, dt) {
+      let inside = 0;
       for (let i = 0; i < CLOUDS; i++) {
         const r = n => chance(i * 17 + n + 900), x = wrap(r(1) * SPAN + time * 60 * 3.2, cam.x, SPAN), z = wrap(r(2) * SPAN + time * 60 * .8, cam.z, SPAN), y = 56 + r(3) * 46, away = Math.hypot(x - cam.x, z - cam.z);
-        // more of them as it clouds over; they grow in and shrink away at the rim and right around the camera
-        const size = ease(cover * (CLOUDS + 3) / 3 - i / 3) * ease((SPAN / 2 - away) / 60) * ease((Math.hypot(away, y - cam.y) - 30) / 50) * (.9 + r(4) * .8 + cover * .5);
+        // more of them as it clouds over; they grow in and shrink away at the rim
+        const size = ease(cover * (CLOUDS + 3) / 3 - i / 3) * ease((SPAN / 2 - away) / 60) * (.9 + r(4) * .8 + cover * .5), by = flying && size > .2 && away < 70;
         for (let k = 0; k < PUFFS; k++) {
           const s = n => chance(i * 97 + k * 7 + n), big = k ? .55 + s(1) * .45 : 1.15;
           dummy.position.set(x + (k ? (s(2) - .5) * 58 * size : 0), y + (k ? (s(3) - .6) * 7 * size : 0), z + (k ? (s(4) - .5) * 26 * size : 0)); dummy.scale.set(19 * big * size, 9.5 * big * size, 15 * big * size); dummy.updateMatrix(); heap.setMatrixAt(i * PUFFS + k, dummy.matrix);
+          if (by) { const p = dummy.position, q = dummy.scale; inside = Math.max(inside, clamp((1.45 - Math.hypot((cam.x - p.x) / q.x, (cam.y - p.y) / q.y, (cam.z - p.z) / q.z)) / .5, 0, 1)); }
         }
       }
-      heap.instanceMatrix.needsUpdate = true;
+      heap.instanceMatrix.needsUpdate = true; deep += (inside - deep) * (1 - Math.exp(-dt * 9)); if (deep < .004) deep = 0;
+      mist.value = deep; close.value.set(flying ? 3 : 30, flying ? 24 : 80);
     }
 
     // ---------- rain and snow ----------
@@ -172,10 +184,14 @@ const WEATHER = (() => {
       scene.fog.color.copy(scene.background);
       const f = o.below || o.menu || top ? 0 : now.fog; scene.fog.near = f || open ? mix(620, 14, Math.min(1, f * 1.05)) : 1e5; scene.fog.far = f || open ? mix(1500, 190, f) : 2e5; if (o.menu) { scene.fog.near = 1e5; scene.fog.far = 2e5; }
       { const up = Math.max(0, cam.position.y - 220); if (open && up) { scene.fog.near += up; scene.fog.far += up * 2; } }   // the ground stays in sight from high above it
-      if (open) { sky.position.copy(cam.position); if (heap.visible) drift(o.time, now.cover, cam.position); }
+      if (open) { sky.position.copy(cam.position); if (heap.visible) drift(o.time, now.cover, cam.position, o.flying, o.dt); } else deep = 0;
+      if (open && deep) {   // in a cloud: white all round, and only what is close can be made out
+        const night = clamp(Math.abs(o.time % 24 - 12.5) / 1.5 - 4, 0, 1); haze.value.copy(scene.background).lerp(pale.setHex(0xffffff), mix(.62, .1, night) * (1 - now.grey * .5));
+        scene.background.lerp(haze.value, deep); scene.fog.color.copy(scene.background); scene.fog.near = mix(scene.fog.near, 2, Math.sqrt(deep)); scene.fog.far = mix(scene.fog.far, 46, Math.sqrt(deep)); sky.visible = deep < .5;
+      }
       fall(o.dt, mid, o.below || o.sheltered || o.menu ? 0 : now.wet, o.cold);
     }
-    return { apply, place, get now() { return now; }, get sky() { return { disc, moon, stars, bow, heap, rain, snow, bolt }; }, get flash() { return flash; } };
+    return { apply, place, get now() { return now; }, get sky() { return { disc, moon, stars, bow, heap, rain, snow, bolt }; }, get flash() { return flash; }, get mist() { return deep; } };
   }
   return { make, at, text, forecast, plan, moonOf, KINDS };
 })();
