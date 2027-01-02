@@ -27,7 +27,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="stylesheet" href="style.css?v=88">
+<link rel="stylesheet" href="style.css?v=89">
 </head>
 <body>
 <canvas id="view" data-i18n-label="view" aria-label="Toy city seen from the game camera"></canvas>
@@ -53,7 +53,7 @@
       $('loadAgain').textContent = es ? 'Intentar de nuevo' : 'Try again'; $('loadAgain').hidden = false;
     };
     $('loadAgain').onclick = () => location.reload();
-    document.addEventListener('load', e => { if (e.target.tagName === 'SCRIPT') bar(Math.min(.9, ++done / 48)); }, true);
+    document.addEventListener('load', e => { if (e.target.tagName === 'SCRIPT') bar(Math.min(.9, ++done / 49)); }, true);
     addEventListener('error', e => { if (e.target === window || e.target.tagName === 'SCRIPT') failed(); }, true);
     window.LOADING = { failed, ready() { if (over) return; over = true; bar(1); $('loading').hidden = true; } };
   })();
@@ -233,51 +233,52 @@
 </div>
 
 <script src="vendor/three.min.js"></script>
-<script src="city.js?v=88"></script>
-<script src="mountain.js?v=88"></script>
-<script src="stars.js?v=88"></script>
-<script src="motocross.js?v=88"></script>
-<script src="country.js?v=88"></script>
-<script src="ferry.js?v=88"></script>
-<script src="volcano.js?v=88"></script>
-<script src="detail.js?v=88"></script>
-<script src="baseball.js?v=88"></script>
-<script src="cranes.js?v=88"></script>
-<script src="viaduct.js?v=88"></script>
-<script src="airports.js?v=88"></script>
-<script src="westside.js?v=88"></script>
-<script src="river.js?v=88"></script>
-<script src="airrace.js?v=88"></script>
-<script src="jetski.js?v=88"></script>
-<script src="football.js?v=88"></script>
-<script src="carnival.js?v=88"></script>
-<script src="fuse.js?v=88"></script>
-<script src="mason.js?v=88"></script>
-<script src="cities.js?v=88"></script>
-<script src="blocks.js?v=88"></script>
-<script src="map.js?v=88"></script>
-<script src="roads.js?v=88"></script>
-<script src="traffic.js?v=88"></script>
-<script src="digger.js?v=88"></script>
-<script src="cars.js?v=88"></script>
-<script src="sfx.js?v=88"></script>
-<script src="net.js?v=88"></script>
-<script src="nav.js?v=88"></script>
-<script src="i18n.js?v=88"></script>
-<script src="ethan.js?v=88"></script>
-<script src="pets.js?v=88"></script>
-<script src="hazards.js?v=88"></script>
-<script src="crossings.js?v=88"></script>
-<script src="rivals.js?v=88"></script>
-<script src="daynight.js?v=88"></script>
-<script src="weather.js?v=88"></script>
-<script src="fireworks.js?v=88"></script>
-<script src="network.js?v=88"></script>
-<script src="express.js?v=88"></script>
-<script src="transit.js?v=88"></script>
-<script src="homes.js?v=88"></script>
-<script src="interiors.js?v=88"></script>
-<script src="game.js?v=88"></script>
-<script src="version.js?v=88"></script>
+<script src="railway.js?v=89"></script>
+<script src="city.js?v=89"></script>
+<script src="mountain.js?v=89"></script>
+<script src="stars.js?v=89"></script>
+<script src="motocross.js?v=89"></script>
+<script src="country.js?v=89"></script>
+<script src="ferry.js?v=89"></script>
+<script src="volcano.js?v=89"></script>
+<script src="detail.js?v=89"></script>
+<script src="baseball.js?v=89"></script>
+<script src="cranes.js?v=89"></script>
+<script src="viaduct.js?v=89"></script>
+<script src="airports.js?v=89"></script>
+<script src="westside.js?v=89"></script>
+<script src="river.js?v=89"></script>
+<script src="airrace.js?v=89"></script>
+<script src="jetski.js?v=89"></script>
+<script src="football.js?v=89"></script>
+<script src="carnival.js?v=89"></script>
+<script src="fuse.js?v=89"></script>
+<script src="mason.js?v=89"></script>
+<script src="cities.js?v=89"></script>
+<script src="blocks.js?v=89"></script>
+<script src="map.js?v=89"></script>
+<script src="roads.js?v=89"></script>
+<script src="traffic.js?v=89"></script>
+<script src="digger.js?v=89"></script>
+<script src="cars.js?v=89"></script>
+<script src="sfx.js?v=89"></script>
+<script src="net.js?v=89"></script>
+<script src="nav.js?v=89"></script>
+<script src="i18n.js?v=89"></script>
+<script src="ethan.js?v=89"></script>
+<script src="pets.js?v=89"></script>
+<script src="hazards.js?v=89"></script>
+<script src="crossings.js?v=89"></script>
+<script src="rivals.js?v=89"></script>
+<script src="daynight.js?v=89"></script>
+<script src="weather.js?v=89"></script>
+<script src="fireworks.js?v=89"></script>
+<script src="network.js?v=89"></script>
+<script src="express.js?v=89"></script>
+<script src="transit.js?v=89"></script>
+<script src="homes.js?v=89"></script>
+<script src="interiors.js?v=89"></script>
+<script src="game.js?v=89"></script>
+<script src="version.js?v=89"></script>
 </body>
 </html>

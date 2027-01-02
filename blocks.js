@@ -134,7 +134,7 @@ const BLOCKS = (() => {
   function build(M, g) {
     const { list, height } = g, pics = sheets(g.lang), glow = []; Object.assign(M.looks, pics); M.looks.screen.vertexColors = false;
     for (const k in MASON.WALLS) glow.push(M.looks[k]); for (const m of [pics.sign, pics.route]) { m.userData.glow = 0xd8d8d8; glow.push(m); }
-    const on = (px, py, yaw = 0) => { const x = wx(px), z = wz(py); M.at(x, height(x, z), z, yaw); if (!NETWORK.clear(px, py) || AIRPORTS.inside(px, py, 10)) M.hush(); return M; };
+    const on = (px, py, yaw = 0) => { const x = wx(px), z = wz(py); M.at(x, height(x, z), z, yaw); if (!NETWORK.clear(px, py) || AIRPORTS.inside(px, py, 10) || !RAILWAY.clear(px, py, 12)) M.hush(); return M; };
     const beacons = [];
     let r, cold;
 
@@ -449,7 +449,7 @@ const BLOCKS = (() => {
       }
     }
     if (list.some(c => c.key === 'pine')) { r = MASON.dice(5); cold = true; gantry(4020, -7850, Math.PI / 2, 0, 5); gantry(6700, -8900, Math.PI / 2, 0, 2); gantry(7700, -7560, 0, 2, 7); for (const [x, y, t, n] of [[3880, -8010, -1.3, 1], [5560, -8700, -1.25, 4], [5050, -7700, -1, 6], [7860, -8150, .35, 2], [5500, -9080, 1.2, 5]]) billboard(x, y, t, n); }
-    if (list.some(c => c.key === 'mesa')) { r = MASON.dice(6); cold = false; gantry(3760, 10150, Math.PI / 2, 1, 6); gantry(6900, 11100, Math.PI / 2, 1, 2); gantry(9200, 9300, 0, 1, 3); for (const [x, y, t, n] of [[4420, 10320, -1.3, 0], [5480, 11080, -.9, 3], [6850, 10940, 1.25, 5], [8480, 10940, 1.3, 7], [9380, 10180, .4, 2], [8930, 8880, -.5, 4]]) billboard(x, y, t, n); }
+    if (list.some(c => c.key === 'mesa')) { r = MASON.dice(6); cold = false; gantry(3760, 10150, Math.PI / 2, 1, 6); gantry(6900, 11100, Math.PI / 2, 1, 2); gantry(9200, 9300, 0, 1, 3); for (const [x, y, t, n] of [[4385, 9955, -1.3, 0], [5480, 11080, -.9, 3], [6850, 10940, 1.25, 5], [8480, 10940, 1.3, 7], [9380, 10180, .4, 2], [8930, 8880, -.5, 4]]) billboard(x, y, t, n); }
 
     // ----- a few more buildings -----
     const SWEET = [0xffc9c0, 0xbfe9df, 0xffe3a8, 0xcfe0ff, 0xe9d0f2, 0xffd6b0, 0xd9f2c4, 0xffffff];
@@ -478,7 +478,7 @@ const BLOCKS = (() => {
     function liner(px, py) { M.at(wx(px), 0, wz(py), 0); M.box('plain', 0xffffff, 0, -.5, 0, 12, 7, 46).box('plain', 0x2f6bb0, 0, -.5, 0, 12.1, 2, 46.1); M.leaf('plain', 0xffffff, [-6, 6.5, 23], [6, 6.5, 23], [0, 7.4, 33], [0, 7.4, 33]).leaf('plain', 0xffffff, [-6, -.5, 23], [-6, 6.5, 23], [0, 7.4, 33], [0, -.5, 29]).leaf('plain', 0xffffff, [6, 6.5, 23], [6, -.5, 23], [0, -.5, 29], [0, 7.4, 33]); M.box('condo', 0xffffff, 0, 6.5, -2, 11, 6, 38).box('condo', 0xffffff, 0, 12.5, -4, 9.5, 3, 30).box('plain', 0xffffff, 0, 15.5, -4, 10, .4, 31).box('plain', 0x2b3a52, 0, 12.8, 11.2, 9.2, 1.6, .3); for (const z of [-12, -5]) M.rod('plain', 0xe0362c, 0, 15.5, z, 1.9, 1.6, 5.5, 12).rod('plain', 0x23232b, 0, 21, z, 1.7, 1.6, .7, 12); M.box('plain', 0x4fc3e8, 0, 15.9, 5, 5, .1, 6); for (let i = -4; i <= 3; i++) for (const s of [-1, 1]) M.box('plain', 0xf08a24, s * 6.3, 5.4, i * 4.6, 1.1, 1, 3); M.solid(0, 0, 12.4, 46, 22).solid(0, 27, 6, 10, 8); }
     function welcome(px, py) { on(px, py, Math.PI); M.box('plain', 0xffffff, 0, 1.4, 0, 12, 3.6, .5); for (const s of [-5, 5]) M.rod('plain', 0xe0785a, s, 0, 0, .4, .4, 5.6, 8); M.panel('sign', 0, 1.8, .3, 11.4, 2.85, signUV(17)).solid(0, 0, 12, 1, 6); }
     const dots = (p, step) => { const path = new THREE.Path(); path.moveTo(...p[0]); for (let i = 1; i < p.length - 1; i++) path.quadraticCurveTo(...p[i], (p[i][0] + p[i + 1][0]) / 2, (p[i][1] + p[i + 1][1]) / 2); path.lineTo(...p[p.length - 1]); const n = Math.max(2, Math.ceil(path.getLength() / step)), l = path.getSpacedPoints(n); return l.map((v, i) => { const a = l[Math.max(0, i - 1)], b = l[Math.min(n, i + 1)]; return [v.x, v.y, Math.atan2(b.x - a.x, b.y - a.y)]; }); };
-    const ways = MAP.roads.filter(q => q.city).flatMap(q => dots(q.p, 40).map(p => [...p, q.w]));
+    const ways = [...MAP.roads.filter(q => q.city).flatMap(q => dots(q.p, 40).map(p => [...p, q.w])), ...RAILWAY.dots(4).map(([x, y]) => [x, y, 0, 110]), ...RAILWAY.yards.map(([x, y]) => [x, y, 0, 190])];
 
     // ----- the blocks, one after another -----
     for (const c of list) { for (const b of c.blocks) { r = MASON.dice(seed(b)); cold = !!c.cold; if (BUILD[b.t]) BUILD[b.t](b); } if (c.wild) nature(c); }

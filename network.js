@@ -1,6 +1,6 @@
 // The public transport of the whole land, as plain lists. Urban lines stay within one city: buses, the beach trolley, the
-// metros, and the old railway round Toy City. Interstate lines go from city to city: the coaches round the whole land, the
-// express on its own track, the flights and the ferries. What runs on them is in transit.js, express.js, airports.js and ferry.js. Positions are
+// metros. Interstate lines go from city to city: the railway (see railway.js) and the coaches round the whole land, the express
+// on its own track, the flights and the ferries. What runs on them is in transit.js, express.js, airports.js and ferry.js. Positions are
 // "rug pixels" (10 px = 1 world unit).
 const NETWORK = (() => {
   // the names of the places, in English and Spanish
@@ -14,15 +14,12 @@ const NETWORK = (() => {
     // Coral Bay
     quay: ['North Quay', 'Muelle Norte'], fountain: ['Fountain Square', 'Plaza de la Fuente'], walk: ['Beach Walk', 'Paseo de la Playa'], marina: ['Marina', 'Marina'], grove: ['Orange Grove', 'Naranjal'], hillside: ['Hillside', 'La Colina'], mall: ['Palm Mall', 'Centro Las Palmas'], skate: ['Skate Park', 'Skatepark'], lighthouse: ['South Beach', 'Playa Sur'], dunes: ['North Beach', 'Playa Norte'],
     // the country
-    moose: ['Moose Corner', 'Rincón del Alce'], pinestop: ['Pine Stop', 'Parada del Pino'], lakeside: ['Mountain Road', 'Camino de Montaña'], mesastop: ['Desert Stop', 'Parada del Desierto'], dino: ['Dino Park', 'Parque Dino'], camp: ['Campground', 'Campamento'],
+    moose: ['Moose Corner', 'Rincón del Alce'], pinestop: ['Pine Stop', 'Parada del Pino'], lakeside: ['Mountain Road', 'Camino de Montaña'], mesastop: ['Desert Stop', 'Parada del Desierto'], dino: ['Dino Park', 'Parque Dino'], camp: ['Campground', 'Campamento'], motocross: ['Motocross', 'Motocross'], stadium: ['Baseball Stadium', 'Estadio de béisbol'],
   };
   // a place by its name; a whole region by that of its city
   const REGIONS = { snowyork: 'snow', coral: 'coral', pinepass: 'pine', mesa: 'mesa' }, es = () => I18N.lang === 'es';
   const name = key => REGIONS[key] ? CITIES.list.find(c => c.key === REGIONS[key]).names[es() ? 'es' : 'en'] : PLACES[key][es() ? 1 : 0];
 
-  // ---------- urban: the old railway round Toy City ----------
-  // how far along the line the middle of each platform is, and on which side
-  const HALTS = [{ d: 131, side: 1, key: 'garden' }, { d: 484, side: 1, key: 'beach' }, { d: 630, side: -1, key: 'southshore' }, { d: 900, side: -1, key: 'westcoast' }, { d: 1082, side: -1, key: 'hills' }, { d: 1343, side: -1, key: 'downtown' }];
 
   // ---------- urban: the metros, one in every city ----------
   // the two ways in of each station stand on either side of a street; `slim` ones fit on the pavements of the new cities
@@ -70,5 +67,5 @@ const NETWORK = (() => {
   // the small things on the pavements stay clear of the ways into the metro
   const ways = METROS.filter(m => m.slim).flatMap(m => m.stations.flatMap(q => q.in));
   const clear = (px, py) => !ways.some(([x, y]) => Math.abs(px - x) < 26 && py > y - 42 && py < y + 56);
-  return { PLACES, HALTS, METROS, LINES, name, clear };
+  return { PLACES, METROS, LINES, name, clear };
 })();

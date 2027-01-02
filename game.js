@@ -97,6 +97,14 @@
 
   // ---------- elevated roads ----------
   solids.push(...VIADUCT.build(scene, CARS.list.map(c => c.spot)));
+  // the railway, with its pillars where nothing else stands or passes: no road, no parking space, no ship and no race
+  const nearLine = (pts, px, py, d) => pts.some(([x, y], i) => { if (!i) return false; const [u, v] = pts[i - 1], a = x - u, b = y - v, t = Math.max(0, Math.min(1, ((px - u) * a + (py - v) * b) / (a * a + b * b || 1))); return Math.hypot(u + a * t - px, v + b * t - py) < d; });
+  const overWater = (px, py) => !PORTS.lanes.some(lane => nearLine(lane, px, py, 78)) && !JETSKI.ROUTES.some(q => nearLine([...q.gates, q.gates[0]], px, py, 62)) && !CITIES.BRIDGES.some(b => Math.abs(px - b.x) < 90 && py > b.y0 && py < b.y1) && !CITY.piers.some(([x, y, w, h]) => px > x - 25 && px < x + w + 25 && py > y - 25 && py < y + h + 25);
+  solids.push(...RAILWAY.build(scene, { ground, pillars: (px, py) => {
+    const x = MAP.wx(px), z = MAP.wz(py);
+    return overWater(px, py) && ![[0, 0], [2.4, 0], [-2.4, 0], [0, 2.4], [0, -2.4]].some(([a, b]) => onRoad(x + a, z + b)) && !CARS.list.some(({ spot }) => Math.hypot(px - spot[0], py - spot[1]) < 90) && !(px > 480 && px < 1075 && py > 1590 && py < 2090)
+      && !EXPRESS.STOPS.some(q => Math.hypot(px - q.door[0], py - q.door[1]) < 60) && !solids.some(s => s.r !== undefined ? Math.hypot(s.x - x, s.z - z) < s.r + 1.6 : Math.abs(s.x - x) < s.hx + 1.6 && Math.abs(s.z - z) < s.hz + 1.6);
+  } }));
   solids.push(...AIRPORTS.build(scene));
   const fair = CARNIVAL.make({
     scene, solids, sfx: SFX, t: I18N.t, hint: s => hint(s), store, me: () => NET.me, crew: () => crew.filter(f => f.here), clock: () => transit.clock, send: m => NET.send(m), get ethan() { return ethan; },
@@ -132,7 +140,7 @@
   // what something at height `from` stands on: the highway if it is on it, the ground if not
   const onDeck = (x, z, from) => { const d = VIADUCT.deck(x, z); return d && Math.abs(d.h - from) < 2.5 && Math.abs(d.off) <= d.half + .3 ? d : null; };
   let platforms = null;   // those of the express, high over the water
-  const surface = (x, z, from) => { if (from < -80) return INTERIORS.Y; if (from < -30) return transit.DEEP; if (platforms && platforms.on(x, z, from)) return platforms.DECK; const d = onDeck(x, z, from); return d ? d.h : inTunnel(x, z, from) ? 0 : ground(x, z); };
+  const surface = (x, z, from) => { if (from < -80) return INTERIORS.Y; if (from < -30) return transit.DEEP; if (platforms && platforms.on(x, z, from)) return platforms.DECK; const halt = platforms && transit.aloft(x, z, from); if (halt) return halt.y + .12; const d = onDeck(x, z, from); return d ? d.h : inTunnel(x, z, from) ? 0 : ground(x, z); };
   // what stands near a place, looked up in squares of 24 units
   const SQ = 24, squares = new Map(), NONE = []; let counted = 0;
   function around(x, z) {
@@ -162,15 +170,9 @@
     return false;
   }
 
-  // ---------- the train ----------
-  // measured in world units (the painted track uses rug pixels, ten to a unit)
-  const track = new THREE.CatmullRomCurve3(CITY.rail.map(([x, y]) => new THREE.Vector3(MAP.wx(x), 0, MAP.wz(y))), true, 'centripetal');
-  track.arcLengthDivisions = 1000;
-  const trackLength = track.getLength();
-  const trainAt = (d, out) => {
-    return track.getPointAt(((d % trackLength) + trackLength) % trackLength / trackLength, out);
-  };
-  // two trains, on opposite sides of the line
+  // ---------- the trains ----------
+  // the line they run on is in railway.js; distances along it are world units
+  const trackLength = RAILWAY.long;
   const coupled = colors => colors.map((color, i) => {
     const g = new THREE.Group(), m = c => new THREE.MeshLambertMaterial({ color: c });
     const part = (geo, c, x, y, z) => { const o = new THREE.Mesh(geo, m(c)); o.position.set(x, y, z); o.castShadow = true; g.add(o); return o; };
@@ -184,27 +186,32 @@
     g.scale.setScalar(RAIL); scene.add(g);
     return g;
   });
+  // the engine and the wagons of each train
+  const LIVERY = [[0xc23b30, 0x3a7ac0, 0xf2b020, 0x4a9a68, 0x9a5ac0], [0x2f6fd0, 0xf08a24, 0xf4efe4, 0xd8483c, 0x2fa8a0], [0x2c7a4f, 0xf4efe4, 0xc23b30, 0xf2b020, 0x3a7ac0], [0xe8a41c, 0x2b3a52, 0x4a9a68, 0xf4efe4, 0xc23b30], [0x6a4aa8, 0xf2b020, 0x2fa8a0, 0xf08a24, 0xf4efe4], [0x1f8f96, 0xd8483c, 0xf4efe4, 0x2f6fd0, 0xf08a24], [0x2b3a52, 0xd8483c, 0xd8483c, 0xf4efe4, 0xf4efe4]];
   // d: how far along the line its front is; conductor: whether this device runs it; plan: where it is in its timetable
-  const trains = [[0xc23b30, 0x3a7ac0, 0xf2b020, 0x4a9a68, 0x9a5ac0], [0x2f6fd0, 0xf08a24, 0xf4efe4, 0xd8483c, 0x2fa8a0]].map((colors, n) => ({ n, d: n * trackLength / 2, x: 0, y: 0, z: 0, yaw: 0, v: 0, waiting: false, conductor: true, byHand: false, plan: {}, circles: [], wagons: coupled(colors) }));
+  const trains = Array.from({ length: RAILWAY.TRAINS }, (_, n) => ({ n, d: n * trackLength / RAILWAY.TRAINS, x: 0, y: 0, z: 0, yaw: 0, v: 0, waiting: false, conductor: true, byHand: false, plan: {}, circles: [], wagons: coupled(LIVERY[n % LIVERY.length]) }));
   const isTrain = q => trains.includes(q), trainCircles = [];
   const ahead = new THREE.Vector3(), back = new THREE.Vector3();
-  const GAP = 8 * RAIL, TAIL = GAP * (trains[0].wagons.length - 1);
-  // how far the other train is, from the front of one to the back of the other
-  const along = d => ((d % trackLength) + trackLength) % trackLength, twin = train => trains[1 - train.n];
+  const GAP = 8 * RAIL, TAIL = GAP * (trains[0].wagons.length - 1), BRAKE = 30, HAND = 56;
+  const along = d => ((d % trackLength) + trackLength) % trackLength;
+  // how far it is from the front of one train to the front of the next
+  const follows = train => Math.min(...trains.map(q => q === train ? trackLength : along(q.d - train.d)));
 
-  const trackHeight = p => VIADUCT.railHeight(p.x * 10 + MAP.W / 2, p.z * 10 + MAP.H / 2);
-
-  // is a car or Rethan on the line, from the distance `from` onwards in direction `dir`?
-  function lineBlocked(train, dir, reach) {
-    const from = dir > 0 ? train.d : train.d - TAIL, o = twin(train);
-    if (along(dir > 0 ? o.d - TAIL - from : from - o.d) < reach + 4) return true;
-    const others = fleet.concat(player === ethan && !pillion ? [ethan] : [], afoot(), transit.buses, traffic.cars);
-    for (let d = 4; d <= reach; d += 2) {
-      trainAt(from + dir * d, ahead);
-      const h = trackHeight(ahead);
-      if (others.some(o => Math.abs(o.y - h) < 4 && Math.hypot(o.x - ahead.x, o.z - ahead.z) < 3.5)) return true;
+  // how far the line is free, from either end of a train in direction `dir`, looking no further than `reach`
+  function lineFree(train, dir, reach) {
+    const from = dir > 0 ? train.d : train.d - TAIL;
+    let free = Infinity;
+    for (const o of trains) if (o !== train) free = Math.min(free, along(dir > 0 ? o.d - TAIL - from : from - o.d) - 4);
+    RAILWAY.at(from, ahead);
+    // whoever stands on a platform is out of its way
+    const onFoot = [player === ethan && !pillion && ethan, ...afoot()].filter(o => o && transit.onPlatform(o) < 0);
+    const others = fleet.concat(onFoot, transit.buses, traffic.cars).filter(o => Math.hypot(o.x - ahead.x, o.z - ahead.z) < reach + 6);
+    if (others.length) for (let d = 4; d <= reach && d < free; d += 2) {
+      RAILWAY.at(from + dir * d, ahead);
+      const h = RAILWAY.high(from + dir * d);
+      if (others.some(o => Math.abs(o.y - h) < 4 && Math.hypot(o.x - ahead.x, o.z - ahead.z) < 3.5)) return d;
     }
-    return false;
+    return free;
   }
 
   // With friends, one device runs a train and the others follow: that of whoever got on first or, when it runs on its
@@ -221,12 +228,14 @@
   function followTrain(train, [d, v, waiting]) {
     if (train.conductor) return;
     const gap = ((d - train.d) % trackLength + trackLength * 1.5) % trackLength - trackLength / 2;
-    train.d = (train.d + (Math.abs(gap) > 25 ? gap : gap * .25) + trackLength) % trackLength;
+    train.d = along(train.d + (Math.abs(gap) > 40 ? gap : gap * .25));
     train.v = v; train.waiting = !!waiting;
   }
 
   // Whoever gets on is a passenger at first: the train goes on by itself, from platform to platform, until ▲ or ▼ is touched.
+  let spread = false;
   function runTrains(dt) {
+    if (!spread) { spread = true; trains.forEach((q, i) => { q.d = transit.railStarts[i]; }); }
     trainCircles.length = 0;
     for (const train of trains) runTrain(train, dt);
   }
@@ -238,32 +247,37 @@
       // it keeps the speed it was last told
     } else if (player === train && (train.byHand = train.byHand || keys.up || keys.down)) {
       transit.release(train.plan);
-      // ridden: the arrows work the throttle and the brake, and the track does the steering
+      // ridden: the arrows work the throttle and the brake, and the track does the steering; it slows down for the bends by itself
       if (keys.up) train.v += (train.v < 0 ? 24 : 9) * dt;
       else if (keys.down) train.v -= (train.v > 0 ? 24 : 7) * dt;
       else train.v -= Math.sign(train.v) * Math.min(Math.abs(train.v), 3 * dt);
-      train.v = Math.max(-10, Math.min(28, train.v));
+      const most = Math.min(HAND, RAILWAY.top(train.d) * 1.25); if (train.v > most) train.v = Math.max(most, train.v - 40 * dt);
+      train.v = Math.max(-10, train.v);
     } else {
       // on its own it also waits for Rethan beside it, so that he can climb aboard
       const near = [player === ethan && !pillion && ethan, ...afoot()].some(o => o && transit.onPlatform(o) < 0 && train.circles.some(c => Math.abs(c.y - o.y) < 4 && Math.hypot(o.x - c.x, o.z - c.z) < 6));
-      if (near) { train.v = 0; transit.release(train.plan); }
-      else { const next = transit.drive(dt, train.plan, train.d, train.v, along(twin(train).d - train.d)); auto = next.s; train.v = next.v; }
+      if (near) { train.v = Math.max(0, train.v - BRAKE * 1.5 * dt); transit.release(train.plan); }
+      else { const next = transit.drive(dt, train.plan, train.d, train.v, follows(train) / RAILWAY.FAST * 1.7); auto = next.s; train.v = next.v; }
     }
     if (train.conductor) {
-      const dir = train.v < 0 ? -1 : 1;
-      train.waiting = lineBlocked(train, dir, 12 + Math.abs(train.v) * .4);
+      // it brakes for whatever is on the line, and stands still right before it
+      const dir = train.v < 0 ? -1 : 1, free = lineFree(train, dir, 14 + train.v * train.v / (2 * BRAKE)), most = Math.sqrt(2 * BRAKE * Math.max(0, free - 9));
+      train.waiting = free < 10;
       if (train.waiting) { train.v = 0; auto = null; transit.release(train.plan); }
+      else if (Math.abs(train.v) > most) { train.v = dir * most; auto = null; }
     }
-    train.d = auto !== null ? auto : (train.d + train.v * dt + trackLength) % trackLength;
+    train.d = auto !== null ? auto : along(train.d + train.v * dt);
 
     train.circles.length = 0;
+    const seen = transit.near(train);
     train.wagons.forEach((w, i) => {
       const d = train.d - i * GAP;
-      trainAt(d + 2.5 * RAIL, ahead); trainAt(d - 2.5 * RAIL, back);
-      const up = trackHeight(ahead), low = trackHeight(back);
+      RAILWAY.at(d + 2.5 * RAIL, ahead); RAILWAY.at(d - 2.5 * RAIL, back);
+      const up = RAILWAY.high(d + 2.5 * RAIL), low = RAILWAY.high(d - 2.5 * RAIL);
       w.position.addVectors(ahead, back).multiplyScalar(.5);
       w.position.y = (up + low) / 2;
       w.rotation.set(-Math.atan((up - low) / (5 * RAIL)), Math.atan2(ahead.x - back.x, ahead.z - back.z), 0, 'YXZ');
+      w.visible = seen;
       train.circles.push({ x: ahead.x, y: up, z: ahead.z, r: 2 * RAIL, of: train }, { x: back.x, y: low, z: back.z, r: 2 * RAIL, of: train });
     });
     trainCircles.push(...train.circles);
@@ -272,18 +286,18 @@
   }
 
   // barriers at the level crossings
-  const crossings = CROSSINGS.make(scene, { track, length: trackLength, height: trackHeight, ground, onRoad });
+  const crossings = CROSSINGS.make(scene, { ground, onRoad });
   solids.push(...crossings.posts);
   // ---------- platforms, buses and the subway ----------
-  // does a line of points come this near to a place?
-  const beside = (pts, px, py, d) => pts.some(([x, y], i) => { if (!i) return false; const [u, v] = pts[i - 1], a = x - u, b = y - v, t = Math.max(0, Math.min(1, ((px - u) * a + (py - v) * b) / (a * a + b * b || 1))); return Math.hypot(u + a * t - px, v + b * t - py) < d; });
   const transit = TRANSIT.make({
-    scene, track, trackLength, ground, surface, onRoad, inSea, solids, crossings, CAR, half: TAIL / 2, horn: q => { if (player && !transit.below(followed()) && Math.hypot(q.x - followed().x, q.z - followed().z) < 60) SFX.horn(); },
-    pillars: (px, py) => !PORTS.lanes.some(lane => beside(lane, px, py, 78)) && !JETSKI.ROUTES.some(r => beside([...r.gates, r.gates[0]], px, py, 62)) && !CITIES.BRIDGES.some(b => Math.abs(px - b.x) < 90 && py > b.y0 && py < b.y1) && !CITY.piers.some(([x, y, w, h]) => px > x - 25 && px < x + w + 25 && py > y - 25 && py < y + h + 25),
+    scene, ground, surface, onRoad, inSea, solids, crossings, CAR, half: TAIL / 2, horn: q => { if (player && !transit.below(followed()) && Math.hypot(q.x - followed().x, q.z - followed().z) < 60) SFX.horn(); },
+    pillars: overWater,
     close: q => { const o = player ? followed() : null; return !o || (view === 'bird' ? Math.hypot(q.x - o.x, q.z - o.z) < 400 : Math.hypot(q.x - o.x, q.z - o.z) < 230); },
   });
   solids.push(...transit.solids); platforms = transit.express;
   for (let s = 0; s < platforms.long; s += 3) for (const k of [-7, -3, 0, 3, 7]) { const q = platforms.at(s, k), i = Math.floor((q.z - edge.z0) / CELL) * cols + Math.floor((q.x - edge.x0) / CELL); tops[i] = Math.max(tops[i], platforms.high(s) + 6); }
+  for (const [px, py, h] of RAILWAY.dots(3)) if (h > 2) for (const dx of [-3, 0, 3]) for (const dz of [-3, 0, 3]) { const i = Math.floor((MAP.wz(py) + dz - edge.z0) / CELL) * cols + Math.floor((MAP.wx(px) + dx - edge.x0) / CELL); tops[i] = Math.max(tops[i], h + 5); }
+  for (const q of transit.towers) tops[Math.floor((q.z - edge.z0) / CELL) * cols + Math.floor((q.x - edge.x0) / CELL)] = 18;
   for (const w of transit.ways) for (const dx of [-3, 0, 3]) for (const dz of [-3, 0, 3]) { const i = Math.floor((w.z + dz - edge.z0) / CELL) * cols + Math.floor((w.x + dx - edge.x0) / CELL); tops[i] = Math.max(tops[i], 11); }
   // ---------- traffic lights and stop signs ----------
   const lights = ROADS.make({ scene, ground, onRoad, inSea, solids });
@@ -518,7 +532,7 @@
 
   // ---------- the cable car ----------
   const cableClear = (x, z) => !inSea(x, z) && !RIVER.near(x * 10 + 980, z * 10 + 946.5, 30) && !solids.some(o => Math.hypot(o.x - x, o.z - z) < 1.5 + (o.r || Math.max(o.hx, o.hz)))
-    && !CITY.rail.some(([px, py]) => Math.hypot(px - x * 10 - 980, py - z * 10 - 946.5) < 120) && !onRoad(x, z) && !onRoad(x + 3.6, z) && !onRoad(x - 3.6, z) && !onRoad(x, z + 3.6) && !onRoad(x, z - 3.6);
+    && RAILWAY.off(x * 10 + 980, z * 10 + 946.5) > 120 && !onRoad(x, z) && !onRoad(x + 3.6, z) && !onRoad(x - 3.6, z) && !onRoad(x, z + 3.6) && !onRoad(x, z - 3.6);
   const cable = WEST.cable(scene, cableClear);
   solids.push(...cable.solids);
 
@@ -596,15 +610,16 @@
         return (d && d.h - car.y > 4 && Math.abs(d.off) < d.half + 2) || VIADUCT.over(x, z) - car.y > 4;
       }));
       const inside = !winged && [-10, 0, 14, 26].some(d => covered(car.x + fx * d, car.z + fz * d, car.y));
-      const tossed = !!flung && flung.o === who && flung.t > 0, back = tossed ? 15 : flying ? 34 : swift ? 21 : winged ? (who.heli ? 14 : 18) : inside ? 11 : walking ? 5.5 : who === digger ? 9 : under ? 9 : riding ? 16 : sailing ? 28 : lifted ? 24 : 11.5, ahead = walking ? 2.5 : 6;
+      const roofed = walking && !tickled && transit.onPlatform(car) >= 0;   // below the roof of a platform
+      const tossed = !!flung && flung.o === who && flung.t > 0, back = tossed ? 15 : flying ? 34 : swift ? 21 : winged ? (who.heli ? 14 : 18) : inside ? 11 : roofed ? 4.8 : walking ? 5.5 : who === digger ? 9 : under ? 9 : riding ? 16 : sailing ? 28 : lifted ? 24 : 11.5, ahead = walking ? 2.5 : 6;
       // dragging up and down raises or lowers the camera on an arc round what it follows
-      const height = tossed ? 4 : flying ? 13 : swift ? 9.5 : winged ? 6.5 : inside ? 5 : under ? 4.5 : walking ? (tickled ? 2.6 : 4.2) : who === digger ? 12.5 : riding ? 13 : sailing || lifted ? 17 : 8;
+      const height = tossed ? 4 : flying ? 13 : swift ? 9.5 : winged ? 6.5 : inside ? 5 : roofed ? 2.3 : under ? 4.5 : walking ? (tickled ? 2.6 : 4.2) : who === digger ? 12.5 : riding ? 13 : sailing || lifted ? 17 : 8;
       const far = Math.hypot(back, height), lean = tilt - .36 * gaze, angle = Math.max(.08, Math.min(1.4, Math.atan2(height, back) + lean));
       const ex = car.x - fx * far * Math.cos(angle);
       let ez = car.z - fz * far * Math.cos(angle);
       const deep = inside && MOUNTAIN.inTunnel(ex * 10 + MAP.W / 2, car.z * 10 + MAP.H / 2);
       if (deep) ez = Math.max(MAP.wz(MOUNTAIN.CY) - 3.5, Math.min(MAP.wz(MOUNTAIN.CY) + 3.5, ez));
-      const want = new THREE.Vector3(ex, deep ? Math.min(MOUNTAIN.ROOF - 1.2, car.y + far * Math.sin(angle)) : Math.max(car.y + far * Math.sin(angle), ground(ex, ez) + (lean < 0 || walking && tickled ? 1.5 : 3)), ez);
+      const want = new THREE.Vector3(ex, deep ? Math.min(MOUNTAIN.ROOF - 1.2, car.y + far * Math.sin(angle)) : Math.max(car.y + far * Math.sin(angle), ground(ex, ez) + (lean < 0 || walking && tickled ? 1.5 : roofed ? 2.2 : 3)), ez);
       const at = new THREE.Vector3(car.x + fx * ahead, car.y + (walking ? 1.3 : .8) + (walking && tickled && !tossed ? 3 : 0), car.z + fz * ahead);
       const k = snap ? 1 : 1 - Math.exp(-dt * (drag || tossed || swift ? 16 : 6));
       eye.lerp(want, k); look.lerp(at, k); snap = false;
@@ -1227,7 +1242,7 @@
   const BODY = .9 * MAN;
   // pushes a walker out of everything solid; says whether it touched anything
   function bump(o) {
-    if (transit.below(o) || platforms.up(o)) return (rooms.inside(o) ? rooms : transit).keep(o);
+    if (transit.below(o) || platforms.up(o) || transit.aloft(o.x, o.z, o.y || 0)) return (rooms.inside(o) ? rooms : transit).keep(o);
     let hit = false;
     const push = (px, pz, min) => {
       const dx = o.x - px, dz = o.z - pz, d = Math.hypot(dx, dz);
@@ -1352,7 +1367,7 @@
   face('swing', I18N.t('batSwing')); face('lift', I18N.t('crane')); face('level', I18N.t('level')); face('kick', I18N.t('kick'));
   function updateDoor() {
     updateSail(); updateLift(); updateCable(); updateTicket(); updateDig(); updateStop();
-    const ride = !player || flung || racing() || inGame() || ferry.sailing || cranes.riding || cable.riding ? null : pillion ? (mayLeave(pillion) ? pillion : null) : player === ethan ? nearRide() : Math.abs(player.v) < 4 && !(isTrain(player) && player.y > 1) && !flying() && !(player === digger && site.busy) && !player.air ? player : null;
+    const ride = !player || flung || racing() || inGame() || ferry.sailing || cranes.riding || cable.riding ? null : pillion ? (mayLeave(pillion) ? pillion : null) : player === ethan ? nearRide() : Math.abs(player.v) < 4 && !(isTrain(player) && player.y > 1 && transit.besideHalt(player.d, player.v) < 0) && !flying() && !(player === digger && site.busy) && !player.air ? player : null;
     const text = !ride ? '' : player !== ethan || pillion ? I18N.t('getOff') : isRide(ride) ? ride.kind === 'express' ? I18N.t('getOnExpress', { name: platforms.nextOf(ride) }) : (ride.kind === 'bus' ? ride.line.icon + ' ' : '') + I18N.t(ride.kind === 'bus' ? 'getOnBus' : 'getOnSub', { n: ride.kind === 'bus' ? ride.line.tag : '' }) : taken(ride) ? I18N.t('rideWith', { name: nameOf(hostOf(ride)) })
       : ride === digger ? I18N.t('getOnDigger') : isTrain(ride) ? I18N.t('getOnTrain') : ride.heli ? I18N.t('getOnHeli') : ride.plane ? I18N.t('getOnPlane') : I18N.t(ride.jet ? 'getOnJet' : ride.info.bike ? 'getOnBike' : 'getOn', { name: ride.info.name });
     offer = ride;
@@ -1381,7 +1396,9 @@
         lastCar = player; player.steer = 0;
         for (const p of player.mesh.userData.front) p.rotation.y = 0;
       }
-      stepOut(player); player = ethan;
+      const halt = isTrain(player) && transit.offTrain(player.d, player.v);
+      if (halt) { Object.assign(ethan, halt, { stride: 0, swing: 0 }); ETHAN.pose(ethan.mesh, 0); placeEthan(); ethan.mesh.visible = true; } else stepOut(player);
+      player = ethan;
     }
     $('reset').hidden = isTrain(player);
     $('flight').hidden = !player.plane;
@@ -1582,7 +1599,7 @@
     const walking = player === ethan && !pillion && !cable.riding && !ferry.sailing && !cranes.riding && !racing() && !inGame() && $('result').hidden;
     const home = rooms.inside(ethan);
     stairs = !walking ? null : rooms.way(ethan) || (home ? null : transit.way(ethan));
-    $('stairs').hidden = !stairs; if (stairs) face('stairs', stairs.room ? I18N.t(stairs.out ? 'goOut' : 'goIn', { name: stairs.room.name() }) : stairs.express ? I18N.t(stairs.down ? 'fromExpress' : 'toExpress', { name: TRANSIT.name(stairs.express.key) }) : I18N.t(transit.below(ethan) ? 'goUp' : 'goDown', { n: 'AB'[stairs.n] }));
+    $('stairs').hidden = !stairs; if (stairs) face('stairs', stairs.room ? I18N.t(stairs.out ? 'goOut' : 'goIn', { name: stairs.room.name() }) : stairs.express ? I18N.t(stairs.down ? 'fromExpress' : 'toExpress', { name: TRANSIT.name(stairs.express.key) }) : stairs.halt ? I18N.t(stairs.down ? 'fromTrain' : 'toTrain', { name: TRANSIT.name(stairs.halt.key) }) : I18N.t(transit.below(ethan) ? 'goUp' : 'goDown', { n: 'AB'[stairs.n] }));
     neighbour = walking && !home ? homes.near(ethan) : null; $('swap').hidden = !neighbour; if (neighbour) face('swap', I18N.t('swap', { name: ETHAN.people[neighbour.n].name }));
     plaything = walking ? rooms.toyNear(ethan) : null; $('toy').hidden = !plaything; if (plaything) face('toy', plaything.toyIcon + ' ' + I18N.t('toy_' + plaything.key + (plaything.on && !plaything.toy.pulse ? '_off' : '')));
     $('hud').classList.toggle('along', pillion ? pillion !== player : !!fair.riding && !fair.riding.steers);
@@ -1698,7 +1715,7 @@
     ...WEST.stations.map(([x, y]) => [x, y, '🚡']), ...CARNIVAL.places, ...homes.places, ...transit.places, ...CITIES.places,
   ];
   const towns = [[-300, 500, 'Toy City'], ...CITIES.list.map(c => [(c.land[0].reduce((s, q) => s + q[0], 0)) / c.land[0].length, (c.land[0].reduce((s, q) => s + q[1], 0)) / c.land[0].length, c.names[I18N.lang] || c.names.en])];
-  const net = { lines: transit.busWays, stops: transit.busStops, metros: transit.metroWays, express: transit.express.pts, sea: ferry.ports.map(q => q.route.getSpacedPoints(60).map(v => rug(v.x, v.z))), air: liners.ways };
+  const net = { lines: transit.busWays, stops: transit.busStops, metros: transit.metroWays, express: transit.express.pts, rail: RAILWAY.dots(5), sea: ferry.ports.map(q => q.route.getSpacedPoints(60).map(v => rug(v.x, v.z))), air: liners.ways };
   const dpr = () => Math.min(devicePixelRatio || 1, 2);
   const fit = () => Math.min(innerWidth / (B.x1 - B.x0), innerHeight / (B.y1 - B.y0));
   function settle() {
@@ -1770,7 +1787,7 @@
     const driving = pillion && !isRide(pillion) ? pillion : (!pillion && player && player !== ethan && !isTrain(player) && !ferry.sailing && player);
     SFX.engine(driving ? Math.min(1, Math.abs(driving.v) / driving.info.speed) : 0, driving ? 1 : 0);
     if (!player) return;
-    const me = ferry.sailing ? boat : player, far = q => Math.hypot(me.x - q.x, me.z - q.z), train = isTrain(player) ? player : far(trains[0]) < far(trains[1]) ? trains[0] : trains[1], near = Math.max(0, 1 - far(train) / 70);
+    const me = ferry.sailing ? boat : player, far = q => Math.hypot(me.x - q.x, me.z - q.z), train = isTrain(player) ? player : trains.reduce((b, q) => far(q) < far(b) ? q : b), near = Math.max(0, 1 - far(train) / 70);
     if (near > 0 && Math.abs(train.v) > 1) {
       if ((chuffIn -= dt) <= 0) { chuffIn = 4 / Math.abs(train.v); SFX.chuff(isTrain(player) ? 1 : near); }
       if (!isTrain(player) && (whistleIn -= dt) <= 0) { whistleIn = 9; SFX.whistle(near); }
@@ -1902,7 +1919,7 @@
         if (m.cars) traffic.follow(m.cars);
         if (sound([m.hour, m.day], 2) && m.hour >= 0 && m.hour < 24 && m.day >= 0 && m.day <= 1e6) { const gap = (Math.floor(m.day) - day) * 24 + m.hour - hour; passTime(Math.abs(gap) > .1 ? gap : gap * .2); }
       }
-      if (Array.isArray(m.trains)) trains.forEach((q, i) => { const l = m.trains[i]; if (sound(l, 3) && Math.abs(l[1]) <= 28) followTrain(q, l); });
+      if (Array.isArray(m.trains)) trains.forEach((q, i) => { const l = m.trains[i]; if (sound(l, 3) && Math.abs(l[1]) <= 60) followTrain(q, l); });
       return;
     }
     if (m.t !== 'at' || !ETHAN.people[m.w]) return;
@@ -1918,7 +1935,7 @@
     const carried = here && !ride && (m.c === 't' || m.c === 'c' || m.c === 'a' || (m.c === 'p' && fleet.includes(vehicle(m.q)))) ? m.c : '', on = carried === 'p' ? vehicle(m.q) : carried === 'a' ? carriers[m.l] || carriers[0] : null;
     if (f.ride && f.ride.racer && f.ride !== ride && f.ride !== player && !f.ride.rival) toPit(f.ride);
     const wore = f.who, fresh = !f.here || f.ride !== ride || f.aboard !== on, changed = fresh || wore !== m.w || f.carried !== carried;
-    Object.assign(f, { linked: true, here, bats: m.bt === 1 && here && !ride && !carried, walking: here && !ride && !carried, ride, aboard: on, carried, train: m.tr === 1 ? 1 : 0, drives: carried === 't' && m.d === 1, fun: here && !ride && !carried ? fair.sound(m.fun) : null, who: m.w, pet: PETS.list[m.b] ? m.b : -1 });
+    Object.assign(f, { linked: true, here, bats: m.bt === 1 && here && !ride && !carried, walking: here && !ride && !carried, ride, aboard: on, carried, train: Number.isInteger(m.tr) && trains[m.tr] ? m.tr : 0, drives: carried === 't' && m.d === 1, fun: here && !ride && !carried ? fair.sound(m.fun) : null, who: m.w, pet: PETS.list[m.b] ? m.b : -1 });
     if (here) {
       f.to = { x: m.p[0], y: m.p[1], z: m.p[2], rx: m.p[3], yaw: m.p[4], rz: m.p[5], base: m.s[0], v: m.s[1], steer: m.s[2], swing: m.s[3] };
       if (fresh) f.jump = true;
@@ -2364,5 +2381,5 @@
   // keeps the game installable and playable offline (not possible from a file:// page)
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
-  window.toycity = { homes, detail, cities, onRoad, inSea, topAt, renderer, scene, get sharp() { return sharp; }, baseball: park1, fireworks, fair, rooms, traffic, get stamina() { return stamina; }, set stamina(v) { stamina = v; }, weather, get day() { return day; }, set day(d) { day = d; }, transit, trains, get byHand() { return trains.some(q => q.byHand); }, volcano, site, moto, soccer, air, jets, chase: starChase, get hour() { return hour; }, set hour(h) { hour = h; }, get ticket() { return ticket; }, cpu, crossings, get pillion() { return pillion; }, hazards, keys, pet, crew, get friend() { return crew.find(f => f.linked) || crew[1]; }, get friendPet() { return this.friend.companion; }, bodyOf, nameOf, lookOf, duel, race, cable, chart, get camera() { return { swing, tilt, panX, panZ }; }, liners, topAt, scene, planes, surface, cranes, setTarget, get path() { return path; }, ferry, train: trains[0], get trainD() { return trains[0].d; }, get conductor() { return trains[0].conductor; }, setTrain: f => { trains[0].d = f * trackLength; trains[1].d = along(trains[0].d + trackLength / 2); }, get player() { return player; }, inSea, ground, wagons: trains[0].wagons, get hour() { return hour; }, setTime: h => { hour = h; }, fleet, ethan, solids, onRoad };
+  window.toycity = { homes, detail, cities, onRoad, inSea, topAt, renderer, scene, get sharp() { return sharp; }, baseball: park1, fireworks, fair, rooms, traffic, get stamina() { return stamina; }, set stamina(v) { stamina = v; }, weather, get day() { return day; }, set day(d) { day = d; }, transit, trains, get byHand() { return trains.some(q => q.byHand); }, volcano, site, moto, soccer, air, jets, chase: starChase, get hour() { return hour; }, set hour(h) { hour = h; }, get ticket() { return ticket; }, cpu, crossings, get pillion() { return pillion; }, hazards, keys, pet, crew, get friend() { return crew.find(f => f.linked) || crew[1]; }, get friendPet() { return this.friend.companion; }, bodyOf, nameOf, lookOf, duel, race, cable, chart, get camera() { return { swing, tilt, panX, panZ }; }, liners, topAt, scene, planes, surface, cranes, setTarget, get path() { return path; }, ferry, train: trains[0], get trainD() { return trains[0].d; }, get conductor() { return trains[0].conductor; }, setTrain: f => { trains.forEach((q, i) => { q.d = along(f * trackLength + i * trackLength / trains.length); }); }, get player() { return player; }, inSea, ground, wagons: trains[0].wagons, get hour() { return hour; }, setTime: h => { hour = h; }, fleet, ethan, solids, onRoad };
 })();

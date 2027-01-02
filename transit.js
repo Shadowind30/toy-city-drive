@@ -3,7 +3,7 @@
 // are called x and z.
 const TRANSIT = (() => {
   const wx = px => MAP.wx(px), wz = py => MAP.wz(py), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  const { HALTS, METROS, LINES, name } = NETWORK;
+  const { METROS, LINES, name } = NETWORK;
   const DEEP = -60, HALL = { x0: -2.4, x1: 10, z: 18, h: 6.6 };
 
   // Something that runs round a loop and halts at given places. s: how far along it is, next: the stop it is making for,
@@ -34,7 +34,7 @@ const TRANSIT = (() => {
   const label = (text, back, ink, w = 256, h = 64, size = 40) => canvasOf(w, h, g => { g.fillStyle = back; g.fillRect(0, 0, w, h); g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `800 ${size}px system-ui, sans-serif`; g.fillText(text, w / 2, h / 2 + 2, w - 16); });
 
   function make(g) {
-    const { scene, track, trackLength, ground, surface, onRoad, inSea, solids, crossings, CAR } = g;
+    const trackLength = RAILWAY.long, { scene, ground, surface, onRoad, inSea, solids, crossings, CAR } = g;
     const mats = new Map(), mat = c => mats.get(c) || mats.set(c, new THREE.MeshLambertMaterial({ color: c })).get(c);
     const box = (w, h, d) => new THREE.BoxGeometry(w, h, d), rod = (r, h) => new THREE.CylinderGeometry(r, r, h, 10);
     const put = (o, geo, m, x, y, z, shade = true) => { const k = new THREE.Mesh(geo, typeof m === 'number' ? mat(m) : m); k.position.set(x, y, z); k.castShadow = shade; o.add(k); return k; };
@@ -45,18 +45,35 @@ const TRANSIT = (() => {
     const standing = (x, z) => squares.get(square(x, z)) || [];
 
     // ---------- the train's platforms ----------
-    const halts = HALTS.map(h => {
-      const p = track.getPointAt(h.d / trackLength), a = track.getPointAt((h.d - 6) / trackLength), b = track.getPointAt((h.d + 6) / trackLength), l = Math.hypot(b.x - a.x, b.z - a.z), dx = (b.x - a.x) / l, dz = (b.z - a.z) / l;
-      const ox = dz * h.side, oz = -dx * h.side, o = new THREE.Group(); o.position.set(p.x + ox * 3.8, 0, p.z + oz * 3.8); o.rotation.y = Math.atan2(-ox, -oz) ; scene.add(o);   // its own +z faces the rails
+    // on the ground, or beside the raised track, where a lift stands behind them
+    const towers = [];
+    const halts = RAILWAY.halts.map(h => {
+      const p = RAILWAY.at(h.d), a = RAILWAY.at(h.d - 6), b = RAILWAY.at(h.d + 6), l = Math.hypot(b.x - a.x, b.z - a.z), dx = (b.x - a.x) / l, dz = (b.z - a.z) / l, high = RAILWAY.raised(h), y = high ? RAILWAY.high(h.d) : 0;
+      const ox = dz * h.side, oz = -dx * h.side, o = new THREE.Group(); o.position.set(p.x + ox * 3.8, y, p.z + oz * 3.8); o.rotation.y = Math.atan2(-ox, -oz) ; scene.add(o);   // its own +z faces the rails
       put(o, box(24, .12, 3.6), 0xc9ccd6, 0, .06, 0, false); put(o, box(24, .13, .3), 0xffcf33, 0, .07, 1.55, false);
       put(o, box(12, .2, 2.6), 0xb8402f, 0, 3.4, -.5); put(o, box(12.2, .12, 2.8), 0xf4efe4, 0, 3.25, -.5);
-      for (const x of [-5, 0, 5]) { put(o, rod(.13, 3.2), 0x4a4d5a, x, 1.6, -1.4); posts.push(o.localToWorld(new THREE.Vector3(x, 0, -1.4))); }
+      const post = (x, z) => { if (!high) posts.push(o.localToWorld(new THREE.Vector3(x, 0, z))); };
+      for (const x of [-5, 0, 5]) { put(o, rod(.13, 3.2), 0x4a4d5a, x, 1.6, -1.4); post(x, -1.4); }
       for (const x of [-2.5, 2.5]) { put(o, box(2.2, .14, .6), 0x9a6a3c, x, .62, -1.1); for (const e of [-.9, .9]) put(o, box(.12, .5, .5), 0x4a4d5a, x + e, .3, -1.1); }
       const sign = label(name(h.key), '#14233a', '#ffffff', 384, 64);
-      for (const x of [-9, 9]) { put(o, rod(.1, 2.6), 0x4a4d5a, x, 1.3, -1.2); posts.push(o.localToWorld(new THREE.Vector3(x, 0, -1.2))); put(o, box(4.2, .7, .1), [mat(0x14233a), mat(0x14233a), mat(0x14233a), mat(0x14233a), sign, sign], x, 2.4, -1.1); }
-      return { ...h, x: o.position.x, z: o.position.z, dx, dz, ox, oz, px: MAP.W / 2 + o.position.x * 10, py: MAP.H / 2 + o.position.z * 10 };
+      for (const x of [-9, 9]) { put(o, rod(.1, 2.6), 0x4a4d5a, x, 1.3, -1.2); post(x, -1.2); put(o, box(4.2, .7, .1), [mat(0x14233a), mat(0x14233a), mat(0x14233a), mat(0x14233a), sign, sign], x, 2.4, -1.1); }
+      const halt = { ...h, n: 0, high, y, x: o.position.x, z: o.position.z, dx, dz, ox, oz, px: MAP.W / 2 + o.position.x * 10, py: MAP.H / 2 + o.position.z * 10 };
+      if (high) {
+        // the slab it lies on with its railing, the lift, and the ring on the street that shows the way in
+        const street = k => ({ x: halt.x + ox * k, z: halt.z + oz * k }), at = street(3.5), low = ground(at.x, at.z) - y, glass = new THREE.MeshLambertMaterial({ color: 0xa9d8ea, transparent: true, opacity: .55 });
+        put(o, box(24, .8, 3.9), 0x9a958a, 0, -.4, -.15); for (const s of [-1, 1]) { put(o, box(10.2, .12, .12), 0xf4f6fa, s * 6.9, 1, -1.8); for (let x = 2; x < 12.1; x += 2) put(o, box(.1, 1, .1), 0xf4f6fa, s * x, .5, -1.8); put(o, box(.12, .12, 3.4), 0xf4f6fa, s * 11.95, 1, -.1); put(o, box(1.2, -low - .8, 1.2), 0x9a958a, s * 8, (low - .8) / 2, -.9); posts.push(o.localToWorld(new THREE.Vector3(s * 8, -y, -.9))); }
+        put(o, box(3, 4.6 - low, 3), glass, 0, (4.6 + low) / 2, -3.5, false); for (const a of [-1.5, 1.5]) for (const b of [-5, -2]) put(o, box(.24, 4.6 - low, .24), 0xf4f6fa, a, (4.6 + low) / 2, b); put(o, box(3.5, .35, 3.5), 0xb8402f, 0, 4.7, -3.5); put(o, box(4.6, .14, 4.6), 0xc9ccd6, 0, low + .07, -3.5, false);
+        const tall = label('🚂', '#14233a', '#ffffff', 128, 128, 88), side = mat(0x14233a); for (const t of [Math.PI / 4, -Math.PI / 4]) put(o, box(3, 3, .2), [side, side, side, side, tall, tall], 0, 6.6, -3.5, false).rotation.y = t;
+        const ring = new THREE.Mesh(new THREE.RingGeometry(1.7, 2.2, 28), new THREE.MeshBasicMaterial({ color: 0xffcf33, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.set(0, low + .17, -7.1); o.add(ring);
+        halt.door = at; halt.street = street(7.1); towers.push({ x: at.x, z: at.z, r: 1.9 });
+      }
+      return halt;
     });
-    const onPlatform = o => halts.findIndex(h => { const x = o.x - h.x, z = o.z - h.z; return Math.abs(o.y || 0) < 2 && Math.abs(x * h.dx + z * h.dz) < 13 && Math.abs(x * h.ox + z * h.oz) < 2.6; });
+    halts.forEach((h, i) => { h.n = i; });
+    const onPlatform = o => halts.findIndex(h => { const x = o.x - h.x, z = o.z - h.z; return Math.abs((o.y || 0) - h.y) < 2 && Math.abs(x * h.dx + z * h.dz) < 13 && Math.abs(x * h.ox + z * h.oz) < 2.6; });
+    // the raised platform somebody is on; they stay on it, for it is a long way down
+    const aloft = (x, z, y) => y > 3 && halts.find(h => h.high && Math.abs(y - h.y) < 4 && Math.abs((x - h.x) * h.dx + (z - h.z) * h.dz) < 14 && Math.abs((x - h.x) * h.ox + (z - h.z) * h.oz) < 5) || null;
+    const spotOn = (h, a, b) => ({ x: h.x + h.dx * a + h.ox * b, y: h.y, z: h.z + h.dz * a + h.oz * b });
 
     // ---------- the bus lines ----------
     const lines = LINES.map((line, n) => {
@@ -218,6 +235,7 @@ const TRANSIT = (() => {
     // keeps somebody on the platform, off the pillars and the benches
     function keep(o) {
       if (express.up(o)) return express.keep(o);
+      const halt = aloft(o.x, o.z, o.y || 0); if (halt) { const x = o.x - halt.x, z = o.z - halt.z, a = x * halt.dx + z * halt.dz, b = x * halt.ox + z * halt.oz, c = clamp(a, -11.5, 11.5), d = clamp(b, -1.15, 1.35); if (a === c && b === d) return false; Object.assign(o, spotOn(halt, c, d), { y: o.y }); return true; }
       const h = hallOf(o); let [a, b] = here(h, o.x, o.z); const wasA = a, wasB = b;
       a = clamp(a, 2.3, HALL.x1 - .5); b = clamp(b, -HALL.z + .6, HALL.z - .6);
       if (a > 5.2 && Math.abs(b) > HALL.z - 5.4) { if (a < 5.7) a = 5.2; else b = Math.sign(b) * (HALL.z - 5.4); }
@@ -290,13 +308,15 @@ const TRANSIT = (() => {
     }
 
     // ---------- the train between its platforms ----------
-    const railLoop = { long: trackLength, stops: halts.map(h => h.d + g.half), top: () => 18, pull: 5, dwell: 8 }, railTable = timetable(railLoop);
+    const railLoop = { long: trackLength, stops: halts.map(h => h.d + g.half), top: RAILWAY.top, pull: RAILWAY.PULL, dwell: 8 }, railTable = timetable(railLoop);
+    // evenly spread in time, not in length: where each of them starts
+    const railStarts = Array.from({ length: RAILWAY.TRAINS }, (_, i) => railTable.at[Math.floor(i * railTable.at.length / RAILWAY.TRAINS)]);
     // A train on its own: from where it is and how fast it goes to where it is next. rail: its place in the timetable,
-    // to be worked out anew after anything else has moved it; room: how far ahead the other train is. One that has come
-    // too close behind the other stays a little longer at the platforms, so that they spread out again.
+    // to be worked out anew after anything else has moved it; room: how many seconds ahead the next train is. One that has come
+    // too close behind another stays a little longer at the platforms, so that they spread out again.
     function drive(dt, rail, s, v, room) {
       if (!rail.set || Math.abs(((s - rail.s) % trackLength + trackLength * 1.5) % trackLength - trackLength / 2) > 1) { rail.hold = 0; rail.next = railLoop.stops.reduce((b, q, i) => { const d = q => ((q - s - .5) % trackLength + trackLength) % trackLength; return d(q) < d(railLoop.stops[b]) ? i : b; }, 0); rail.set = true; }
-      if (rail.hold <= 0) rail.more = 6; else if (rail.hold <= dt && room < trackLength * .42 && rail.more > 0) { rail.more -= dt; rail.hold += dt; }
+      if (rail.hold <= 0) rail.more = 6; else if (rail.hold <= dt && room < railTable.period / RAILWAY.TRAINS * .85 && rail.more > 0) { rail.more -= dt; rail.hold += dt; }
       rail.s = s; rail.v = Math.max(0, v); advance(rail, dt, railLoop, false); return rail;
     }
     const trainAt = (s, v) => Math.abs(v) < .5 ? halts.findIndex((_, i) => Math.abs(((railLoop.stops[i] - s) % trackLength + trackLength * 1.5) % trackLength - trackLength / 2) < 1.5) : -1;
@@ -325,16 +345,22 @@ const TRANSIT = (() => {
       const t = I18N.t, say = (icon, place, s) => `${icon} ${place} · ${s > .5 ? clockText(s) : t('nowHere')}`;
       const high = express.up(o); if (high) return express.comes(high, clock).sort((a, b) => a.in - b.in).map(c => say('🚄', name(c.to), c.in)).join('   ');
       if (below(o)) { const h = hallOf(o), m = metros[h.metro]; return say('🚇', name(h.key) + ' ➜ ' + name(m.halls[(h.n + 1) % m.halls.length].key), Math.min(...m.subs.map(q => due(q, h.n)))); }
-      const halt = onPlatform(o); if (halt >= 0) return say('🚂', name(halts[halt].key), Math.min(...trains.map(q => trainEta(halt, q.d, q.v))));
+      const halt = onPlatform(o); if (halt >= 0) return say('🚂', name(halts[halt].key) + ' ➜ ' + name(halts[(halt + 1) % halts.length].key), Math.min(...trains.map(q => trainEta(halt, q.d, q.v))));
       const stop = stopNear(o); if (!stop) return '';
       const l = lines[stop.line]; return say(l.icon + ' ' + l.tag, name(stop.key) + ' ➜ ' + name(l.stops[(stop.n + 1) % l.stops.length].key), Math.min(...buses.filter(q => q.line === l).map(q => l.table.eta(q, stop.n))));
     }
+    // the lift of a raised railway platform, from the street or from the platform
+    const wayUp = o => { const h = aloft(o.x, o.z, o.y || 0); if (h) return Math.abs((o.x - h.x) * h.dx + (o.z - h.z) * h.dz) < 2.6 ? { halt: h, down: true } : null; const d = halts.find(h => h.high && Math.hypot(h.street.x - o.x, h.street.z - o.z) < 3.4 && Math.abs((o.y || 0) - ground(h.street.x, h.street.z)) < 3); return d ? { halt: d, down: false } : null; };
+    // where a train stands by a platform, or nearly: to get off there
+    const besideHalt = (s, v) => Math.abs(v) < 4 ? halts.findIndex((_, i) => Math.abs(((railLoop.stops[i] - s) % trackLength + trackLength * 1.5) % trackLength - trackLength / 2) < 8) : -1;
+    const offTrain = (s, v) => { const h = halts[besideHalt(s, v)]; return h && h.high ? { ...spotOn(h, 1.5, .2), yaw: Math.atan2(h.dx, h.dz) } : null; };
     const way = o => {   // the stairs somebody stands at
-      if (!below(o)) return express.way(o) || ways.find(w => Math.abs(o.x - w.x) < 1.9 && o.z - w.z > -2.2 && o.z - w.z < 4.4 && Math.abs(o.y) < 2) || null;
+      if (!below(o)) return express.way(o) || wayUp(o) || ways.find(w => Math.abs(o.x - w.x) < 1.9 && o.z - w.z > -2.2 && o.z - w.z < 4.4 && Math.abs(o.y) < 2) || null;
       const h = hallOf(o), b = here(h, o.x, o.z)[1]; return Math.abs(b) > 9.8 ? ways.find(w => w.hall === halls.indexOf(h) && w.n === (b > 0 ? 1 : 0)) : null;
     };
     function take(o, w) {
       if (w.express) return express.take(w);
+      if (w.halt) return w.down ? { ...w.halt.street, y: ground(w.halt.street.x, w.halt.street.z), yaw: Math.atan2(w.halt.ox, w.halt.oz) } : { ...spotOn(w.halt, 0, .4), yaw: Math.atan2(w.halt.dx, w.halt.dz) };
       if (below(o)) return { x: w.x, y: 0, z: w.z + 3.4, yaw: 0 };
       const h = halls[w.hall], e = w.n ? 1 : -1, [x, z] = there(h, 7.4, e * (HALL.z - 6.4)); return { x, y: DEEP, z, yaw: h.o.rotation.y + (e > 0 ? Math.PI : 0) };
     }
@@ -353,18 +379,18 @@ const TRANSIT = (() => {
     }
     update(0, null); runBuses(0, true, []); ready = true;
     return {
-      update, runBuses, circles, list, buses, subs, lines, halts, halls, ways, below, keep, DEEP, drive, release: rail => { rail.set = false; }, ride, off, notice, way, take, camera, placeOf, express, onPlatform, trainAt, trainEta, railTable, metros, due,
+      update, runBuses, circles, list, buses, subs, lines, halts, halls, ways, below, keep, DEEP, drive, release: rail => { rail.set = false; }, ride, off, notice, way, take, camera, placeOf, express, onPlatform, near: q => !ready || g.close(q), trainAt, trainEta, besideHalt, offTrain, railTable, railStarts, aloft, spotOn, towers, metros, due,
       haltName: i => name(halts[i].key),
-      solids: [...express.solids, ...posts.map(p => ({ x: p.x, z: p.z, r: .18, y: p.y > 2 ? p.y : undefined })), ...ways.flatMap(w => w.solids)],
+      solids: [...express.solids, ...towers, ...posts.map(p => ({ x: p.x, z: p.z, r: .18, y: p.y > 2 ? p.y : undefined })), ...ways.flatMap(w => w.solids)],
       get clock() { return clock; }, state: () => buses.map(q => [+q.s.toFixed(2), +q.v.toFixed(2), q.next, +q.hold.toFixed(2), +q.side.toFixed(2)]),
       follow(time, all) {
         if (Number.isFinite(time)) { const gap = time - clock; clock += Math.abs(gap) > 1 ? gap : gap * .2; }
         if (Array.isArray(all) && all.length === buses.length) all.forEach((d, i) => { const q = buses[i]; if (!Array.isArray(d) || d.length !== 5 || !d.every(Number.isFinite) || d[0] < 0 || d[0] > q.line.long || d[1] < 0 || d[1] > 40 || !Number.isInteger(d[2]) || d[2] < 0 || d[2] >= q.line.stops.length || Math.abs(d[4]) > 6) return; q.told = d; q.v = d[1]; q.next = d[2]; q.hold = d[3]; });
       },
-      places: [...halts.map(h => [h.px, h.py, '🚉', true]), ...METROS.flatMap(m => m.stations.map(q => [(q.in[0][0] + q.in[1][0]) / 2, (q.in[0][1] + q.in[1][1]) / 2, '🚇', true]))],
+      places: [...halts.map(h => [h.px, h.py, '🚉']), ...METROS.flatMap(m => m.stations.map(q => [(q.in[0][0] + q.in[1][0]) / 2, (q.in[0][1] + q.in[1][1]) / 2, '🚇', true]))],
       metroWays: metros.map(m => ({ css: m.css, pts: Array.from({ length: Math.round(m.long / 12) }, (_, i) => { m.inTube(i * 12, spot); return [spot.x * 10 + MAP.W / 2, spot.z * 10 + MAP.H / 2]; }) })),
       busStops: lines.flatMap(l => l.stops.map(q => [q.x * 10 + MAP.W / 2, q.z * 10 + MAP.H / 2, l.css, l.tag, l.level])), busWays: lines.map(l => ({ css: l.css, level: l.level, pts: l.pts.map(([x, z]) => [x * 10 + MAP.W / 2, z * 10 + MAP.H / 2]) })),
     };
   }
-  return { HALTS, METROS, LINES, name, make };
+  return { METROS, LINES, name, make };
 })();

@@ -3,18 +3,20 @@
 const CROSSINGS = (() => {
   const POST = 1.5, SECS = 1.3;     // how high the arm hangs, how long it takes to move
 
-  function make(scene, { track, length, height, ground, onRoad }) {
-    const N = 3000, line = Array.from({ length: N + 1 }, (_, i) => track.getPointAt(i / N % 1));
+  function make(scene, { ground, onRoad }) {
+    const length = RAILWAY.long, dots = RAILWAY.dots(1).map(([x, y, h]) => ({ x: MAP.wx(x), z: MAP.wz(y), h })), N = dots.length;
     // where roads and railway meet
     const meets = [];
     for (const r of MAP.roads) for (let i = 0; i < r.p.length - 1; i++) {
       const [ax, az] = [MAP.wx(r.p[i][0]), MAP.wz(r.p[i][1])], [bx, bz] = [MAP.wx(r.p[i + 1][0]), MAP.wz(r.p[i + 1][1])];
       const rx = bx - ax, rz = bz - az, len = Math.hypot(rx, rz);
-      for (let k = 0; k < N; k++) {
-        const p = line[k], q = line[k + 1], tx = q.x - p.x, tz = q.z - p.z, det = tx * rz - tz * rx;
+      const some = new Set(), bits = Math.ceil(len / 20);
+      for (let j = 0; j <= bits; j++) { const q = RAILWAY.near(r.p[i][0] + (r.p[i + 1][0] - r.p[i][0]) * j / bits, r.p[i][1] + (r.p[i + 1][1] - r.p[i][1]) * j / bits); if (q) for (let k = q.i - 60; k <= q.i + 60; k++) some.add((k + N) % N); }
+      for (const k of some) {
+        const p = dots[k], q = dots[(k + 1) % N], tx = q.x - p.x, tz = q.z - p.z, det = tx * rz - tz * rx;
         if (!det) continue;
         const t = ((ax - p.x) * rz - (az - p.z) * rx) / det, u = ((ax - p.x) * tz - (az - p.z) * tx) / det;
-        if (t < 0 || t >= 1 || u < 0 || u >= 1 || height(p) > .6) continue;
+        if (t < 0 || t >= 1 || u < 0 || u >= 1 || p.h > .6) continue;
         const c = { x: p.x + tx * t, z: p.z + tz * t, rx: rx / len, rz: rz / len, half: r.w / 20, d: (k + t) / N * length, skew: Math.max(.5, Math.abs(det) / len / Math.hypot(tx, tz)) };
         // two roads that lie on one another make a single, wider crossing
         const same = meets.find(m => Math.hypot(m.x - c.x, m.z - c.z) < 8);
@@ -29,8 +31,7 @@ const CROSSINGS = (() => {
     const put = (g, geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; g.add(o); return o; };
     const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
     const posts = [];
-    const rails = MAP.railCurve().getSpacedPoints(2400).map(v => [MAP.wx(v.x), MAP.wz(v.z)]);
-    const onRail = (x, z, room) => rails.some(([a, b]) => Math.hypot(a - x, b - z) < room);
+    const onRail = (x, z, room) => RAILWAY.off(x * 10 + MAP.W / 2, z * 10 + MAP.H / 2) < room * 10;
     for (const c of meets) {
       c.sides = [1, -1].map(s => {
         // whoever comes from this side drives along (fx, fz), over the track

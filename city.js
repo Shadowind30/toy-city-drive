@@ -1,4 +1,4 @@
-// The districts around the original rug: coasts, downtown, hills, the south side and the train line.
+// The districts around the original rug: coasts, downtown, hills, and the south side.
 // Positions are in the same "rug pixels" as map.js (10 px = 1 world unit).
 const CITY = (() => {
   const bounds = { x0: -900, y0: -900, x1: 2900, y1: 2700 };
@@ -39,13 +39,6 @@ const CITY = (() => {
     { w: 80, p: [[1500,1995],[1510,2200],[1500,2330]] },
     { w: 80, p: [[200,2330],[700,2320],[1200,2330],[1900,2325]] },
   ];
-
-  // a closed loop, through the tunnel at the north east of the rug
-  // a closed loop: through the tunnel at the north east of the rug, and round the western districts
-  const rail = [[1870,30],[1785,118],[1680,210],[1590,370],[1525,560],[1515,720],[1555,880],[1690,1000],[1860,1080],
-    [2060,1180],[2150,1380],[2170,1700],[2100,1900],[1850,2140],[1300,2150],[700,2150],[0,2170],[-900,2240],[-1700,2270],
-    [-2450,2200],[-2830,1850],[-2830,1100],[-2850,400],[-2780,-200],[-2450,-700],[-1800,-850],[-1000,-800],[-620,-660],[-430,-440],
-    [-335,-265],[-170,-195],[30,-190],[450,-190],[1300,-190],[1650,-120],[1765,-42]];
 
   const piers = [[-3420,560,300,70],[-3360,863,370,75],[-3400,1200,300,70]];
 
@@ -211,5 +204,5 @@ const CITY = (() => {
     for (const [x, y] of [[2500,-750],[2700,-750],[2450,2350],[2700,2380],[2150,2250],[900,2420],[1350,2430],[60,-700],[-200,-550],[-220,2150],[1960,-100]]) tree(x, y, 3.8, 0x5a9a80);
   }
 
-  return { islands: [], paintBeach, paintSea, bounds, hills, height, roads, rail, piers, seaPath, paintGround, paintPiers, build };
+  return { islands: [], paintBeach, paintSea, bounds, hills, height, roads, piers, seaPath, paintGround, paintPiers, build };
 })();

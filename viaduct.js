@@ -1,4 +1,4 @@
-// Elevated infrastructure: a highway over the south of the rug and a viaduct for the train.
+// Elevated infrastructure: a highway over the south of the rug.
 // Positions are "rug pixels" (10 px = 1 world unit), heights are world units.
 const VIADUCT = (() => {
   const clamp = v => Math.max(0, Math.min(1, v));
@@ -14,7 +14,6 @@ const VIADUCT = (() => {
     const m = lean(t), l = Math.hypot(1, m), nx = -m / l, nz = 1 / l;
     return { t, off: (px - t) * nx + (py - roadY(t)) * nz, nx, nz };
   }
-  const rail = { from: 150, to: 1850, ramp: 330, height: 9, south: 2080 };
 
   // the ground roads that lead onto the two ramps
   CITY.roads.push(
@@ -23,7 +22,6 @@ const VIADUCT = (() => {
   );
 
   const roadHeight = px => road.height * clamp(Math.min(px - road.from, road.to - px) / road.ramp);
-  const railHeight = (px, py) => py > rail.south ? rail.height * clamp(Math.min(px - rail.from, rail.to - px) / rail.ramp) : 0;
 
   // the highway above a spot (world units), or null
   function deck(x, z) {
@@ -34,10 +32,8 @@ const VIADUCT = (() => {
     return { h: roadHeight(t), off: off / 10, half: road.half / 10, nx, nz };
   }
 
-  // the raised stretches of track, in world units, filled in by build
-  const spans = [];
-  // height of the viaduct directly above a spot, or 0
-  const over = (x, z) => spans.reduce((h, s) => Math.hypot(x - s.x, z - s.z) < 4.5 ? Math.max(h, s.h) : h, 0);
+  // height of the raised railway directly above a spot, or 0
+  const over = (x, z) => { const q = RAILWAY.near(x * 10 + MAP.W / 2, z * 10 + MAP.H / 2); return q && q.off < 45 && q.h > .15 ? q.h : 0; };
 
   function build(scene, spots) {
     const group = new THREE.Group();
@@ -86,27 +82,6 @@ const VIADUCT = (() => {
       const at = [0, 25, -25, 50, -50, 75, -75].map(d => px + d).find(v => free(v, roadY(v))); if (at) pillar(at, roadY(at), roadHeight(at));
     }
 
-    // ----- rail viaduct, following the same curve as the train -----
-    const curve = MAP.railCurve();
-    curve.arcLengthDivisions = 1500;
-    const count = Math.ceil(curve.getLength() / 24), pts = curve.getSpacedPoints(count);
-    for (let i = 0, since = 0; i < count; i++) {
-      const p = pts[i], q = pts[i + 1], a = railHeight(p.x, p.z), b = railHeight(q.x, q.z);
-      if (a < .15 && b < .15) continue;
-      const dx = (q.x - p.x) / 10, dz = (q.z - p.z) / 10, run = Math.hypot(dx, dz);
-      const seg = new THREE.Group();
-      spans.push({ x: MAP.wx((p.x + q.x) / 2), z: MAP.wz((p.z + q.z) / 2), h: (a + b) / 2 });
-      seg.position.set(MAP.wx((p.x + q.x) / 2), (a + b) / 2, MAP.wz((p.z + q.z) / 2));
-      seg.rotation.set(0, Math.atan2(dx, dz), 0);
-      const inner = new THREE.Group(); inner.rotation.x = -Math.atan((b - a) / run); seg.add(inner); group.add(seg);
-      const len = Math.hypot(run, b - a) + .08;
-      const part = (w, h, d, color, x, y, at = 0) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color)); m.position.set(x, y, at); inner.add(m); };
-      part(7, .8, len, 0x9a9486, 0, -.4);
-      part(5.6, .15, .7, 0x6b6772, 0, .08);
-      for (const s of [-1.8, 1.8]) part(.3, .3, len, 0x4d4a57, s, .2);
-      for (const s of [-3.3, 3.3]) part(.35, .7, len, 0x7a766c, s, .3);
-      if ((since += 24) >= 150) { since = 0; pillar(p.x, p.z, a); }
-    }
     MAP.merge(group, scene);
     return solids;
   }
@@ -116,5 +91,5 @@ const VIADUCT = (() => {
   for (let px = road.from; px <= road.to; px += 50) line.push([px, roadY(px)]);
 
   const more = [];   // raised roads elsewhere, as lines
-  return { more, deck, over, roadHeight, railHeight, build, line };
+  return { more, deck, over, roadHeight, build, line };
 })();

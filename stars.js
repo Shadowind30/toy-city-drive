@@ -46,9 +46,9 @@ const STARS = (() => {
     let spots = null;
     function allSpots() {
       if (spots) return spots;
-      const rail = MAP.railCurve().getSpacedPoints(1500), solids = g.solids;
+      const solids = g.solids;
       return spots = NAV.nodes().filter(n => !n.shut && !CITIES.at(n.x, n.y) && n.x > -4200 && n.w > 60 && Math.hypot(n.x - MEET.x, n.y - MEET.y) > 300 && Math.abs(CITY.height(n.x, n.y)) < 2
-        && MOUNTAIN.lap(n.x, n.y) === null && !AIRPORTS.inside(n.x, n.y, 40) && !rail.some(v => Math.hypot(v.x - n.x, v.z - n.y) < 90)
+        && MOUNTAIN.lap(n.x, n.y) === null && !AIRPORTS.inside(n.x, n.y, 40) && RAILWAY.off(n.x, n.y) > 90
         && !solids.some(s => Math.hypot(s.x - MAP.wx(n.x), s.z - MAP.wz(n.y)) < 3 + (s.r || Math.max(s.hx, s.hz))));
     }
     // about as far by road for everybody who is after it; neither next door nor at the other end of the island

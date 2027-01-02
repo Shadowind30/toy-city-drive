@@ -61,12 +61,7 @@ const WEST = (() => {
 
   function build(k) {
     const { add, box, cyl, cone, ball, circle, house, tree, wx, wz, glowMat } = k;
-    const rail = CITY.rail;
-    const nearRail = (x, y) => rail.some(([ax, ay], i) => {
-      const [bx, by] = rail[(i + 1) % rail.length], dx = bx - ax, dy = by - ay;
-      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)));
-      return Math.hypot(x - ax - dx * t, y - ay - dy * t) < 130;
-    });
+    const nearRail = (x, y) => RAILWAY.off(x, y) < 130;
     const nearRoad = (x, y, room) => CITY.roads.some(r => r.p.some(([ax, ay], i) => {
       if (!i) return false;
       const [px, py] = r.p[i - 1], dx = ax - px, dy = ay - py;

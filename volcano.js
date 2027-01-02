@@ -77,6 +77,7 @@ const VOLCANO = (() => {
       if (Math.max(ay, by) < 2900) continue;
       for (let j = 0; j <= n; j++) near.push([ax + (bx - ax) * j / n, ay + (by - ay) * j / n, r.w / 2]);
     }
+    for (const [list, half] of [[RAILWAY.dots(3), 45], [RAILWAY.yards, 85]]) for (const [x, y] of list) if (y > 2900) near.push([x, y, half]);
     const clear = (x, y, room) => near.every(([a, b, half]) => Math.hypot(x - a, y - b) > half + room) && springs.every(([a, b, r]) => Math.hypot(x - a, y - b) > r * 1.6 + room);
     for (let i = 0, tries = 0; i < 190 && tries < 6000; tries++) {
       const a = rnd() * 7, r = 1030 + rnd() * 1150, x = CX + Math.cos(a) * r, y = CY + Math.sin(a) * r;

@@ -77,17 +77,7 @@ const MAP = (() => {
     ROADS.paint(ctx, e => !e.line.r.city);
     MOUNTAIN.paintTrack(ctx); STARS.paint(ctx); MOTO.paint(ctx); AIRRACE.paint(ctx); CARNIVAL.paint(ctx);
 
-    // railway, drawn over the roads as level crossings
-    const track = railCurve().getPoints(500).map(v => [v.x, v.z]);
-    track.push(track[0]);
-    const line = (w, color, dash = []) => {
-      // nothing is painted on the ground where the train runs on the viaduct
-      ctx.beginPath();
-      track.forEach(([x, y], i) => i && VIADUCT.railHeight(x, y) < .6 ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
-      ctx.lineWidth = w; ctx.strokeStyle = color; ctx.setLineDash(dash); ctx.stroke(); ctx.setLineDash([]);
-    };
-    line(52, '#4d4a57'); line(40, '#b8c3a8');
-    ctx.lineCap = 'butt'; line(84, '#6b6772', [7, 27]); ctx.lineCap = 'round';
+    RAILWAY.paint(ctx, [CITY.bounds.x0, CITY.bounds.y0, CITY.bounds.x1, CITY.bounds.y1]);
 
     // parking bays
     ctx.strokeStyle = '#eef'; ctx.lineWidth = 5;
@@ -96,9 +86,6 @@ const MAP = (() => {
 
     FOOTBALL.paint(ctx); BASEBALL.paint(ctx);
   }
-
-  // the train follows the same curve that the track is painted from
-  const railCurve = () => new THREE.CatmullRomCurve3(CITY.rail.map(([x, y]) => new THREE.Vector3(x, 0, y)), true, 'centripetal');
 
   // red channel = drivable at full speed, green channel = sea (which nobody can enter)
   function mask(ctx) {
@@ -173,7 +160,8 @@ const MAP = (() => {
       path.lineTo(...p[p.length - 1]);
       for (const v of path.getSpacedPoints(Math.ceil(path.getLength() / 12) || 1)) taken.push([v.x, v.y, road.w / 2]);
     }
-    for (const v of railCurve().getSpacedPoints(1200)) taken.push([v.x, v.z, 42]);
+    for (const [x, y] of RAILWAY.dots(3)) taken.push([x, y, 42]);
+    for (const [x, y] of RAILWAY.yards) taken.push([x, y, 85]);
     for (const [x, y] of VIADUCT.line) taken.push([x, y, 60]);
     // by squares, so that only the ones nearby have to be looked at
     const SQUARE = 200, squares = new Map(), widest = Math.max(...taken.map(q => q[2])), square = (i, j) => i * 4096 + j;
@@ -348,5 +336,5 @@ const MAP = (() => {
     return { solids, animations, glow };
   }
 
-  return { W, H, wx, wz, paint, mask, build, railCurve, roads, merge };
+  return { W, H, wx, wz, paint, mask, build, roads, merge };
 })();

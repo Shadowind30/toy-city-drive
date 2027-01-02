@@ -79,9 +79,7 @@ const RIVER = (() => {
       const path = curve(road.p);
       span(path.getSpacedPoints(Math.ceil(path.getLength() / 10)).map(v => [v.x, v.y]), road.w / 2 + 4, 0xc23b30);
     }
-    const track = MAP.railCurve();
-    track.arcLengthDivisions = 1500;
-    span(track.getSpacedPoints(Math.ceil(track.getLength() / 10)).map(v => [v.x, v.z]), 40, 0x55586a);
+    span(RAILWAY.dots(1), 40, 0x55586a);
 
     // rowing boats drifting downstream
     const boats = branches.map((b, i) => {

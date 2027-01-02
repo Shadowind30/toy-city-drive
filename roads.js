@@ -107,7 +107,6 @@ const ROADS = (() => {
       }
       n.zebra = deg > 2 && TOWN(n.x, n.y);
     }
-    const rails = MAP.railCurve().getSpacedPoints(1500).map(v => [v.x, v.z]).filter(([x, y]) => VIADUCT.railHeight(x, y) < 3);
     nodes.forEach((n, i) => { n.id = i; n.late = (n.x * .013 + n.y * .007) % 26; });
     for (const e of edges) {
       const all = e.trim[0] + e.trim[1], room = e.long - 30; e.short = all > room - 60; if (all > room) { const k = Math.max(0, room) / all; e.trim = e.trim.map(t => t * k); }
@@ -115,8 +114,8 @@ const ROADS = (() => {
       e.stop = [0, 1].map(i => { const n = e.ends[i], arm = n.arms.find(a => a.e === e && a.dir === (i ? -1 : 1)); return e.trim[i] + (e.short ? 0 : n.zebra ? 40 : n.rule === 'lights' || (arm && arm.minor) ? 12 : 0); });
       // no crossing or stop line on the railway: back to where there is room behind it
       [0, 1].forEach(i => {
-        if (e.ends[i].arms.length < 3 || e.line.r.city) return;   // the railway stays in the first city
-        const near = s => { const [x, y] = middle(e, i ? e.long - s : s); return Math.min(...rails.map(([a, b]) => Math.hypot(a - x, b - y))); };
+        if (e.ends[i].arms.length < 3) return;
+        const near = s => { const [x, y] = middle(e, i ? e.long - s : s); const q = RAILWAY.near(x, y); return q && q.h < 3 ? q.off : Infinity; };
         for (let s = e.stop[i] - 40; s < Math.min(e.stop[i] + 60, e.long * .45); s += 10) if (s > 0 && near(s) < e.w / 2 + 20) { let k = s; while (k < e.long * .45 && near(k) < e.w / 2 + 45) k += 10; if (near(k) < e.w / 2 + 45) { e.bare ||= [0, 0]; e.bare[i] = 1; break; } const add = k + 45 - e.stop[i]; if (add > 0) { e.trim[i] += add; e.stop[i] += add; } break; }
       });
     }
@@ -189,8 +188,8 @@ const ROADS = (() => {
     return t < 0 || t >= GREEN + AMBER ? 0 : t < GREEN ? 2 : 1;
   }
   function make({ scene, ground, onRoad, inSea, solids }) {
-    const { nodes } = network(), wx = MAP.wx, wz = MAP.wz, posts = [], poles = [], signs = [], rails = MAP.railCurve().getSpacedPoints(2400).map(v => ({ x: wx(v.x), z: wz(v.z) }));
-    const free = (x, z) => !onRoad(x, z) && !inSea(x, z) && !rails.some(v => Math.hypot(v.x - x, v.z - z) < 3.2) && !solids.some(o => o.r ? Math.hypot(o.x - x, o.z - z) < o.r + .5 : Math.abs(o.x - x) < o.hx + .5 && Math.abs(o.z - z) < o.hz + .5);
+    const { nodes } = network(), wx = MAP.wx, wz = MAP.wz, posts = [], poles = [], signs = [];
+    const free = (x, z) => !onRoad(x, z) && !inSea(x, z) && RAILWAY.off(x * 10 + MAP.W / 2, z * 10 + MAP.H / 2) > 38 && !solids.some(o => o.r ? Math.hypot(o.x - x, o.z - z) < o.r + .5 : Math.abs(o.x - x) < o.hx + .5 && Math.abs(o.z - z) < o.hz + .5);
     for (const n of nodes) for (const arm of n.arms) {
       const { e, dir, minor } = arm;
       if (e.short || !(n.rule === 'lights' || minor)) continue;

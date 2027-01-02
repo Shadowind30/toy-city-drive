@@ -89,7 +89,7 @@ const NAV = (() => {
     g.strokeStyle = '#4a4d5a'; g.lineWidth = 80; g.setLineDash([120, 80]); g.stroke();
     // the railway where it runs raised, which the ground picture leaves out
     g.beginPath();
-    MAP.railCurve().getPoints(500).forEach((v, i, all) => { if (i && VIADUCT.railHeight(v.x, v.z) >= .6) { g.moveTo(all[i - 1].x, all[i - 1].z); g.lineTo(v.x, v.z); } });
+    RAILWAY.dots(3).forEach((v, i, all) => { if (i && v[2] >= .6) { g.moveTo(all[i - 1][0], all[i - 1][1]); g.lineTo(v[0], v[1]); } });
     g.strokeStyle = '#6b6e7c'; g.lineWidth = 34; g.setLineDash([]); g.stroke();
     g.strokeStyle = '#d5d6de'; g.lineWidth = 14; g.setLineDash([12, 18]); g.stroke(); g.setLineDash([]);
     g.beginPath(); WEST.line.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y));
@@ -114,6 +114,7 @@ const NAV = (() => {
       if (!wide) for (const l of net.metros) { lane(l.pts, '#ffffff', 5, [], true); lane(l.pts, l.css, 3, [7, 3], true); }
       for (const l of net.lines) if (!wide || l.level === 'interstate') lane(l.pts, l.css, 2.5, [], true, 3);
       g.globalAlpha = 1;
+      lane(net.rail, '#3d3a47', wide ? 4.5 : 6, [], true); lane(net.rail, '#f2b020', wide ? 1.8 : 2.4, [5, 4], true);
       lane(net.express, '#14507a', wide ? 5 : 7, [], true); lane(net.express, '#ffffff', wide ? 2 : 3, [], true);
       const small = k / dot < .12; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `800 ${11 * dot}px system-ui, sans-serif`;
       if (!wide) for (const [x, y, css, n] of net.stops) { g.beginPath(); g.arc(sx(x), sy(y), (small ? 4 : 9) * dot, 0, 7); g.fillStyle = css; g.fill(); g.lineWidth = 1.5 * dot; g.strokeStyle = '#fff'; g.stroke(); if (!small) { g.fillStyle = '#fff'; g.fillText(n, sx(x), sy(y) + dot); } }

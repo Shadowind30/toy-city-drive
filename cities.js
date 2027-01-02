@@ -164,6 +164,7 @@ const CITIES = (() => {
     for (const r of roads) curve(ctx, r.p, r.w, '#9598a8');
     ROADS.paint(ctx, e => e.line.r.city && overlaps({ x0: Math.min(...e.p.map(q => q[0])), x1: Math.max(...e.p.map(q => q[0])), y0: Math.min(...e.p.map(q => q[1])), y1: Math.max(...e.p.map(q => q[1])) }, box, 100));
     ctx.lineCap = 'butt'; ctx.setLineDash([30, 36]); for (const r of roads) if (r.quiet && r.w < 115) curve(ctx, r.p, 6, '#e8e8ee'); ctx.setLineDash([]);
+    RAILWAY.paint(ctx, box);
     // some weave, as the rest of the rug has
     const q = MASON.dice(Math.abs(x0 * 3 + y0) + 1).r, n = Math.round((x1 - x0) * (y1 - y0) / 9000);
     for (let i = 0; i < n; i++) { ctx.fillStyle = i % 2 ? '#ffffff22' : '#00000010'; ctx.fillRect(x0 + q() * (x1 - x0), y0 + q() * (y1 - y0), 5, 3); }

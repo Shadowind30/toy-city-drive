@@ -46,7 +46,7 @@ const EXPRESS = (() => {
       }
     }
     // pillars, where there is room for one
-    const feet = []; { let last = -99; for (let s = 0; s < long - 15; s += 4) if (s - last >= 32) { const q = at(s, 0); if (!g.pillars(q.x * 10 + MAP.W / 2, q.z * 10 + MAP.H / 2)) continue; last = s; feet.push({ ...q, r: 1.1, w: apart(s), h: high(s) }); } }
+    const feet = []; { let last = -99; for (let s = 0; s < long - 15; s += 4) if (s - last >= 32) { const q = at(s, 0); if (!g.pillars(q.x * 10 + MAP.W / 2, q.z * 10 + MAP.H / 2) || !RAILWAY.clear(q.x * 10 + MAP.W / 2, q.z * 10 + MAP.H / 2, 18)) continue; last = s; feet.push({ ...q, r: 1.1, w: apart(s), h: high(s) }); } }
     {
       const post = new THREE.InstancedMesh(new THREE.CylinderGeometry(.9, 1.15, HIGH + 6, 10).translate(0, -2.5, 0), mat(0xcdd3dc), feet.length), head = new THREE.InstancedMesh(box(1, 1.1, 1.6), mat(0xcdd3dc), feet.length), m = new THREE.Matrix4(), turn = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
       feet.forEach((f, i) => { post.setMatrixAt(i, m.makeTranslation(f.x, (HIGH - 3) / 2 + f.h - HIGH, f.z)); turn.setFromAxisAngle(up, f.yaw); head.setMatrixAt(i, m.compose(new THREE.Vector3(f.x, f.h - 1.5, f.z), turn, new THREE.Vector3(f.w * 2 + 2.4, 1, 1))); });
