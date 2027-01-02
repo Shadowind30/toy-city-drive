@@ -676,7 +676,7 @@
       };
       const tip = { x: cx, z: cz, y: car.y }; if (fair.keepOut(tip, wide(car))) { car.x += tip.x - cx; car.z += tip.z - cz; hit = true; }
       const aloft = (car.y > 4 && onDeck(car.x, car.z, car.y)) || covered(car.x, car.z, car.y);
-      for (const s of around(cx, cz).concat(trainCircles, planeCircles, crossings.circles, transit.circles, traffic.circles)) {
+      for (const s of around(cx, cz).concat(trainCircles, planeCircles, crossings.circles, transit.circles, traffic.circles, homes.circles)) {
         if (s.of === car || (s.out && inward(s, car))) continue;
         if (s.y === undefined ? aloft : Math.abs(s.y - car.y) > 4) continue;
         if (s.r !== undefined) push(s.x, s.z, s.r + wide(car));
@@ -1216,6 +1216,9 @@
     store.set('walker', n);
   }
   setWalker(ETHAN.people[store.get('walker')] ? +store.get('walker') : 0);
+  // whoever is not being played is at home
+  const homes = HOMES.make({ scene, ground, fleet, fuse: o => FUSE.group(o), scale: MAN }); solids.push(...homes.solids);
+  const out = new Set(), whoIsOut = () => { out.clear(); if (player) out.add(picked); for (const f of crew) if (f.here) out.add(f.who); return out; };
   let lastCar = null;
 
   const BODY = .9 * MAN;
@@ -1231,7 +1234,7 @@
     if (fence(o, BODY, BODY)) hit = true;
     if (fair.keepOut(o, BODY)) hit = true;
     const aloft = (o.y > 4 && onDeck(o.x, o.z, o.y)) || covered(o.x, o.z, o.y);
-    for (const s of around(o.x, o.z).concat(trainCircles, planeCircles, crossings.circles, transit.circles, traffic.circles)) {
+    for (const s of around(o.x, o.z).concat(trainCircles, planeCircles, crossings.circles, transit.circles, traffic.circles, homes.circles)) {
       if (s.out && inward(s, o)) continue;
       if (s.y === undefined ? aloft : Math.abs(s.y - o.y) > 4) continue;
       if (s.r !== undefined) push(s.x, s.z, s.r + BODY);
@@ -1561,7 +1564,13 @@
   $('ticket').onclick = buyTicket;
 
   // ---------- by bus and by subway ----------
-  let stairs = null, plaything = null, called4 = '';
+  let stairs = null, plaything = null, neighbour = null, called4 = '';
+  // on as somebody else, from where they live; whoever it was goes home
+  $('swap').onclick = () => {
+    updateStop(); if (!neighbour) return;
+    const p = neighbour; dress(p.n); Object.assign(ethan, { x: p.x, z: p.z, yaw: p.yaw, stride: 0, swing: 0 }); lastCar = taken(p.car) ? null : p.car;
+    homes.update(0, ethan, whoIsOut()); bump(ethan); ETHAN.pose(ethan.mesh, 0); placeEthan(); ethan.mesh.visible = true; clearKeys(); snap = true; SFX.chime(); updateDoor();
+  };
   $('toy').onclick = () => {
     updateStop(); if (!plaything) return;
     const { n, on } = plaything; rooms.use(n, !on); NET.send({ t: 'toy', n, on: !on }); updateStop();
@@ -1571,6 +1580,7 @@
     const home = rooms.inside(ethan);
     stairs = !walking ? null : rooms.way(ethan) || (home ? null : transit.way(ethan));
     $('stairs').hidden = !stairs; if (stairs) face('stairs', stairs.room ? I18N.t(stairs.out ? 'goOut' : 'goIn', { name: stairs.room.name() }) : I18N.t(transit.below(ethan) ? 'goUp' : 'goDown', { n: 'AB'[stairs.n] }));
+    neighbour = walking && !home ? homes.near(ethan) : null; $('swap').hidden = !neighbour; if (neighbour) face('swap', I18N.t('swap', { name: ETHAN.people[neighbour.n].name }));
     plaything = walking ? rooms.toyNear(ethan) : null; $('toy').hidden = !plaything; if (plaything) face('toy', plaything.toyIcon + ' ' + I18N.t('toy_' + plaything.key + (plaything.on && !plaything.toy.pulse ? '_off' : '')));
     $('hud').classList.toggle('along', !!fair.riding && !fair.riding.steers);
     const offered = fair.riding || (walking && !home) ? fair.text(ethan, walking) : ''; $('fun').hidden = !offered; if (offered) face('fun', offered);
@@ -1681,7 +1691,7 @@
     ...ferry.ports.map(q => [...rug(q.x, q.z), '⚓']),
     [MOUNTAIN.CX, MOUNTAIN.CY + 2230, '🏁'], [MOUNTAIN.meet.x, MOUNTAIN.meet.y, '🚦'], [STARS.MEET.x, STARS.MEET.y, '⭐'], [MOTO.AREA.x1 + 60, MOTO.AREA.y0 + MOTO.GATE * 10, '🏍'], [FOOTBALL.MEET.x, FOOTBALL.MEET.y, '⚽'], [BASEBALL.HOME.x, BASEBALL.HOME.y, '⚾'], [(AIRRACE.YARD.x0 + AIRRACE.YARD.x1) / 2, (AIRRACE.YARD.y0 + AIRRACE.YARD.y1) / 2, '🛩'], [JETSKI.JETTY.x, JETSKI.JETTY.y1 - 60, '🚤'], [...VOLCANO.view, '🌋'],
     [(DIGGER.AREA.x0 + DIGGER.AREA.x1) / 2, (DIGGER.AREA.y0 + DIGGER.AREA.y1) / 2, '🚧'], ...rooms.places,
-    ...WEST.stations.map(([x, y]) => [x, y, '🚡']), ...CARNIVAL.places, ...transit.places, ...CITIES.places,
+    ...WEST.stations.map(([x, y]) => [x, y, '🚡']), ...CARNIVAL.places, ...homes.places, ...transit.places, ...CITIES.places,
   ];
   const dpr = () => Math.min(devicePixelRatio || 1, 2);
   const fit = () => Math.min(innerWidth / (B.x1 - B.x0), innerHeight / (B.y1 - B.y0));
@@ -2092,7 +2102,7 @@
     } catch { return null; }
   }
   let resume = null, helped = false;
-  const resuming = () => !!resume && (onFoot ? resume.foot : !resume.foot && chosen === resume.car);
+  const resuming = () => !!resume && picked === resumeWho && (onFoot ? resume.foot : !resume.foot && chosen === resume.car);
   function comeBack() {
     const { foot, at, car, park: left } = resume, q = fleet[car], stand = foot ? left : at;
     if (q && stand && !taken(q) && !fleet.some(o => o !== q && Math.hypot(o.x - stand.x, o.z - stand.z) < 3.6)) { Object.assign(q, stand, { v: 0, steer: 0, y: ground(stand.x, stand.z) }); place(q); }
@@ -2108,12 +2118,22 @@
   $('clock').onclick = $('forecast').onclick = () => { const open = $('forecast').hidden; if (open) showForecast(); $('forecast').hidden = !open; $('clock').setAttribute('aria-expanded', open); };
 
   // a tap on a card only picks it; the close button starts the game
-  function pickRide(n) { chosen = n; onFoot = false; markRide(); if (resume) $('close').textContent = I18N.t(resuming() ? 'resume' : 'play'); }
+  let byHand = false, movingIn = false, resumeWho = picked;
+  function pickRide(n, hand = true) { chosen = n; onFoot = false; if (hand) { byHand = true; movingIn = false; } markRide(); $('close').textContent = I18N.t(resuming() ? 'resume' : 'play'); }
+  // somebody else is played from their own home, with what is parked there, unless another ride has been picked
+  function pickWho(n) {
+    const other = n !== picked; dress(n); if (!other || byHand) return;
+    movingIn = true; pickRide(HOMES.list[n].car, false); const b = $('cars').children[chosen]; if (b) b.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }
   const markRide = () => [...$('cars').children].forEach((b, n) => { const on = n === chosen && !onFoot; b.classList.toggle('last', on); b.setAttribute('aria-pressed', on); });
   function closeMenu() {
     if ($('select').hidden) return;
     if (resuming()) comeBack();
     if (!helped) { helped = true; $('keysHelp').hidden = false; setTimeout(() => { $('keysHelp').hidden = true; }, 40000); }
+    const house = movingIn && homes.people[picked], ride = house && fleet[HOMES.list[picked].car];
+    if (house && taken(ride)) { onFoot = true; Object.assign(ethan, { x: house.x, z: house.z, yaw: house.yaw, y: 0, stride: 0, swing: 0 }); lastCar = null; }   // a friend has it
+    else if (house) putAt(ride, [ride.home.x, 0, ride.home.z, ride.home.yaw]);
+    movingIn = byHand = false;
     if (!onFoot) {
       start(chosen);
       if (!player) { openRoom(true); $('select').scrollTop = 0; }   // somebody has it: the reason is at the top
@@ -2136,7 +2156,7 @@
     onFoot = player === ethan && !riding;   // back to the same spot, if nothing else is picked
     if (player) { $('close').textContent = I18N.t('close'); player.v = 0; player = null; }
     ethan.mesh.visible = false; updateDoor(); closeChart();
-    clearKeys();
+    clearKeys(); byHand = movingIn = false;
     const last = parseInt(store.get('car'), 10);
     chosen = last >= 0 && last < $('cars').children.length ? last : 0; markRide();
     $('select').hidden = false; $('hud').hidden = true;
@@ -2182,7 +2202,8 @@
       for (const [icon, key, v] of [['🏁', 'statSpeed', (info.speed - 25) / 33], ['⚡', 'statAccel', info.accel / 38], ['↩️', 'statTurn', (info.turn - 1.2) / 2.3], ['🌲', 'statRough', info.rough]]) {
         const i = document.createElement('i'), bar = document.createElement('b'); bar.style.setProperty('--v', Math.round(Math.max(.08, Math.min(1, v)) * 100) + '%'); i.append(icon, bar); i.title = I18N.t(key); bars.append(i);
       }
-      b.append(img, name, best, bars); b.onclick = () => pickRide(n); $('cars').append(b);
+      const lives = document.createElement('small'); lives.className = 'lives'; lives.textContent = '📍 ' + TRANSIT.name(info.live);
+      b.append(img, name, lives, best, bars); b.onclick = () => pickRide(n); $('cars').append(b);
     });
     [[AIRPORTS.plane(0xd8483c), 'plane'], [AIRPORTS.helicopter(0xf2b020), 'heli']].forEach(([m, key], k) => {
       s.add(m); r.render(s, cam); s.remove(m);
@@ -2204,7 +2225,8 @@
       });
       const b = document.createElement('button'), img = new Image(), name = document.createElement('span');
       b.looks = looks; img.alt = ''; name.textContent = who.name;
-      b.append(img, name); b.onclick = () => dress(n); $('people').append(b);
+      const lives = document.createElement('small'); lives.className = 'lives'; lives.textContent = '🏠 ' + TRANSIT.name(CARS.list[HOMES.list[n].car].live);
+      b.append(img, name, lives); b.onclick = () => pickWho(n); $('people').append(b);
     });
     mark();
     // the pets, and going without one
@@ -2253,7 +2275,7 @@
     if ((saveIn -= real) < 0) { saveIn = 2; store.set('time', hour.toFixed(3)); store.set('day', String(day)); saveSpot(); }
     runTrains(dt); runCrossings(dt); runBuses(dt); runTraffic(dt);
     const followed = pillion || (cable.riding ? cable.rider : ferry.sailing ? boat : cranes.riding ? rider : player);
-    transit.update(dt, player && !rooms.inside(followed) ? followed : null); fair.update(dt, followed); rooms.update(dt, player ? followed : null); runVolcano(real);
+    homes.update(dt, player ? followed : null, whoIsOut()); transit.update(dt, player && !rooms.inside(followed) ? followed : null); fair.update(dt, followed); rooms.update(dt, player ? followed : null); runVolcano(real);
     const under = !!player && transit.below(followed), skyNow = { time: day * 24 + hour, dt, below: under, menu: !player, cold: player ? coldAt(followed.x, followed.z, followed.y) : 0, sheltered: !!player && inTunnel(followed.x, followed.z, followed.y), sfx: SFX };
     const silent = !player || player === ethan; if ($('horn').hidden !== silent) $('horn').hidden = silent;   // nothing to hoot with on foot
     if ($('mini').hidden !== under) $('mini').hidden = under;   // the street map says nothing about a room under the ground
@@ -2337,5 +2359,5 @@
   // keeps the game installable and playable offline (not possible from a file:// page)
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 
-  window.toycity = { detail, cities, onRoad, inSea, topAt, renderer, scene, get sharp() { return sharp; }, baseball: park1, fireworks, fair, rooms, traffic, get stamina() { return stamina; }, set stamina(v) { stamina = v; }, weather, get day() { return day; }, set day(d) { day = d; }, transit, trains, get byHand() { return trains.some(q => q.byHand); }, volcano, site, moto, soccer, air, jets, chase: starChase, get hour() { return hour; }, set hour(h) { hour = h; }, get ticket() { return ticket; }, cpu, crossings, get pillion() { return pillion; }, hazards, keys, pet, crew, get friend() { return crew.find(f => f.linked) || crew[1]; }, get friendPet() { return this.friend.companion; }, bodyOf, nameOf, lookOf, duel, race, cable, chart, get camera() { return { swing, tilt, panX, panZ }; }, liners, topAt, scene, planes, surface, cranes, setTarget, get path() { return path; }, ferry, train: trains[0], get trainD() { return trains[0].d; }, get conductor() { return trains[0].conductor; }, setTrain: f => { trains[0].d = f * trackLength; trains[1].d = along(trains[0].d + trackLength / 2); }, get player() { return player; }, inSea, ground, wagons: trains[0].wagons, get hour() { return hour; }, setTime: h => { hour = h; }, fleet, ethan, solids, onRoad };
+  window.toycity = { homes, detail, cities, onRoad, inSea, topAt, renderer, scene, get sharp() { return sharp; }, baseball: park1, fireworks, fair, rooms, traffic, get stamina() { return stamina; }, set stamina(v) { stamina = v; }, weather, get day() { return day; }, set day(d) { day = d; }, transit, trains, get byHand() { return trains.some(q => q.byHand); }, volcano, site, moto, soccer, air, jets, chase: starChase, get hour() { return hour; }, set hour(h) { hour = h; }, get ticket() { return ticket; }, cpu, crossings, get pillion() { return pillion; }, hazards, keys, pet, crew, get friend() { return crew.find(f => f.linked) || crew[1]; }, get friendPet() { return this.friend.companion; }, bodyOf, nameOf, lookOf, duel, race, cable, chart, get camera() { return { swing, tilt, panX, panZ }; }, liners, topAt, scene, planes, surface, cranes, setTarget, get path() { return path; }, ferry, train: trains[0], get trainD() { return trains[0].d; }, get conductor() { return trains[0].conductor; }, setTrain: f => { trains[0].d = f * trackLength; trains[1].d = along(trains[0].d + trackLength / 2); }, get player() { return player; }, inSea, ground, wagons: trains[0].wagons, get hour() { return hour; }, setTime: h => { hour = h; }, fleet, ethan, solids, onRoad };
 })();

@@ -1,20 +1,21 @@
-// The ten cars and the four motorbikes. spot = [rug x, rug y, heading in degrees clockwise from north].
+// The ten cars and the four motorbikes, each with a place of its own somewhere on the map. spot = [rug x, rug y, heading in
+// degrees clockwise from north]; live: the name of that place (see TRANSIT.name).
 const CARS = (() => {
   const list = [
-    { name: 'White Comet',   kind: 'concept', body: 0xf2f4f6, trim: 0x1f9a6a, spot: [900,366,40] },
-    { name: 'Orange Bus',    kind: 'bus',     body: 0xf08434, trim: 0xf6f2ea, spot: [428,1003,62] },
-    { name: 'Red Ranger',    kind: 'suv',     body: 0xd8362c, trim: 0xf4f4f4, spot: [1168,1010,-8] },
-    { name: 'Blue Flame',    kind: 'racer',   body: 0x2255c8, trim: 0xf07a20, spot: [670,1562,2] },
-    { name: 'Silver Ghost',  kind: 'coupe',   body: 0xd5d9de, trim: 0x8b93a0, spot: [725,1552,0] },
-    { name: 'Black Patrol',  kind: 'sedan',   body: 0x1c1d24, trim: 0xd8362c, spot: [812,1538,2] },
-    { name: 'Mustard Hauler',kind: 'truck',   body: 0xd99a22, trim: 0x8a8f99, spot: [1272,1678,14] },
-    { name: 'Green Sprint',  kind: 'sports',  body: 0x35c43a, trim: 0x17301c, spot: [1352,1704,11] },
-    { name: 'Blue Bolt',     kind: 'bubble',  body: 0x1c43b0, trim: 0x25c3d8, spot: [1452,1731,6] },
-    { name: 'Yellow Wasp',   kind: 'racer',   body: 0xf2cc1c, trim: 0x22232a, spot: [1545,1746,2] },
-    { name: 'Mint Scooter',  kind: 'scooter', bike: true, body: 0x7fd6bd, trim: 0xfff4de, spot: [960,346,40] },
-    { name: 'Street Rocket', kind: 'street',  bike: true, body: 0xd8262c, trim: 0xf4f4f4, spot: [768,1548,2] },
-    { name: 'Iron Cruiser',  kind: 'cruiser', bike: true, body: 0x23232b, trim: 0xe08a2a, spot: [860,1545,0] },
-    { name: 'Mud Hopper',    kind: 'cross',   bike: true, body: 0x3fae3a, trim: 0xf6f23a, spot: [1108,1030,-8] },
+    { name: 'White Comet',   kind: 'concept', body: 0xf2f4f6, trim: 0x1f9a6a, spot: [900,366,40], live: 'garden' },
+    { name: 'Orange Bus',    kind: 'bus',     body: 0xf08434, trim: 0xf6f2ea, spot: [-1240,-6610,0], live: 'snowyork' },
+    { name: 'Red Ranger',    kind: 'suv',     body: 0xd8362c, trim: 0xf4f4f4, spot: [9090,-9040,247.5], live: 'pinepass' },
+    { name: 'Blue Flame',    kind: 'racer',   body: 0x2255c8, trim: 0xf07a20, spot: [5620,1025,180], live: 'race' },
+    { name: 'Silver Ghost',  kind: 'coupe',   body: 0xd5d9de, trim: 0x8b93a0, spot: [5,-7990,180], live: 'snowyork' },
+    { name: 'Black Patrol',  kind: 'sedan',   body: 0x1c1d24, trim: 0xd8362c, spot: [515,-10,180], live: 'downtown' },
+    { name: 'Mustard Hauler',kind: 'truck',   body: 0xd99a22, trim: 0x8a8f99, spot: [4935,9060,315], live: 'mesa' },
+    { name: 'Green Sprint',  kind: 'sports',  body: 0x35c43a, trim: 0x17301c, spot: [-2685,680,90], live: 'westcoast' },
+    { name: 'Blue Bolt',     kind: 'bubble',  body: 0x1c43b0, trim: 0x25c3d8, spot: [625,-2345,0], live: 'snow' },
+    { name: 'Yellow Wasp',   kind: 'racer',   body: 0xf2cc1c, trim: 0x22232a, spot: [2780,7295,247.5], live: 'coral' },
+    { name: 'Mint Scooter',  kind: 'scooter', bike: true, body: 0x7fd6bd, trim: 0xfff4de, spot: [2780,8335,247.5], live: 'coral' },
+    { name: 'Street Rocket', kind: 'street',  bike: true, body: 0xd8262c, trim: 0xf4f4f4, spot: [1935,-9115,270], live: 'snowyork' },
+    { name: 'Iron Cruiser',  kind: 'cruiser', bike: true, body: 0x23232b, trim: 0xe08a2a, spot: [7530,11255,0], live: 'mesa' },
+    { name: 'Mud Hopper',    kind: 'cross',   bike: true, body: 0x3fae3a, trim: 0xf6f23a, spot: [6835,4165,292.5], live: 'volcano' },
   ];
 
   // What each type is good at. rough: how much of its speed it keeps off the road; climb: how much a hill slows it; brake:

@@ -8,7 +8,9 @@ const TRANSIT = (() => {
     hillst: ['Hill Street', 'Calle Loma'], sunset: ['Sunset Avenue', 'Avenida Ocaso'], market: ['Market Street', 'Calle Mercado'], parkrow: ['Park Row', 'Paseo del Parque'], east: ['East Road', 'Camino Este'], lookout: ['Lookout', 'Mirador'], old: ['Old Town', 'Casco Antiguo'], football: ['Football Ground', 'Campo de fútbol'],
     river: ['River Bridge', 'Puente del río'], farm: ['Farmland', 'Granjas'], lake: ['East Village', 'Villa Este'], southring: ['Mountain South', 'Montaña Sur'], desert: ['Desert', 'Desierto'], oasis: ['Oasis', 'Oasis'], snowair: ['Snow Airport', 'Aeropuerto Nevado'], pine: ['Pine Hill', 'Loma de los Pinos'], north: ['North Avenue', 'Avenida Norte'],
   };
-  const name = key => PLACES[key][I18N.lang === 'es' ? 1 : 0];
+  // a place by its name; a city or a stretch of country by that of its region
+  const REGIONS = { snowyork: 'snow', coral: 'coral', pinepass: 'pine', mesa: 'mesa' };
+  const name = key => REGIONS[key] ? CITIES.list.find(c => c.key === REGIONS[key]).names[I18N.lang === 'es' ? 'es' : 'en'] : PLACES[key][I18N.lang === 'es' ? 1 : 0];
 
   // ---------- the train's stops: how far along the line the middle of the platform is, and on which side ----------
   const HALTS = [{ d: 131, side: 1, key: 'garden' }, { d: 484, side: 1, key: 'beach' }, { d: 630, side: -1, key: 'southshore' }, { d: 900, side: -1, key: 'westcoast' }, { d: 1082, side: -1, key: 'hills' }, { d: 1343, side: -1, key: 'downtown' }];
@@ -349,5 +351,5 @@ const TRANSIT = (() => {
       busStops: lines.flatMap(l => l.stops.map(q => [q.x * 10 + MAP.W / 2, q.z * 10 + MAP.H / 2, l.css, l.n + 1])), busWays: lines.map(l => ({ css: l.css, pts: l.pts.map(([x, z]) => [x * 10 + MAP.W / 2, z * 10 + MAP.H / 2]) })),
     };
   }
-  return { HALTS, STATIONS, LINES, make };
+  return { HALTS, STATIONS, LINES, name, make };
 })();

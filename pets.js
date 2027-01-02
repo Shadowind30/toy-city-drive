@@ -152,10 +152,11 @@ const PETS = (() => {
   // the highest flat place along the middle of a car, in the car's own measure
   function roof(mesh) {
     const was = [mesh.position.clone(), mesh.quaternion.clone(), mesh.scale.clone()], ray = new THREE.Raycaster();
+    const masks = []; mesh.traverse(o => { masks.push(o.layers.mask); o.layers.enable(0); });   // it may be too far away to be drawn just now
     mesh.position.set(0, 0, 0); mesh.quaternion.identity(); mesh.scale.set(1, 1, 1); mesh.updateMatrixWorld(true);
     const high = [];
     for (let z = -2.4; z <= 2.4; z += .3) high.push([z, Math.max(...[-.35, 0, .35].map(x => { ray.set(new THREE.Vector3(x, 20, z), new THREE.Vector3(0, -1, 0)); const hit = ray.intersectObject(mesh, true)[0]; return hit ? hit.point.y : 0; }))]);
-    mesh.position.copy(was[0]); mesh.quaternion.copy(was[1]); mesh.scale.copy(was[2]); mesh.updateMatrixWorld(true);
+    mesh.position.copy(was[0]); mesh.quaternion.copy(was[1]); mesh.scale.copy(was[2]); mesh.updateMatrixWorld(true); mesh.traverse(o => { o.layers.mask = masks.shift(); });
     let best = null;
     for (let i = 2; i < high.length - 2; i++) {
       const five = high.slice(i - 2, i + 3).map(h => h[1]), top = Math.max(...five), rough = top - Math.min(...five);
