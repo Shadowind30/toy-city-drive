@@ -555,6 +555,7 @@
   addEventListener('resize', resize); resize();
 
   // dragging the picture looks around: it swings the 3D camera, or slides the bird view
+  const lean = { x: 0, y: 0 };
   let swing = 0, tilt = 0, panX = 0, panZ = 0, drag = null, dragged = false;
   const view3d = $('view');
   view3d.addEventListener('pointerdown', e => {
@@ -581,6 +582,7 @@
   for (const type of ['pointerup', 'pointercancel']) view3d.addEventListener(type, e => { if (drag && e.pointerId === drag.id) drag = null; });
   // once you move on, the camera drifts back to its usual place
   function recentre(dt) {
+    if (strolling()) { if (!drag && ethan.going) { const k = Math.exp(-dt * 2.5); panX *= k; panZ *= k; } return; }   // on foot the camera looks where it was turned to
     if (drag || !(keys.up || keys.down || keys.climb || keys.dive)) return;
     const k = Math.exp(-dt * 2.5);
     swing = Math.atan2(Math.sin(swing), Math.cos(swing)) * k; tilt *= k; panX *= k; panZ *= k;
@@ -647,7 +649,7 @@
   const keys = { up: false, down: false, left: false, right: false, climb: false, dive: false };
   const clearKeys = () => {
     for (const k in keys) keys[k] = false;
-    held.clear();
+    held.clear(); lean.x = lean.y = 0;
     document.querySelectorAll('[data-k]').forEach(b => b.classList.remove('on'));
   };
   const held = new Set();
@@ -676,6 +678,31 @@
     const set = on => { keys[b.dataset.k] = on; b.classList.toggle('on', on); };
     b.addEventListener('pointerdown', e => { e.preventDefault(); b.setPointerCapture(e.pointerId); set(true); });
     for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(t, () => set(false));
+  }
+
+  // On foot one pushes a stick instead: the further, the quicker. Up is away from the camera, which does not turn by itself.
+  // `lean` is how far it is pushed, x to the right and y up, both -1 to 1.
+  const strolling = () => player === ethan && !pillion && !cable.riding && !ferry.sailing && !cranes.riding && !soccer.playing && !park1.playing && !fair.riding;
+  {
+    const pad = $('stick'), knob = $('stickKnob'); let thumb = null, midX = 0, midY = 0;
+    const show = () => { knob.style.transform = `translate(${lean.x * 42}px,${-lean.y * 42}px)`; };
+    const move = e => {
+      const r = 46, x = (e.clientX - midX) / r, y = (midY - e.clientY) / r, far = Math.hypot(x, y), k = far > 1 ? 1 / far : 1;
+      lean.x = x * k; lean.y = y * k; show();
+    };
+    const drop = () => { thumb = null; lean.x = lean.y = 0; pad.classList.remove('on'); show(); };
+    pad.addEventListener('pointerdown', e => {
+      e.preventDefault(); if (thumb !== null) return; thumb = e.pointerId; try { pad.setPointerCapture(thumb); } catch {}
+      const b = pad.getBoundingClientRect(); midX = b.left + b.width / 2; midY = b.top + b.height / 2; pad.classList.add('on'); move(e);
+    });
+    pad.addEventListener('pointermove', e => { if (e.pointerId === thumb) move(e); });
+    for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEventListener(k, e => { if (e.pointerId === thumb) drop(); });
+    addEventListener('blur', drop);
+  }
+  // which way, and how hard: by the stick, or else by the keys
+  function pushed() {
+    const x = lean.x || lean.y ? lean.x : (keys.right ? 1 : 0) - (keys.left ? 1 : 0), y = lean.x || lean.y ? lean.y : (keys.up ? 1 : 0) - (keys.down ? 1 : 0), far = Math.hypot(x, y);
+    return far < .14 ? null : { turn: Math.atan2(-x, y), force: Math.min(1, far) };
   }
 
   // the car is treated as two circles, front and back
@@ -1286,20 +1313,24 @@
     if (winded && stamina > .35) winded = false;
   }
   function showSprint() {
-    const on = player === ethan && !pillion && !cable.riding && !ferry.sailing && !cranes.riding && !soccer.playing && !park1.playing && !fair.riding, b = $('sprint');
+    const on = strolling(), b = $('sprint');
+    if ($('stick').hidden === on) { $('stick').hidden = !on; $('hud').classList.toggle('afoot', on); lean.x = lean.y = 0; if (on && !store.get('strolled')) { store.set('strolled', 1); hint(I18N.t('howToWalk')); } }
     if (b.hidden === on) { b.hidden = !on; if (!on) setSprint(false); }
     if (!on) return;
     write('sprint', ethan.swims ? '🏊' : '🏃'); const left = Math.round(stamina * 100) + '%'; if (b.dataset.left !== left) { b.dataset.left = left; b.style.setProperty('--left', left); }
     b.classList.toggle('on', sprint); b.classList.toggle('tired', winded);
   }
   function walk(dt) {
-    const go = keys.up ? 1 : keys.down ? -.6 : 0, turn = (keys.left ? 1 : 0) - (keys.right ? 1 : 0), swam = ethan.swims, fast = go > 0 && (sprint || keys.dive) && !winded, pace = swam ? (fast ? 7 : 4) : fast ? 10 : 5.5;
-    breathe(dt, fast, !!go);
-    ethan.yaw += turn * 2.8 * dt;
-    ethan.x += Math.sin(ethan.yaw) * go * pace * dt;
-    ethan.z += Math.cos(ethan.yaw) * go * pace * dt;
+    const push = pushed(), go = push ? push.force : 0, swam = ethan.swims, fast = go > .5 && (sprint || keys.dive) && !winded, pace = swam ? (fast ? 7 : 4) : fast ? 10 : 5.5;
+    breathe(dt, fast, !!go); ethan.going = !!go;
+    if (push) {
+      // from above up is north, otherwise it is where the camera looks; the camera stays as it is while the walker turns
+      const way = (view === 'bird' && !transit.below(ethan) ? Math.PI : ethan.yaw + swing) + push.turn, off = Math.atan2(Math.sin(way - ethan.yaw), Math.cos(way - ethan.yaw)), by = off * (1 - Math.exp(-dt * 13));
+      ethan.yaw += by; swing -= by;
+      ethan.x += Math.sin(way) * go * pace * dt; ethan.z += Math.cos(way) * go * pace * dt;
+    }
     bump(ethan);
-    if (go) ethan.stride += dt * (swam ? 4.6 : 11) * (fast ? 1.45 : 1) * go;
+    if (go) ethan.stride += dt * (swam ? 4.6 : 11) * (fast ? 1.45 : 1) * Math.max(.45, go);
     ethan.beat = (ethan.beat || 0) + dt * (fast ? 1.6 : 1);
     ethan.lay = (ethan.lay || 0) + ((swam && go > 0 ? 1 : 0) - (ethan.lay || 0)) * (1 - Math.exp(-dt * 6));
     ethan.swing += ((go ? Math.sin(ethan.stride) * (fast && !swam ? 1.45 : 1) : 0) - ethan.swing) * (1 - Math.exp(-dt * 14));
@@ -1307,7 +1338,7 @@
     if (ethan.swims !== swam) { jets.splash(ethan.x, ethan.z, 12, 5, .5); if (ethan.swims) SFX.splash(.6); else SFX.paddle(); }
     if (!ethan.swims) return ETHAN.pose(ethan.mesh, ethan.swing);
     ETHAN.swim(ethan.mesh, ethan.beat, go > 0);
-    if (go && Math.random() < dt * (fast ? 16 : 7)) jets.splash(ethan.x - Math.sin(ethan.yaw) * .8 * go, ethan.z - Math.cos(ethan.yaw) * .8 * go, 1, go > 0 ? 2 : 0, go > 0 ? .35 : .8);
+    if (go && Math.random() < dt * (fast ? 16 : 7)) jets.splash(ethan.x - Math.sin(ethan.yaw) * .8, ethan.z - Math.cos(ethan.yaw) * .8, 1, 2, .35);
     if (!swamBefore) { swamBefore = true; hint(I18N.t('howToSwim')); }
   }
 
@@ -1794,7 +1825,7 @@
     }
     if (player === ethan && !pillion) {
       const side = Math.sign(Math.sin(ethan.stride));
-      if ((keys.up || keys.down) && side !== stepSide) SFX[ethan.swims ? 'paddle' : 'step']();
+      if (ethan.going && side !== stepSide) SFX[ethan.swims ? 'paddle' : 'step']();
       stepSide = side;
     }
   }

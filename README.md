@@ -12,6 +12,7 @@ Or open `index.html` in any modern browser. No build step.
 | --- | --- | --- |
 | Accelerate / brake and reverse | ▲ ▼ | arrows or `W` `S` |
 | Steer | ◀ ▶ | arrows or `A` `D` |
+| Walk and swim | the stick on the left: further out is quicker | arrows or `W` `A` `S` `D` |
 | Switch camera: 3D third person / bird view | 🎥 | `C` |
 | Map | 🗺 or tap the minimap | `M`, `Esc` closes |
 | Put the car back at its start | ↻ | `R` |
@@ -25,7 +26,7 @@ Or open `index.html` in any modern browser. No build step.
 On the first screen, tap a character, a pet and a car or plane, then **Play**. **Cars** brings that screen back, and **Close** (`Esc`)
 returns to the game.
 
-Slow down and tap 🚶 to walk around as Rethan, Rustin, Yaya, Gerliviry or Ciela, whichever you picked on the first screen (▲ ▼ to walk, ◀ ▶ to turn). Walk up to any car and
+Slow down and tap 🚶 to walk around as Rethan, Rustin, Yaya, Gerliviry or Ciela, whichever you picked on the first screen. Push the stick the way you want to go: up is away from the camera, and the camera stays as you turned it. Walk up to any car and
 a round button with its picture appears. Around your starting rug there are coasts with a harbour, a downtown, hills with a lookout, a farm, a
 fairground, a building site and the railway that goes on from here to the other cities (trains wait for anything on the line).
 
